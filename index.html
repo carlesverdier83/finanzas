@@ -208,6 +208,52 @@ tr.dimrow td{color:var(--muted)}input.valin{width:130px;text-align:right;padding
 .mstepw{border-bottom:1px solid var(--line2);padding-bottom:6px}.mstepw .lrow.mstep{border-bottom:0}.mdet{padding:0 4px 4px 44px}
 @media (max-width:600px){.mdet{padding-left:4px}}
 table.trdet td,table.trdet th{overflow-wrap:normal;word-break:normal;hyphens:none}
+
+/* ===== móvil (app instalada o navegador estrecho) ===== */
+.phinfo{display:none;font-size:.6em;vertical-align:middle;opacity:.6}
+.mobonly{display:none}
+#bnav{display:none}
+label.row:has(> input[type=checkbox]){flex-wrap:nowrap;align-items:flex-start}
+label.row > input[type=checkbox]{flex:none;margin-top:3px}
+.moremenu{display:grid;gap:8px}
+.moremenu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.moremenu button span{font-size:.85em;color:var(--muted)}
+@media (max-width:700px){
+  .deskonly{display:none !important}
+  .mobonly{display:inline-flex}
+  .hamb,#monthstate,header.top > a.btn.primary{display:none !important}
+  header.top{gap:6px;flex-wrap:nowrap}
+  #savechip{font-size:0 !important;padding:4px 10px;white-space:nowrap}
+  #savechip::before{content:attr(data-ic);font-size:13px}
+  .phinfo{display:inline-flex}
+  .pagehead p.sub{display:none}
+  .pagehead.open p.sub{display:block}
+  .pagehead h1{font-size:1.45em}
+  .panel.filters{display:none}
+  .panel.filters.open{display:block}
+  .fltbtn{margin:0 0 12px}
+  .stmt{grid-template-columns:1fr 1fr !important}
+  .stmt>div{border-left:0;border-top:1px solid var(--line);padding:12px 14px}
+  .stmt>div:nth-child(-n+2){border-top:0}
+  .stmt>div:nth-child(even){border-left:1px solid var(--line)}
+  .stmt .v{font-size:1.35em}
+  .trrow{flex-direction:column;align-items:stretch !important}
+  .trrow > .stmt{width:100%;grid-template-columns:1fr !important}
+  .trrow > .btn{width:100%;justify-content:center}
+  input,select,textarea{font-size:16px}
+  main#view{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #toasts{bottom:calc(78px + env(safe-area-inset-bottom,0px)) !important}
+  #pwa-update{bottom:calc(82px + env(safe-area-inset-bottom,0px)) !important}
+  #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));justify-content:space-around;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  #bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;color:var(--muted);font:inherit;font-size:11px;padding:6px 2px;cursor:pointer;min-width:0}
+  #bnav .bnic{font-size:20px;line-height:1.1}
+  #bnav .bnl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #bnav button.on{color:var(--primary);font-weight:700}
+  #bnav button.bnplus .bnic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-top:-18px;border-radius:50%;background:var(--primary);color:#fff;font-size:28px;box-shadow:0 4px 12px rgba(15,76,92,.35)}
+  #bnav button.bnplus.on{color:var(--primary)}
+}
+@media (max-width:700px){table.rtable td>input[type=text],table.rtable td>select{flex:1 1 auto;min-width:0;max-width:70%}}
+@media (max-width:700px){table.rtable td:has(> input[data-chg$="-name"]){display:block;text-align:left}table.rtable td:has(> input[data-chg$="-name"])::before{display:block;margin-bottom:4px}table.rtable td > input[data-chg$="-name"]{width:100%;max-width:100%}}
 </style>
 </head>
 <body>
@@ -2359,7 +2405,7 @@ const Sync = {
   async ensureLoc() {
     if (this.loc) return this.loc; if (this.api !== this.graph) return null;
     let L = await this.graph.ownFolder(false);
-    if (!L) { const old = await this.graph.oldAppFile(); if (old) { L = await this.graph.ownFolder(true); this.setLoc(L); const w = await this.graph.call(this.graph.filePath() + ':/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(old) }); if (!w.ok) throw new Error('No se pudieron pasar los datos a la carpeta nueva (' + w.status + ')'); await Store.del('sync:etag').catch(() => { }); this.eTag = null; return L; } }
+    if (!L) { const old = await this.graph.oldAppFile(); if (old && Array.isArray(old.movements) && old.movements.length > 0) { L = await this.graph.ownFolder(true); this.setLoc(L); const w = await this.graph.call(this.graph.filePath() + ':/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(old) }); if (!w.ok) throw new Error('No se pudieron pasar los datos a la carpeta nueva (' + w.status + ')'); await Store.del('sync:etag').catch(() => { }); this.eTag = null; return L; } }
     if (!L) { this.st = 'needloc'; const e = new Error('Falta elegir dónde están los datos.'); e.needloc = true; throw e; }
     this.setLoc(L); return L;
   },
@@ -2424,8 +2470,25 @@ const Sync = {
   }
 };
 window.FFSync = Sync;
+/* ===== móvil: barra de navegación abajo ===== */
+const BNAV = [['inicio', 'Inicio', '⌂'], ['presupuesto', 'Presupuesto', '▤'], ['registro', 'Apuntar', '+'], ['liquidacion', 'Nosotros', '⇄'], ['mas', 'Más', '⋯']];
+const BNAV_GROUP = { inicio: 'inicio', presupuesto: 'presupuesto', anual: 'presupuesto', informes: 'presupuesto', registro: 'registro', movimientos: 'registro', importar: 'registro', liquidacion: 'liquidacion', liquidez: 'liquidacion', deudas: 'liquidacion' };
+function bnavInit() {
+  if (document.getElementById('bnav')) return; const n = document.createElement('nav'); n.id = 'bnav'; n.setAttribute('aria-label', 'Secciones');
+  n.innerHTML = BNAV.map(([r, l, ic]) => '<button type="button" data-act="bnav" data-r="' + r + '" class="' + (r === 'registro' ? 'bnplus' : '') + '"><span class="bnic">' + ic + '</span><span class="bnl">' + l + '</span></button>').join('');
+  document.body.appendChild(n); bnavUpdate();
+}
+function bnavUpdate() { const n = document.getElementById('bnav'); if (!n) return; const g = BNAV_GROUP[App.route] || 'mas'; n.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === g)); }
+A['bnav'] = el => {
+  const r = el.dataset.r; if (r !== 'mas') { App.go(r); return; }
+  const items = [['movimientos', 'Lo apuntado', 'Todo lo apuntado, día a día'], ['cuentas', 'Nuestro dinero', 'Lo que tenemos, ahorro y Dània'], ['provisiones', 'Pagos futuros', 'La hucha y los recibos'], ['ahorro', 'Ahorro e inversión', 'Remunerada y cartera'], ['previsiones', 'Mirar adelante', 'Los próximos 12 meses'], ['liquidez', 'Lo que le queda a cada uno', 'Dinero de cada uno'], ['ajustes', 'Ajustes', 'OneDrive, versión, personas y tipos de gasto']];
+  App.modal({ title: 'Más', body: '<div class="moremenu">' + items.map(([r2, l, d]) => '<button type="button" data-act="more-go" data-r="' + r2 + '"><b>' + l + '</b><span>' + d + '</span></button>').join('') + '</div>', actions: [{ label: 'Cerrar', act: 'modal-close' }] });
+};
+A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
+A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
+A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.29.4';
+const FF_APP_VERSION = '2026.11.29.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2482,6 +2545,7 @@ App.updateSaveChip = function () {
   else if (App.dirty) { el.className = 'chip'; el.textContent = 'Guardando…'; }
   else { el.className = 'chip good'; el.textContent = 'Guardado en este ordenador'; el.title = Store.mode === 'indexeddb' ? 'IndexedDB' : 'localStorage'; }
   const c = !App.saveError && Sync.chip(); if (c) { el.className = c[0]; el.textContent = c[1]; el.title = c[2] || ''; el.style.cursor = 'pointer'; el.dataset.act = 'savechip-click'; }
+  el.dataset.ic = /good/.test(el.className) ? '☁ ✓' : (/bad/.test(el.className) ? '☁ ✕' : (/warn/.test(el.className) ? '☁ !' : '☁ …')); if (!el.title) el.title = el.textContent;
 };
 App.snapshot = async function (reason) {
   try {
@@ -2573,7 +2637,8 @@ function sectionTabsHTML() {
   const sec = App.SECTIONS.find(x => x.tabs.some(t => t.r === App.route)); if (!sec || sec.tabs.length < 2) return '';
   return '<nav class="sectabs" aria-label="' + esc(sec.label) + '">' + sec.tabs.map(t => { const on = t.r === App.route && (!t.t || (App.prev && App.prev.tab === t.t)); return '<button type="button" class="stab' + (on ? ' on' : '') + '" data-act="sec-go" data-r="' + t.r + '"' + (t.t ? ' data-t="' + t.t + '"' : '') + (on ? ' aria-current="page"' : '') + '>' + esc(t.label) + '</button>'; }).join('') + '</nav>';
 }
-App.render = function () {
+App.render = function () { try { bnavInit(); } catch (e) { } const __r = App.__render.apply(this, arguments); try { bnavUpdate(); } catch (e) { } return __r; };
+App.__render = function () {
   const st = App.state; if (!st) return;
   try {
     App.renderNav();
@@ -2648,7 +2713,7 @@ const H = {
   options: (items, sel, empty) => (empty != null ? '<option value="">' + esc(empty) + '</option>' : '') + items.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>').join(''),
   bar: (pct, cls) => '<span class="meter ' + (cls || '') + '"><i style="width:' + Math.min(100, Math.max(0, (pct || 0) * 100)).toFixed(1) + '%"></i></span>',
   empty: (t, d, btn) => '<div class="emptystate"><h3>' + esc(t) + '</h3><p>' + esc(d) + '</p>' + (btn || '') + '</div>',
-  pageHead: (title, sub, actions) => '<header class="pagehead"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div><div class="pageact">' + (actions || '') + '</div></header>',
+  pageHead: (title, sub, actions) => '<header class="pagehead"><div><h1>' + esc(title) + (sub ? ' <button type="button" class="iconbtn phinfo" data-act="ph-info" aria-label="Qué es esto" title="Qué es esto">ⓘ</button>' : '') + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div><div class="pageact">' + (actions || '') + '</div></header>',
   statusChip: s => ({ ok: '<span class="chip good">En orden</span>', riesgo: '<span class="chip warn">En riesgo</span>', exceso: '<span class="chip bad">Superado</span>', 'sin-presupuesto': '<span class="chip warn">Sin presupuesto</span>' }[s] || ''),
   download: (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); },
   csv: rows => rows.map(r => r.map(c => { const s = String(c == null ? '' : c); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n'),
@@ -3278,12 +3343,12 @@ function recentHTML() {
 V.registro = () => {
   const st = App.state; const pend = FF.pendingRecurring(st, App.ym); const tab = App.regTab;
   if (!['gasto', 'ingreso', 'mover', 'lote'].includes(App.regTab)) App.regTab = App.regTab === 'otros' ? 'ingreso' : 'gasto'; const tab2 = App.regTab;
-  const tabs = '<div class="tabs">' + [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['mover', 'Mover dinero'], ['lote', 'Varios a la vez']].map(t => '<button class="tab ' + (tab2 === t[0] ? 'active' : '') + '" data-act="reg-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+  const tabs = '<div class="tabs">' + [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['mover', 'Mover dinero'], ['lote', 'Varios a la vez']].map(t => '<button class="tab ' + (t[0] === 'lote' ? 'deskonly ' : '') + (tab2 === t[0] ? 'active' : '') + '" data-act="reg-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
   let body;
   if (tab2 === 'lote') body = batchHTML();
-  else body = '<div class="split"><section class="panel">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda; <b>Ctrl + Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
+  else body = '<div class="split"><section class="panel">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub deskonly">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda; <b>Ctrl + Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
     '<section class="panel"><h2>Lo último que has apuntado</h2><p class="sub">En esta sesión.</p><div id="recentlist">' + recentHTML() + '</div></section></div>';
-  return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '<a class="btn" href="#/importar">Traer de Excel</a>') +
+  return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '<a class="btn deskonly" href="#/importar">Traer de Excel</a>') +
  tabs + body;
 };
 V.registro.after = () => { $$('form[data-form=inc]').forEach(incUpdate); $$('form[data-form=move]').forEach(moveUpdate); const f = $('form[data-form=mov]'); if (f) movFormApply(f); if ($('#bgrid')) batchCheck(); if (App.quickPrefill && f && f.classList.contains('quick')) { const u = App.quickPrefill; App.quickPrefill = null; applyPrefill(f, u); } };
@@ -3400,8 +3465,9 @@ function movTableHTML() {
 }
 V.movimientos = () => {
   const st = App.state, F = App.filters;
-  return H.pageHead(F.scope === 'mes' ? 'Lo apuntado de ' + U.monthName(App.ym) : 'Lo apuntado', F.scope === 'mes' ? 'Todo lo que cuenta en este mes, día a día (el alquiler pagado a final del mes anterior sale en el mes que cubre). Cambia el mes arriba, o elige «Todo el histórico».' : 'Todo lo que se ha apuntado, día a día. Los meses terminados no se editan: se corrigen con un apunte enlazado.', '<a class="btn primary" href="#/registro">Apuntar</a><button class="btn" data-act="mov-export">Excel</button><button class="btn" data-act="mov-export-csv">CSV</button>') +
-    '<section class="panel filters"><div class="fgrid">' +
+  return H.pageHead(F.scope === 'mes' ? 'Lo apuntado de ' + U.monthName(App.ym) : 'Lo apuntado', F.scope === 'mes' ? 'Todo lo que cuenta en este mes, día a día (el alquiler pagado a final del mes anterior sale en el mes que cubre). Cambia el mes arriba, o elige «Todo el histórico».' : 'Todo lo que se ha apuntado, día a día. Los meses terminados no se editan: se corrigen con un apunte enlazado.', '<a class="btn primary deskonly" href="#/registro">Apuntar</a><button class="btn deskonly" data-act="mov-export">Excel</button><button class="btn deskonly" data-act="mov-export-csv">CSV</button>') +
+    '<button type="button" class="btn mobonly fltbtn" data-act="flt-toggle">Filtros' + ((F.q || F.type || F.cat || F.person || F.account) ? ' (activos)' : '') + '</button>' +
+    '<section class="panel filters' + (App.fltOpen ? ' open' : '') + '"><div class="fgrid">' +
     '<label class="field wide"><span>Buscar</span><input type="search" value="' + esc(F.q) + '" data-inp="flt-q" placeholder="Descripción, persona, tipo de gasto…"></label>' +
     '<label class="field"><span>Tipo</span><select data-chg="flt-type">' + H.options(Object.entries(FF.TYPES).concat([['valor', 'Valor de una cartera']]), F.type, 'Todos') + '</select></label>' +
     '<label class="field"><span>Grupo</span><select data-chg="flt-cat">' + H.options(st.categories.map(c => [c.id, c.name]), F.cat, 'Todas') + '</select></label>' +
@@ -3550,7 +3616,7 @@ V.ahorro = () => {
     const P = nw.pools[a.id]; if (!P) return '';
     const pts = P.series.filter((x, i, arr) => i === arr.length - 1 || x.date !== arr[i + 1].date); const ds = a.type === 'inversion' ? FF.dailySeries(st, a.id, asOf) : [];
     const shares = Object.keys(P.owners).filter(k => P.owners[k] > 0.005).map(k => '<tr><td>' + H.who(k) + '</td><td class="r num">' + eur(P.owners[k]) + '</td><td class="r dim">' + U.pct(P.value > 0 ? P.owners[k] / P.value : 0, 1) + '</td><td class="r num dim">' + eur(P.contrib[k] || 0) + '</td></tr>').join('');
-    return '<section class="panel"><div class="row" style="justify-content:space-between"><h2>' + esc(a.name) + '</h2><div class="row">' + (a.type === 'inversion' ? '<button class="btn small" data-act="val-add" data-id="' + a.id + '">Apuntar cuánto vale hoy</button>' : '<button class="btn small" data-act="int-add" data-id="' + a.id + '">Apuntar intereses</button>') + '<button class="btn small" data-act="aport-add" data-id="' + a.id + '">Nueva aportación</button></div></div>' +
+    return '<section class="panel"><div class="row" style="justify-content:space-between"><h2>' + esc(a.name) + '</h2><div class="row">' + (a.type === 'inversion' ? '<button class="btn small" data-act="val-add" data-id="' + a.id + '">Apuntar cuánto vale hoy</button>' : '<button class="btn small" data-act="int-add" data-id="' + a.id + '">Apuntar intereses</button>') + '<button class="btn small" data-act="move-open" data-to="' + a.id + '">Poner dinero</button></div></div>' +
       '<div class="facts"><div><div class="k">Valor actual</div><div class="v">' + eur(P.value) + '</div></div><div><div class="k">Lo que hemos puesto</div><div class="v">' + eur(P.contribTotal) + '</div></div><div><div class="k">' + (P.gain >= 0 ? 'Ganado o perdido' : 'Pérdida') + '</div><div class="v ' + H.tone(P.gain) + '">' + eur(P.gain) + '</div></div>' + (a.rate != null ? '<div><div class="k">Tipo</div><div class="v">' + String(a.rate).replace('.', ',') + ' %</div></div>' : '') + '</div>' +
       (a.type === 'inversion' ? investChartHTML(ds) : (pts.length >= 3 ? Charts.line(pts.map(x => U.dateEs(x.date).slice(0, 5)), [{ name: 'Valor', color: '#0F4C5C', values: pts.map(x => x.value) }], { h: 190, label: 'Valor de ' + a.name }) : '')) +
       '<div class="tscroll"><table class="tbl compact"><thead><tr><th>De quién es</th><th class="r">Valor</th><th class="r">Parte</th><th class="r">Aportado</th></tr></thead><tbody>' + shares + '</tbody></table></div>' + (a.type === 'inversion' ? valLogHTML(a, ds, asOf) : '') + '</section>';
@@ -3558,7 +3624,7 @@ V.ahorro = () => {
   const hist = st.movements.filter(m => (m.type === 'aportacion' || m.type === 'rendimiento') && accs.some(a => a.id === m.toAccountId)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 25);
   const rule = r9 ? '<section class="panel"><h2>Condición de los ' + eur(r9.monthlyMin, 0) + ' al mes en inversión</h2><p class="sub">Mantiene el tipo de la cuenta remunerada cuando termina el periodo inicial.</p><div class="facts"><div><div class="k">Aportado en ' + esc(U.monthShort(ym)) + '</div><div class="v ' + (r9.ok ? 'pos' : '') + '">' + eur(r9.contrib, 0) + '</div></div><div><div class="k">Falta</div><div class="v ' + (r9.ok ? '' : 'neg') + '">' + eur(r9.shortfall, 0) + '</div></div>' + (r9.daysToRateEnd != null ? '<div><div class="k">Fin del tipo inicial</div><div class="v">' + esc(U.dateEs(st.settings.rule900.rateEnd)) + '</div><div class="k">' + (r9.daysToRateEnd >= 0 ? 'en ' + r9.daysToRateEnd + ' días' : 'ya terminó') + '</div></div>' : '') + '</div>' +
     (r9.ok ? '<p class="hint">Este mes se cumple la condición.</p>' : '<div class="banner">Faltan ' + eur(r9.shortfall) + '. Puedes completar los 900 € con un traspaso desde la remunerada: no cambia lo que tenemos, pero pasa dinero de una cuenta remunerada a una cartera de valor variable.<div class="row"><button class="btn small primary" data-act="rule-propose">Proponer el traspaso</button></div></div>') + '</section>' : '';
-  return H.pageHead('Ahorro e inversión', 'Datos a ' + esc(U.dateEs(asOf)) + (ym > today.slice(0, 7) ? ' (de un mes futuro solo se pueden ver los de hoy)' : '') + '. Una aportación a inversión nunca es un gasto, y los intereses no son ingresos.', '<button class="btn primary" data-act="aport-add" data-id="">Nueva aportación</button>') + savingsPlanCardHTML() + rule + cards +
+  return H.pageHead('Ahorro e inversión', 'Datos a ' + esc(U.dateEs(asOf)) + (ym > today.slice(0, 7) ? ' (de un mes futuro solo se pueden ver los de hoy)' : '') + '. Una aportación a inversión nunca es un gasto, y los intereses no son ingresos.', '<button class="btn primary" data-act="move-open" data-to="' + ((App.state.accounts.find(a => a.type === 'remunerada') || {}).id || '') + '">Poner dinero en el ahorro</button>') + savingsPlanCardHTML() + rule + cards +
     '<section class="panel"><h2>Últimas aportaciones y interesess</h2>' + (hist.length ? '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th>Origen</th><th>Reparto</th><th class="r">Importe</th></tr></thead><tbody>' + hist.map(m => '<tr><td>' + esc(U.dateEs(m.date)) + '</td><td>' + esc(m.desc) + '</td><td>' + H.accName(m.toAccountId) + '</td><td>' + (m.type === 'rendimiento' ? 'Intereses' : ({ flujo: 'Ahorro del mes', previo: 'Ahorro previo', regalo: 'Regalo' }[m.origen] || '')) + '</td><td class="dim">' + (m.split ? Object.keys(m.split).map(k => Math.round(m.split[k] * 100)).join(' / ') + ' %' : '—') + '</td><td class="r num">' + eur(m.amount) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Todavía no hay aportaciones.</p>') + '</section>';
 };
 A['aport-add'] = el => { App.modal({ title: 'Nueva aportación', wide: true, raw: true, body: movFormHTML({ type: 'aportacion', toAccountId: el.dataset.id || '' }, { modal: true }) }); const f = $('#modal-root form.movform'); if (f) movFormApply(f); };
@@ -4358,7 +4424,7 @@ V.cuentas = () => {
       '<p class="hint">' + (a.owner === 'compartida' ? 'Compartida' : 'Titular: ' + esc(FF.memberName(st, a.owner))) + (a.purpose ? ' · ' + esc(a.purpose) : '') + '</p><div class="row end">' + (P ? '<button class="btn small" data-act="move-open" data-to="' + a.id + '">Poner dinero</button><button class="btn small" data-act="move-open" data-from="' + a.id + '">Sacar o pasar a otra cuenta</button>' : '') + (a.type === 'remunerada' ? '<button class="btn small" data-act="int-open" data-id="' + a.id + '">Apuntar los intereses</button>' : '') + (a.type === 'inversion' ? '<button class="btn small" data-act="val-open" data-id="' + a.id + '">Actualizar el valor</button>' : '') + '<button class="btn small" data-act="acc-edit" data-id="' + a.id + '">Editar</button></div></div>';
   }).join('');
   const donut = nw.byAccount.filter(a => !a.fund && a.value > 0).map((a, i) => ({ label: a.name, value: a.value, color: ['#0F4C5C', '#2B7A58', '#C8932A', '#8E7D69', '#6B8E23'][i % 5] }));
-  return H.pageHead('Lo que tenemos', 'Datos a ' + esc(U.dateEs(asOf)) + '. Dónde está el dinero y de quién es; las transferencias entre cuentas no son ingresos ni gastos.', '<button class="btn" data-act="xfer-new">Nueva transferencia</button><button class="btn primary" data-act="acc-edit" data-id="">Nueva cuenta</button>') +
+  return H.pageHead('Lo que tenemos', 'Datos a ' + esc(U.dateEs(asOf)) + '. Dónde está el dinero y de quién es; las transferencias entre cuentas no son ingresos ni gastos.', '<button class="btn" data-act="move-open">Mover dinero</button><button class="btn primary" data-act="acc-edit" data-id="">Nueva cuenta</button>') +
     '<div class="stmt"><div><div class="k">Dinero ahorrado</div><div class="v">' + eur(nw.financial, 0) + '</div><div class="d">Sin cuentas corrientes ni fondo de Dània</div></div><div><div class="k">Deuda pendiente</div><div class="v">' + eur(nw.debt, 0) + '</div><div class="d">Se resta de lo que tenemos</div></div><div><div class="k">Lo que tenemos (sin deudas)</div><div class="v">' + eur(nw.net, 0) + '</div><div class="d">' + Object.keys(nw.netByMember).map(k => esc(FF.memberName(st, k)) + ' ' + eur(nw.netByMember[k], 0)).join(' · ') + '</div></div><div><div class="k">Fondo de Dània</div><div class="v">' + eur(nw.funds, 0) + '</div><div class="d">Aparte, gestionado por nosotros</div></div></div>' +
     '<div class="split"><section class="panel"><h2>De quién es el dinero</h2><p class="sub">Dinero ahorrado por persona, según la propiedad de cada aportación.</p>' + ownerBar(nw.byMember, nw.financial) + '<p class="hint">La deuda de Hisenda (' + eur(nw.debt, 0) + ') es de Carles y se resta de su parte: neto ' + Object.keys(nw.netByMember).map(k => esc(FF.memberName(st, k)) + ' ' + eur(nw.netByMember[k], 0)).join(' · ') + '.</p></section><section class="panel"><h2>Dónde está</h2>' + Charts.donut(donut, { center: 'Financiero', label: 'Dónde está el dinero' }) + '</section></div>' +
     '<div class="two" style="margin-bottom:18px">' + cards + '</div>' + daniaCardHTML(asOf) + '<p class="hint">Las cuentas corrientes de cada uno no se siguen: cubren el gasto del mes. El dinero de las cuentas de ahorro sale de lo apuntado.</p>';
@@ -4422,7 +4488,7 @@ function transferPanelHTML(S) {
   const big = isDone ? '<div class="v pos">Hecha</div><div class="d">La transferencia de este mes ya está apuntada.</div>' : Math.abs(withPrev) < 0.5 ? '<div class="v pos">En paz</div><div class="d">Este mes no hace falta transferir nada.</div>' : '<div class="v">' + eur(Math.abs(withPrev), 2) + '</div><div class="d">' + dir(withPrev) + '</div>';
   return '<section class="panel"><h2>Transferencia de ' + esc(U.monthName(S)) + '</h2><p class="sub">La misma que el paso 1 del dinero del mes en Inicio. Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' +
     '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary>' + transferDetailHTML(T) + '</details>' + prev + done +
-    '<div class="row" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 ? (S > cur ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar a partir del día 1, cuando acabe ' + esc(U.monthName(U.addMonths(S, -1))) + '.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
+    '<div class="row trrow" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 ? (S > cur ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar a partir del día 1, cuando acabe ' + esc(U.monthName(U.addMonths(S, -1))) + '.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
 }
 A['tr-prev'] = el => { App._trPrev = !!el.checked; App.render(); };
 A['tr-reg'] = () => {
@@ -4560,7 +4626,7 @@ V.inicio = () => {
     '<div><div class="k">Hemos ahorrado</div><div class="v">' + eur(s.ahorro, 0) + '</div><div class="d">' + (s.objetivoAhorro != null ? 'de ' + eur(s.objetivoAhorro, 0) : 'sin objetivo') + '</div></div>' +
     '<div><div class="k">' + (libre != null && libre < -0.5 ? (OL.when === 'pasado' ? 'Faltaron' : 'Faltan') : (OL.when === 'pasado' ? 'Quedó libre' : 'Quedará libre')) + '</div><div class="v ' + (libre == null ? '' : H.tone(libre)) + '">' + (libre == null ? '—' : eur(Math.abs(libre), 0)) + '</div><div class="d">' + (OL.when === 'futuro' ? 'si todo va como lo previsto' : (OL.inicial ? 'al empezar el mes: ' + (OL.inicial.libre < -0.5 ? '−' : '') + eur(Math.abs(OL.inicial.libre), 0) : (OL.when === 'pasado' ? 'al final del mes' : 'si el mes sigue así'))) + '</div></div></div>' +
     '<p class="lead" style="margin:0">' + esc(verdict[1]) + '</p><p class="row" style="margin-top:10px"><a class="btn primary" href="#/registro">Apuntar un gasto</a><a class="btn" href="#/presupuesto">Ver el presupuesto completo</a></p></section>';
-  const closeBanner = toClose.length ? '<div class="banner"><b>' + (toClose.length === 1 ? 'Hay un mes pasado sin dar por terminado' : 'Hay ' + toClose.length + ' meses pasados sin dar por terminados') + ':</b> ' + toClose.map(m => esc(U.monthName(m))).join(', ') + '. Cuando esté todo apuntado, dalo por terminado: ya no se podrá cambiar, solo corregir. Empieza por el más antiguo.<div class="row">' + toClose.map(m => '<button class="btn small primary" data-act="close-old" data-m="' + m + '">Revisar y terminar ' + esc(U.monthName(m)) + '</button>').join('') + '</div></div>' : '';
+  const closeBanner = toClose.length ? '<div class="banner"><b>' + (toClose.length === 1 ? 'Hay un mes pasado sin dar por terminado' : 'Hay ' + toClose.length + ' meses pasados sin dar por terminados') + ':</b> ' + toClose.map(m => esc(U.monthName(m))).join(', ') + '. <span class="deskonly">Cuando esté todo apuntado, dalo por terminado: ya no se podrá cambiar, solo corregir. Empieza por el más antiguo.</span><div class="row">' + toClose.map(m => '<button class="btn small primary" data-act="close-old" data-m="' + m + '">Revisar y terminar ' + esc(U.monthName(m)) + '</button>').join('') + '</div></div>' : '';
   const pending = T.tasks.filter(t => t.status === 'pendiente').slice(0, 3);
   const todo = '<section class="panel"><div class="row" style="justify-content:space-between"><h2>Qué toca ahora</h2>' + (T.total ? '<span class="muted">' + T.done + ' de ' + T.total + ' pasos del mes hechos</span>' : '') + '</div>' +
     (T.note ? '<p class="muted">' + esc(T.note) + '</p>' : (pending.length ? pending.map(t => taskHTML(t, ym)).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'No queda nada pendiente ahora mismo.') + '</p>')) +
