@@ -1,0 +1,22 @@
+{
+  "name": "Finanzas familiares",
+  "short_name": "Finanzas",
+  "description": "Presupuesto, pagos futuros y lo que nos debemos.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es",
+  "background_color": "#F1F4F2",
+  "theme_color": "#0F4C5C",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Apuntar un gasto", "short_name": "Gasto", "url": "./#/registro", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Inicio", "short_name": "Inicio", "url": "./#/inicio", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Finanzas%20familiares%22%2C%22display%22%3A%22standalone%22%7D"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Finanzas"><title>Finanzas familiares</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0F4C5C"><link rel="icon" type="image/png" href="icon-192.png"><title>Finanzas familiares</title>
 <style>
 :root{
   --paper:#F1F4F2; --surface:#FFFFFF; --ink:#1D2A31; --ink2:#46565F; --muted:#74848C; --line:#DDE4E1; --line2:#EAEFED;
@@ -2378,6 +2378,26 @@ const Sync = {
   }
 };
 window.FFSync = Sync;
+/* ===== versión de la app y app instalable (PWA) ===== */
+const FF_APP_VERSION = '2026.11.29';
+const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
+PWA.init = function () {
+  if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    PWA.reg = reg;
+    const watch = w => { if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { PWA.waiting = w; PWA.banner(); } }); };
+    if (reg.waiting && navigator.serviceWorker.controller) { PWA.waiting = reg.waiting; PWA.banner(); }
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    setInterval(() => reg.update().catch(() => { }), 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => { }); });
+  }).catch(e => console.warn('No se ha podido instalar el modo app:', e));
+  let reloading = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
+};
+PWA.banner = function () {
+  if (document.getElementById('pwa-update')) return; const d = document.createElement('div'); d.id = 'pwa-update'; d.className = 'toast'; d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:10px;align-items:center';
+  d.innerHTML = '<span>Hay una versión nueva de la app.</span><button class="btn small primary" data-act="pwa-update">Actualizar</button>'; document.body.appendChild(d);
+};
+A['pwa-update'] = () => { if (App.dirty) App.save(true); if (PWA.waiting) PWA.waiting.postMessage('SKIP_WAITING'); else location.reload(); };
 A['sync-login'] = () => Sync.login();
 A['sync-now'] = async () => { const ok = await Sync.run(); App.toast(ok ? 'Datos al día con OneDrive.' : 'No se ha podido: ' + Sync.msg, ok ? 'ok' : 'bad'); if (ok) App.render(); };
 A['sync-logout'] = () => App.confirm('Desconectar OneDrive', 'Este dispositivo dejará de guardar en OneDrive. Los datos de aquí y los de OneDrive no se borran.', () => Sync.logout());
@@ -2389,8 +2409,9 @@ function syncPanelHTML() {
   const cidF = Sync.possible() && !window.FF_SYNC_MOCK ? '<label class="field" style="max-width:520px"><span>Identificador de la aplicación (Application ID de Microsoft)</span><input value="' + esc(Sync.cid()) + '" data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label>' : '';
   const stTxt = { off: 'No conectado', nocid: 'Falta el identificador de la aplicación', signedout: 'Sin iniciar sesión', idle: 'Conectado', syncing: 'Sincronizando…', ok: 'Al día', offline: 'Sin conexión: se subirá después', error: 'Pendiente: ' + Sync.msg }[st] || st;
   const btns = st === 'signedout' ? '<button class="btn primary" data-act="sync-login">Iniciar sesión con Microsoft</button>' : (Sync.on() ? '<button class="btn" data-act="sync-now">Sincronizar ahora</button><button class="btn" data-act="sync-logout">Desconectar</button>' : '');
+  const ver = '<p class="hint" style="margin-top:10px">Versión de la app: <b>' + FF_APP_VERSION + '</b>' + (PWA.installed() ? ' · abierta como app instalada' : (location.protocol === 'https:' ? ' · en el navegador (en Android: menú ⋮ → «Instalar aplicación»)' : ' · archivo en este ordenador')) + '</p>';
   return '<section class="panel"><h2>OneDrive</h2><p class="sub">Los datos se guardan en vuestro OneDrive personal (carpeta «Aplicaciones»), y el móvil y el ordenador se ponen al día solos. Si apuntáis a la vez en dos sitios, se juntan apunte a apunte.</p>' + why +
-    '<div class="facts"><div><div class="k">Estado</div><div class="v" style="font-size:1.1em">' + esc(stTxt) + '</div>' + (Sync.acc && Sync.acc.username ? '<div class="d">' + esc(Sync.acc.username) + '</div>' : '') + '</div>' + (Sync.lastOk ? '<div><div class="k">Última sincronización</div><div class="v" style="font-size:1.1em">' + esc(Sync.lastOk.toLocaleTimeString('es-ES')) + '</div></div>' : '') + '</div>' + cidF + '<div class="row">' + btns + '</div></section>';
+    '<div class="facts"><div><div class="k">Estado</div><div class="v" style="font-size:1.1em">' + esc(stTxt) + '</div>' + (Sync.acc && Sync.acc.username ? '<div class="d">' + esc(Sync.acc.username) + '</div>' : '') + '</div>' + (Sync.lastOk ? '<div><div class="k">Última sincronización</div><div class="v" style="font-size:1.1em">' + esc(Sync.lastOk.toLocaleTimeString('es-ES')) + '</div></div>' : '') + '</div>' + cidF + '<div class="row">' + btns + '</div>' + ver + '</section>';
 }
 
 App.updateSaveChip = function () {
@@ -4550,6 +4571,7 @@ function syncTimers() {
   document.addEventListener('focusout', () => { if (Sync.pendingRender) setTimeout(() => { const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !document.querySelector('#modal-root .modal')) { Sync.pendingRender = false; App.render(); } }, 300); });
 }
 (async function init() {
+  try { PWA.init(); } catch (e) { console.warn(e); }
   try {
     const mode = await Store.init(); App.storeMode = mode;
     await Sync.init();
