@@ -2292,12 +2292,14 @@ App.flush = async function () { clearTimeout(App.timer); if (App.dirty) { try { 
    Solo funciona en la versión publicada (https). Sin conexión se sigue guardando en el dispositivo y se sube después.
    ===================================================================== */
 const Sync = {
-  scopes: ['Files.ReadWrite.AppFolder'], file: 'datos.json', st: 'off', msg: '', pca: null, acc: null, eTag: null, busy: false, again: false, timer: null, lastOk: null,
+  scopes: ['Files.ReadWrite.All', 'Files.ReadWrite.AppFolder'], file: 'datos.json', folderName: 'Finanzas familiares', loc: null, st: 'off', msg: '', pca: null, acc: null, eTag: null, busy: false, again: false, timer: null, lastOk: null,
   cid() { try { return localStorage.getItem('ff.sync.cid') || window.FF_SYNC_CLIENT_ID || ''; } catch (e) { return window.FF_SYNC_CLIENT_ID || ''; } },
   possible() { return !!window.FF_SYNC_MOCK || ((location.protocol === 'https:' || location.hostname === 'localhost') && !!window.msal); },
   on() { return this.st !== 'off' && this.st !== 'signedout' && this.st !== 'nocid'; },
   async init() {
     if (window.FF_SYNC_MOCK) { this.api = window.FF_SYNC_MOCK; this.acc = { username: 'prueba' }; this.st = 'idle'; this.eTag = await Store.get('sync:etag').catch(() => null); return; }
+    this.loc = (() => { try { return JSON.parse(localStorage.getItem('ff.sync.loc') || 'null'); } catch (e) { return null; } })();
+    if (window.FF_SYNC_GRAPH_TEST) { this.api = this.graph; this.acc = { username: window.FF_SYNC_GRAPH_TEST }; this.st = 'idle'; this.eTag = await Store.get('sync:etag').catch(() => null); return; }
     if (!this.possible()) { this.st = 'off'; return; } if (!this.cid()) { this.st = 'nocid'; return; }
     try {
       this.pca = new msal.PublicClientApplication({ auth: { clientId: this.cid(), authority: 'https://login.microsoftonline.com/consumers', redirectUri: location.origin + location.pathname, navigateToLoginRequestUrl: false }, cache: { cacheLocation: 'localStorage' } });
@@ -2312,30 +2314,61 @@ const Sync = {
   login() { if (!this.pca) return; this.pca.loginRedirect({ scopes: this.scopes, prompt: 'select_account' }); },
   async logout() { await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; if (this.pca && this.acc) { const a = this.acc; this.acc = null; this.st = 'signedout'; this.pca.logoutRedirect({ account: a, postLogoutRedirectUri: location.origin + location.pathname }); } },
   async token() {
+    if (window.FF_SYNC_GRAPH_TEST) return 'tok-' + window.FF_SYNC_GRAPH_TEST;
     try { const r = await this.pca.acquireTokenSilent({ scopes: this.scopes, account: this.acc }); return r.accessToken; }
     catch (e) { this.st = 'signedout'; this.msg = 'Hay que volver a iniciar sesión en OneDrive.'; App.updateSaveChip(); throw new Error(this.msg); }
   },
   graph: {
-    base: 'https://graph.microsoft.com/v1.0/me/drive/special/approot:/',
+    G: 'https://graph.microsoft.com/v1.0',
+    async call(path, opts) { const t = await Sync.token(); opts = opts || {}; const h = Object.assign({ Authorization: 'Bearer ' + t }, opts.headers || {}); const r = await fetch(this.G + path, Object.assign({}, opts, { headers: h })); return r; },
+    filePath() { const L = Sync.loc; return '/drives/' + encodeURIComponent(L.driveId) + '/items/' + encodeURIComponent(L.folderId) + ':/' + encodeURIComponent(Sync.file); },
     async get(known) {
-      const t = await Sync.token(); const h = { Authorization: 'Bearer ' + t };
-      const r = await fetch(this.base + encodeURIComponent(Sync.file), { headers: h }); if (r.status === 404) return { exists: false };
+      await Sync.ensureLoc(); const r = await this.call(this.filePath()); if (r.status === 404) return { exists: false };
       if (!r.ok) throw new Error('OneDrive respondió ' + r.status); const meta = await r.json();
       if (known && meta.eTag === known) return { exists: true, eTag: meta.eTag, same: true };
       const d = await fetch(meta['@microsoft.graph.downloadUrl']); if (!d.ok) throw new Error('No se pudo descargar de OneDrive (' + d.status + ')');
       return { exists: true, eTag: meta.eTag, data: await d.json() };
     },
     async put(data, eTag) {
-      const t = await Sync.token(); const h = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; if (eTag) h['If-Match'] = eTag;
-      const r = await fetch(this.base + encodeURIComponent(Sync.file) + ':/content', { method: 'PUT', headers: h, body: JSON.stringify(data) });
-      if (r.status === 412 || r.status === 409) return { conflict: true }; if (!r.ok) throw new Error('OneDrive respondió ' + r.status);
+      await Sync.ensureLoc(); const h = { 'Content-Type': 'application/json' }; if (eTag) h['If-Match'] = eTag;
+      const r = await this.call(this.filePath() + ':/content', { method: 'PUT', headers: h, body: JSON.stringify(data) });
+      if (r.status === 412 || r.status === 409) return { conflict: true }; if (!r.ok) throw new Error('OneDrive respondió ' + r.status + (r.status === 403 ? ': no hay permiso para escribir en la carpeta compartida' : ''));
       const meta = await r.json(); return { eTag: meta.eTag };
+    },
+    // la carpeta «Finanzas familiares» de mi OneDrive; si no existe y hay datos en la carpeta antigua de la app, se crea y se pasan
+    async ownFolder(create) {
+      const name = encodeURIComponent(Sync.folderName); let r = await this.call('/me/drive/root:/' + name);
+      if (r.status === 404) {
+        if (!create) return null;
+        r = await this.call('/me/drive/root/children', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: Sync.folderName, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) });
+        if (!r.ok) throw new Error('No se pudo crear la carpeta en OneDrive (' + r.status + ')');
+      } else if (!r.ok) throw new Error('OneDrive respondió ' + r.status);
+      const it = await r.json(); if (it.remoteItem) return { driveId: it.remoteItem.parentReference.driveId, folderId: it.remoteItem.id, name: it.name, webUrl: it.remoteItem.webUrl || it.webUrl, owner: false, sharedBy: (it.remoteItem.shared && it.remoteItem.shared.owner && it.remoteItem.shared.owner.user && it.remoteItem.shared.owner.user.displayName) || '' };   // acceso directo a una carpeta compartida
+      return { driveId: it.parentReference.driveId, folderId: it.id, name: it.name, webUrl: it.webUrl, owner: true };
+    },
+    async oldAppFile() { const r = await this.call('/me/drive/special/approot:/' + encodeURIComponent(Sync.file)); if (!r.ok) return null; const meta = await r.json(); const d = await fetch(meta['@microsoft.graph.downloadUrl']); return d.ok ? d.json() : null; },
+    async fromLink(link) {
+      const b64 = btoa(unescape(encodeURIComponent(link.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+      const r = await this.call('/shares/u!' + b64 + '/driveItem', { headers: { Prefer: 'redeemSharingLink' } });
+      if (!r.ok) throw new Error(r.status === 403 || r.status === 401 ? 'Este enlace no está compartido con tu cuenta, o no tiene permiso para editar.' : 'No se ha podido abrir el enlace (' + r.status + ').');
+      const it = await r.json(); const ref = it.remoteItem || it; if (!(ref.folder || it.folder)) throw new Error('El enlace no es de una carpeta: comparte la carpeta «' + Sync.folderName + '», no el archivo.');
+      return { driveId: (ref.parentReference || it.parentReference).driveId, folderId: ref.id || it.id, name: it.name, webUrl: it.webUrl, owner: false, sharedBy: (it.shared && it.shared.owner && it.shared.owner.user && it.shared.owner.user.displayName) || (ref.shared && ref.shared.owner && ref.shared.owner.user && ref.shared.owner.user.displayName) || '' };
     }
   },
+  setLoc(L) { this.loc = L; try { localStorage.setItem('ff.sync.loc', JSON.stringify(L)); } catch (e) { } },
+  async ensureLoc() {
+    if (this.loc) return this.loc; if (this.api !== this.graph) return null;
+    let L = await this.graph.ownFolder(false);
+    if (!L) { const old = await this.graph.oldAppFile(); if (old) { L = await this.graph.ownFolder(true); this.setLoc(L); const w = await this.graph.call(this.graph.filePath() + ':/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(old) }); if (!w.ok) throw new Error('No se pudieron pasar los datos a la carpeta nueva (' + w.status + ')'); await Store.del('sync:etag').catch(() => { }); this.eTag = null; return L; } }
+    if (!L) { this.st = 'needloc'; const e = new Error('Falta elegir dónde están los datos.'); e.needloc = true; throw e; }
+    this.setLoc(L); return L;
+  },
+  async useOwn() { const L = await this.graph.ownFolder(true); this.setLoc(L); await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; this.st = 'idle'; return this.run(); },
+  async useLink(link) { const L = await this.graph.fromLink(link); this.setLoc(L); await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; this.st = 'idle'; return this.run({ prefer: 'remote' }); },
   later(ms) { if (!this.on() && this.st !== 'idle') return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms == null ? 3000 : ms); },
   // traer lo de OneDrive, juntarlo con lo de aquí y subir el resultado
   async run(opts) {
-    opts = opts || {}; if (!this.api || this.st === 'signedout' || this.st === 'off' || this.st === 'nocid') return false;
+    opts = opts || {}; if (!this.api || this.st === 'signedout' || this.st === 'off' || this.st === 'nocid') return false; if (this.st === 'needloc' && !this.loc) return false;
     if (this.busy) { this.again = true; return false; } this.busy = true; this.st = 'syncing'; App.updateSaveChip();
     try {
       for (let i = 0; i < 4; i++) {
@@ -2359,7 +2392,7 @@ const Sync = {
         this.st = 'ok'; this.msg = ''; this.lastOk = new Date(); return true;
       }
       throw new Error('OneDrive está cambiando a la vez desde otro dispositivo; se reintentará.');
-    } catch (e) { this.st = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : (this.st === 'signedout' ? 'signedout' : 'error'); this.msg = e.message || String(e); return false; }
+    } catch (e) { this.st = e.needloc ? 'needloc' : ((typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : (this.st === 'signedout' ? 'signedout' : 'error')); this.msg = e.message || String(e); return false; }
     finally { this.busy = false; App.updateSaveChip(); if (this.again) { this.again = false; this.later(1500); } }
   },
   refresh() {   // no molestar si se está escribiendo
@@ -2370,6 +2403,7 @@ const Sync = {
     if (this.st === 'off') return null;
     if (this.st === 'nocid') return ['chip warn', 'OneDrive sin configurar', 'Falta el identificador de la aplicación (Ajustes → OneDrive)'];
     if (this.st === 'signedout') return ['chip bad', 'Inicia sesión en OneDrive', this.msg || 'Pulsa para iniciar sesión'];
+    if (this.st === 'needloc') return ['chip warn', 'Elige dónde están los datos', 'Ajustes → OneDrive'];
     if (this.st === 'syncing' || App.dirty) return ['chip', 'Guardando en OneDrive…', ''];
     if (this.st === 'offline') return ['chip warn', 'Sin conexión: se subirá después', this.msg];
     if (this.st === 'error') return ['chip warn', 'Guardado aquí; OneDrive pendiente', this.msg];
@@ -2379,7 +2413,7 @@ const Sync = {
 };
 window.FFSync = Sync;
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.29';
+const FF_APP_VERSION = '2026.11.29.2';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2402,16 +2436,22 @@ A['sync-login'] = () => Sync.login();
 A['sync-now'] = async () => { const ok = await Sync.run(); App.toast(ok ? 'Datos al día con OneDrive.' : 'No se ha podido: ' + Sync.msg, ok ? 'ok' : 'bad'); if (ok) App.render(); };
 A['sync-logout'] = () => App.confirm('Desconectar OneDrive', 'Este dispositivo dejará de guardar en OneDrive. Los datos de aquí y los de OneDrive no se borran.', () => Sync.logout());
 A['sync-cid'] = el => { try { localStorage.setItem('ff.sync.cid', el.value.trim()); } catch (e) { } App.toast('Guardado. Recarga la página para conectar.', 'ok'); };
-A['savechip-click'] = () => { if (Sync.st === 'signedout') Sync.login(); else if (Sync.on()) A['sync-now'](); };
+A['savechip-click'] = () => { if (Sync.st === 'signedout') Sync.login(); else if (Sync.st === 'needloc') App.go('ajustes'); else if (Sync.on()) A['sync-now'](); };
+A['sync-own'] = () => App.confirm('Usar mi OneDrive', 'Los datos se guardarán en la carpeta «' + Sync.folderName + '» de tu OneDrive. Si ya existe, se juntan con lo de este dispositivo. Usa esta opción solo si eres quien comparte la carpeta.', async () => { const ok = await Sync.useOwn().catch(e => { App.toast(e.message, 'bad'); return false; }); if (ok) { App.toast('Conectado a tu OneDrive.', 'ok'); if (App.state) App.render(); else location.reload(); } });
+A['sync-link'] = () => App.modal({ title: 'Usar una carpeta compartida', body: '<p class="lead">Pega el enlace de la carpeta «' + Sync.folderName + '» que te han compartido desde OneDrive (con permiso para editar).</p><label class="field"><span>Enlace</span><input name="l" placeholder="https://1drv.ms/f/…" autofocus></label><p class="hint">Los datos de la carpeta compartida sustituyen a los de este dispositivo si aún no había nada sincronizado.</p>',
+  actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Conectar', primary: true, submit: true }],
+  onSubmit: async E => { const l = E.l.value.trim(); if (!/^https?:\/\//.test(l)) { App.toast('Pega el enlace completo (empieza por https://).', 'bad'); return; } App.closeModal(); const ok = await Sync.useLink(l).catch(e => { App.toast(e.message, 'bad', { ms: 9000 }); return false; }); if (ok) { App.toast('Conectado a la carpeta compartida.', 'ok'); if (App.state && App.ym) App.render(); else location.reload(); } } });
 function syncPanelHTML() {
   const st = Sync.st;
   const why = !Sync.possible() ? '<p class="hint">Solo funciona en la versión publicada en internet (la dirección que empieza por https). Este archivo abierto desde el ordenador guarda solo aquí.</p>' : '';
   const cidF = Sync.possible() && !window.FF_SYNC_MOCK ? '<label class="field" style="max-width:520px"><span>Identificador de la aplicación (Application ID de Microsoft)</span><input value="' + esc(Sync.cid()) + '" data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label>' : '';
-  const stTxt = { off: 'No conectado', nocid: 'Falta el identificador de la aplicación', signedout: 'Sin iniciar sesión', idle: 'Conectado', syncing: 'Sincronizando…', ok: 'Al día', offline: 'Sin conexión: se subirá después', error: 'Pendiente: ' + Sync.msg }[st] || st;
+  const stTxt = { off: 'No conectado', nocid: 'Falta el identificador de la aplicación', signedout: 'Sin iniciar sesión', needloc: 'Falta elegir dónde están los datos', idle: 'Conectado', syncing: 'Sincronizando…', ok: 'Al día', offline: 'Sin conexión: se subirá después', error: 'Pendiente: ' + Sync.msg }[st] || st;
+  const L = Sync.loc; const where = (Sync.on() || st === 'needloc') && !window.FF_SYNC_MOCK ? '<div class="panel" style="margin-top:10px"><h3 style="margin:0 0 6px">Dónde están los datos</h3>' + (L ? '<p>' + (L.owner ? 'En la carpeta «' + esc(L.name) + '» de tu OneDrive.' + (L.webUrl ? ' Para que la otra persona también la use, <a href="' + esc(L.webUrl) + '" target="_blank" rel="noopener">ábrela en OneDrive</a> → Compartir → con su correo y «Puede editar», y mándale el enlace.' : '') : 'En la carpeta compartida «' + esc(L.name) + '»' + (L.sharedBy ? ' de ' + esc(L.sharedBy) : '') + '.') + '</p>' : '<p>Aún no está elegido. Si los datos los tiene la otra persona, pega el enlace de la carpeta que te ha compartido.</p>') +
+    '<div class="row"><button class="btn small" data-act="sync-link">Usar una carpeta compartida (pegar enlace)</button>' + (!L || !L.owner ? '<button class="btn small" data-act="sync-own">Usar mi OneDrive</button>' : '') + '</div></div>' : '';
   const btns = st === 'signedout' ? '<button class="btn primary" data-act="sync-login">Iniciar sesión con Microsoft</button>' : (Sync.on() ? '<button class="btn" data-act="sync-now">Sincronizar ahora</button><button class="btn" data-act="sync-logout">Desconectar</button>' : '');
   const ver = '<p class="hint" style="margin-top:10px">Versión de la app: <b>' + FF_APP_VERSION + '</b>' + (PWA.installed() ? ' · abierta como app instalada' : (location.protocol === 'https:' ? ' · en el navegador (en Android: menú ⋮ → «Instalar aplicación»)' : ' · archivo en este ordenador')) + '</p>';
-  return '<section class="panel"><h2>OneDrive</h2><p class="sub">Los datos se guardan en vuestro OneDrive personal (carpeta «Aplicaciones»), y el móvil y el ordenador se ponen al día solos. Si apuntáis a la vez en dos sitios, se juntan apunte a apunte.</p>' + why +
-    '<div class="facts"><div><div class="k">Estado</div><div class="v" style="font-size:1.1em">' + esc(stTxt) + '</div>' + (Sync.acc && Sync.acc.username ? '<div class="d">' + esc(Sync.acc.username) + '</div>' : '') + '</div>' + (Sync.lastOk ? '<div><div class="k">Última sincronización</div><div class="v" style="font-size:1.1em">' + esc(Sync.lastOk.toLocaleTimeString('es-ES')) + '</div></div>' : '') + '</div>' + cidF + '<div class="row">' + btns + '</div>' + ver + '</section>';
+  return '<section class="panel"><h2>OneDrive</h2><p class="sub">Los datos se guardan en la carpeta «' + Sync.folderName + '» de OneDrive, que podéis compartir entre los dos, y todos los dispositivos se ponen al día solos. Si apuntáis a la vez en dos sitios, se juntan apunte a apunte.</p>' + why +
+    '<div class="facts"><div><div class="k">Estado</div><div class="v" style="font-size:1.1em">' + esc(stTxt) + '</div>' + (Sync.acc && Sync.acc.username ? '<div class="d">' + esc(Sync.acc.username) + '</div>' : '') + '</div>' + (Sync.lastOk ? '<div><div class="k">Última sincronización</div><div class="v" style="font-size:1.1em">' + esc(Sync.lastOk.toLocaleTimeString('es-ES')) + '</div></div>' : '') + '</div>' + cidF + '<div class="row">' + btns + '</div>' + where + ver + '</section>';
 }
 
 App.updateSaveChip = function () {
@@ -4532,7 +4572,7 @@ A['upgrade-open'] = () => {
 function showMessage(html) { $('#view').innerHTML = html; $('#nav').innerHTML = ''; $('#monthsel').innerHTML = ''; $('#monthstate').textContent = ''; }
 function showWelcome() {
   App.state = null;
-  const od = Sync.possible() && Sync.st !== 'off' ? (Sync.st === 'signedout' ? '<div><button class="btn primary" data-act="sync-login">Traer nuestros datos de OneDrive</button><p class="hint">Inicia sesión con vuestra cuenta de Microsoft personal.</p></div>' : (Sync.st === 'nocid' ? '<div><label class="field"><span>Identificador de la aplicación de Microsoft</span><input data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label><p class="hint">Después recarga la página.</p></div>' : '')) : '';
+  const od = Sync.possible() && Sync.st !== 'off' ? (Sync.st === 'needloc' ? '<div><button class="btn primary" data-act="sync-link">Usar la carpeta que me han compartido</button><p class="hint">Pega el enlace de la carpeta «' + Sync.folderName + '» de OneDrive.</p></div><div><button class="btn" data-act="sync-own">Empezar en mi OneDrive</button><p class="hint">Solo si eres quien va a compartir los datos.</p></div>' : Sync.st === 'signedout' ? '<div><button class="btn primary" data-act="sync-login">Traer nuestros datos de OneDrive</button><p class="hint">Inicia sesión con vuestra cuenta de Microsoft personal.</p></div>' : (Sync.st === 'nocid' ? '<div><label class="field"><span>Identificador de la aplicación de Microsoft</span><input data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label><p class="hint">Después recarga la página.</p></div>' : '')) : '';
   showMessage('<div class="welcome"><div class="panel"><h1>Bienvenidos a nuestras finanzas</h1><p class="lead">' + (Sync.possible() ? 'Los datos se guardan en vuestro OneDrive y en este dispositivo.' : 'Todo se guarda solo en este ordenador y no sale a ningún servidor.') + ' Elige cómo empezar:</p>' +
     '<div class="stack" style="margin-top:14px">' + od + (window.FF_SEED ? '<div><button class="btn ' + (od ? '' : 'primary') + '" data-act="welcome-demo">Cargar los datos de prueba (octubre y noviembre de 2026)</button><p class="hint">Los apuntes de nuestros Excel, ya clasificados, para probar la aplicación.</p></div>' : '') +
     '<div><button class="btn" data-act="welcome-empty">Empezar vacía</button><p class="hint">Con las dos personas y sin apuntes. Después podemos importar nuestro Excel.</p></div>' +
