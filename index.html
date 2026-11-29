@@ -2488,7 +2488,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.29.5';
+const FF_APP_VERSION = '2026.11.29.6';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2533,7 +2533,7 @@ function syncPanelHTML() {
   const L = Sync.loc; const where = (Sync.on() || st === 'needloc') && !window.FF_SYNC_MOCK ? '<div class="panel" style="margin-top:10px"><h3 style="margin:0 0 6px">Dónde están los datos</h3>' + (L ? '<p>' + (L.owner ? 'En la carpeta «' + esc(L.name) + '» de tu OneDrive.' + (L.webUrl ? ' Para que la otra persona también la use, <a href="' + esc(L.webUrl) + '" target="_blank" rel="noopener">ábrela en OneDrive</a> → Compartir → con su correo y «Puede editar», y mándale el enlace.' : '') : 'En la carpeta compartida «' + esc(L.name) + '»' + (L.sharedBy ? ' de ' + esc(L.sharedBy) : '') + '.') + '</p>' : '<p>Aún no está elegido. Si los datos los tiene la otra persona, pega el enlace de la carpeta que te ha compartido.</p>') +
     '<div class="row"><button class="btn small" data-act="sync-link">Usar una carpeta compartida (pegar enlace)</button>' + (!L || !L.owner ? '<button class="btn small" data-act="sync-own">Usar mi OneDrive</button>' : '') + '</div></div>' : '';
   const btns = st === 'signedout' ? '<button class="btn primary" data-act="sync-login">Iniciar sesión con Microsoft</button>' : (Sync.on() ? '<button class="btn" data-act="sync-now">Sincronizar ahora</button>' + (Sync.loc ? '<button class="btn" data-act="sync-check">Comprobar la carpeta</button>' : '') + '<button class="btn" data-act="sync-logout">Desconectar</button>' : '');
-  const ver = '<p class="hint" style="margin-top:10px">Versión de la app: <b>' + FF_APP_VERSION + '</b>' + (PWA.installed() ? ' · abierta como app instalada' : (location.protocol === 'https:' ? ' · en el navegador (en Android: menú ⋮ → «Instalar aplicación»)' : ' · archivo en este ordenador')) + '</p>';
+  const ver = (Role.user() ? '<p class="hint" style="margin-top:10px">Tu perfil: <b>consulta y apuntar</b>. Puedes ver todo, apuntar y cambiar o borrar tus apuntes; la configuración la cambia ' + esc(Role.owner()) + '.</p>' : '') + '<p class="hint" style="margin-top:10px">Versión de la app: <b>' + FF_APP_VERSION + '</b>' + (PWA.installed() ? ' · abierta como app instalada' : (location.protocol === 'https:' ? ' · en el navegador (en Android: menú ⋮ → «Instalar aplicación»)' : ' · archivo en este ordenador')) + '</p>';
   return '<section class="panel"><h2>OneDrive</h2><p class="sub">Los datos se guardan en la carpeta «' + Sync.folderName + '» de OneDrive, que podéis compartir entre los dos, y todos los dispositivos se ponen al día solos. Si apuntáis a la vez en dos sitios, se juntan apunte a apunte.</p>' + why +
     '<div class="facts"><div><div class="k">Estado</div><div class="v" style="font-size:1.1em">' + esc(stTxt) + '</div>' + (Sync.acc && Sync.acc.username ? '<div class="d">' + esc(Sync.acc.username) + '</div>' : '') + '</div>' + (Sync.lastOk ? '<div><div class="k">Última sincronización</div><div class="v" style="font-size:1.1em">' + esc(Sync.lastOk.toLocaleTimeString('es-ES')) + '</div></div>' : '') + '</div>' + cidF + '<div class="row">' + btns + '</div>' + where + ver + '</section>';
 }
@@ -4690,6 +4690,37 @@ A['rec-snap'] = async () => {
   for (const k of keys) { const s = await Store.get(k); if (s && s.state && FF.validateState(s.state).ok) { await finishStart(s.state); App.toast('Se ha recuperado la copia automática del ' + s.at.slice(0, 16).replace('T', ' ') + '.'); return; } }
   App.toast('No hay ninguna copia automática válida.', 'bad');
 };
+/* ===== perfiles: quien usa una carpeta compartida puede consultarlo todo, apuntar y cambiar o borrar sus apuntes ===== */
+const Role = {
+  user() { return !!(Sync.on() && Sync.loc && Sync.loc.owner === false); },
+  me() { return (Sync.acc && (Sync.acc.username || '')).toLowerCase(); },
+  owner() { return (Sync.loc && Sync.loc.sharedBy) || 'quien comparte la carpeta'; },
+  member() {   // la persona de la familia que corresponde a esta cuenta
+    const ad = FF.adults(App.state || { members: [] }); const n = ((Sync.acc && (Sync.acc.name || Sync.acc.username)) || '').toLowerCase();
+    const hit = ad.find(a => n && n.split(/[\s@._]+/).includes(a.name.toLowerCase())); return (hit || ad[1] || ad[0] || {}).id;
+  },
+  canEdit(m) { if (!this.user()) return true; if (!m) return false; if (m.by) return m.by.toLowerCase() === this.me(); return m.personId === this.member() && !m.recurringId; }
+};
+// quién apunta cada cosa (para saber qué apuntes son de cada uno)
+(function () { const add = FF.addMovement; FF.addMovement = function (st, m, o) { const r = add.apply(this, arguments); if (r && !r.by && Sync.acc && Sync.acc.username && Sync.st !== 'off') r.by = Sync.acc.username; return r; }; })();
+const ADMIN_ACTS = ('acc-del acc-edit anual-edit approve-year bud-edit cap-apply cap-reset carles-savings carles-savings-use cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit gen-recurring ' +
+  'imp-commit imp-def imp-dup imp-file imp-map imp-sheet imp-undo load-demo mem-add mem-color mem-name proposal-open prov-del prov-edit rec-new reset-all res-pct res-who rule-propose sav-edit sav-mode sav-pct sav-reset sav-split ' +
+  'set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register').split(' ');
+ADMIN_ACTS.forEach(n => { const f = A[n]; if (!f) return; A[n] = function () { if (Role.user()) { App.toast('Esto solo lo puede cambiar ' + Role.owner() + '.', 'warn'); App.render(); return; } return f.apply(this, arguments); }; });
+['mov-edit', 'mov-del', 'mov-dup', 'mov-correct'].forEach(n => { const f = A[n]; if (!f) return; A[n] = function (el) { if (Role.user()) { const m = (App.state.movements || []).find(x => x.id === (el && el.dataset.id)); if (!Role.canEdit(m)) { App.toast('Solo puedes cambiar o borrar tus apuntes.', 'warn'); return; } } return f.apply(this, arguments); }; });
+function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
+  document.body.classList.toggle('role-user', Role.user()); if (!Role.user()) return;
+  const v = document.getElementById('view'); if (!v) return;
+  v.querySelectorAll('[data-act]').forEach(e => { if (ADMIN_ACTS.includes(e.dataset.act)) e.style.display = 'none'; });
+  v.querySelectorAll('[data-chg],[data-inp]').forEach(e => { if (ADMIN_ACTS.includes(e.dataset.chg || e.dataset.inp)) { e.disabled = true; e.title = 'Lo cambia ' + Role.owner(); } });
+  document.querySelectorAll('a[href="#/importar"],[data-r="importar"],[data-t="importar"]').forEach(e => { e.style.display = 'none'; });
+  v.querySelectorAll('[data-act="mov-edit"],[data-act="mov-del"],[data-act="mov-dup"],[data-act="mov-correct"]').forEach(e => { const m = (App.state.movements || []).find(x => x.id === e.dataset.id); if (!Role.canEdit(m)) e.style.display = 'none'; });
+  const f = v.querySelector('form[data-form=mov]'); if (f && f.elements.personId && !f.elements.personId.value && typeof pickPerson === 'function') { try { pickPerson(f, Role.member()); } catch (e) { } }
+}
+(function () { const r = App.render; App.render = function () { const out = r.apply(this, arguments); try { roleApply(); } catch (e) { console.warn(e); } return out; }; })();
+(function () { const im = V.importar; V.importar = function () { return Role.user() ? H.pageHead('Traer de Excel', 'Esto lo hace ' + esc(Role.owner()) + '.') : im.apply(this, arguments); }; })();
+(function () { const aj = V.ajustes; V.ajustes = function () { if (!Role.user()) return aj.apply(this, arguments); return H.pageHead('Ajustes', 'Tu perfil: puedes consultarlo todo, apuntar y cambiar o borrar tus apuntes. La configuración la cambia ' + esc(Role.owner()) + '.') + syncPanelHTML(); }; })();
+
 /* ponerse al día al volver a la app y cada minuto */
 function syncTimers() {
   if (window.__syncT) return; window.__syncT = setInterval(() => { if (Sync.on() && document.visibilityState === 'visible') Sync.run(); }, 60000);
