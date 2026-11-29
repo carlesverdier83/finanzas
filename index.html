@@ -2413,7 +2413,7 @@ const Sync = {
 };
 window.FFSync = Sync;
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.29.2';
+const FF_APP_VERSION = '2026.11.29.3';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
