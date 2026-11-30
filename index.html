@@ -1461,6 +1461,7 @@ FF.closeChecks = (st, ym) => {
 };
 FF.closeMonth = (st, ym) => {
   if (FF.isClosed(st, ym)) throw new Error('El mes ya está terminado.');
+  if (ym >= U.today().slice(0, 7)) throw new Error(U.monthName(ym).replace(/^./, c => c.toUpperCase()) + ' aún no ha acabado: se podrá dar por terminado a partir del 1 de ' + U.monthName(U.addMonths(ym, 1)).replace(/ de \d{4}$/, '') + '.');
   const c = FF.closeChecks(st, ym);
   if (!c.ok) throw new Error('No se puede dar por terminado: ' + c.issues.filter(i => i.level === 'error').map(i => i.text).join(' '));
   // se congelan los importes calculados y el objetivo de ahorro: un mes terminado ya no cambia
@@ -1471,6 +1472,10 @@ FF.closeMonth = (st, ym) => {
   return c;
 };
 
+FF.reopenMonth = (st, ym) => {
+  const last = st.closed.slice().sort().pop(); if (ym !== last) throw new Error('Solo se puede reabrir el último mes terminado.');
+  st.closed = st.closed.filter(m => m !== ym); return true;
+};
 /* ---------- importación de Excel / CSV ---------- */
 FF.IMPORT_FIELDS = [
   ['date', 'Fecha', ['fecha', 'dia', 'data', 'date', 'dia mes']],
@@ -2506,7 +2511,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.30.2';
+const FF_APP_VERSION = '2026.11.30.3';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3455,13 +3460,13 @@ A['val-open'] = el => {
   const st = App.state; const a = FF.account(st, el.dataset.id); const P = FF.computePools(st)[a.id];
   App.modal({ title: 'Valor de ' + a.name, body: '<div class="fgrid"><label class="field"><span>Valor hoy (€)</span><input name="v" inputmode="decimal" value="' + String(P ? U.round2(P.value) : '').replace('.', ',') + '" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">Lo ganado o perdido se calcula solo con lo aportado.</p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
-    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } if (FF.isClosed(st, E.d.value.slice(0, 7))) { App.toast('Ese mes está terminado: no se puede cambiar.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, a.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
+    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, a.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
 };
 A['batch-open'] = () => { App.regTab = 'lote'; App.go('registro'); App.render(); };
 
 /* ---------- movimientos como libro de apuntes ---------- */
 function ledgerRow(m) {
-  if (m._val) { const st0_ = App.state; const closed0 = FF.isClosed(st0_, m.month); return '<div class="lrow"><i class="ldot" style="background:#9AA9AF"></i><div class="lmain"><div class="ltitle">' + esc(m.desc) + ' <span class="chip">valor</span></div><div class="lsub">Lo que vale ese día: no es dinero que entra ni sale</div></div><div class="lamt num">' + eur(m.amount) + '</div><div class="lact">' + (closed0 ? '' : '<button class="iconbtn" data-act="val-del" data-id="' + m.valId + '" aria-label="Quitar" title="Quitar">✕</button>') + '</div></div>'; }
+  if (m._val) { const st0_ = App.state; const closed0 = FF.isClosed(st0_, m.month); return '<div class="lrow"><i class="ldot" style="background:#9AA9AF"></i><div class="lmain"><div class="ltitle">' + esc(m.desc) + ' <span class="chip">valor</span></div><div class="lsub">Lo que vale ese día: no es dinero que entra ni sale</div></div><div class="lamt num">' + eur(m.amount) + '</div><div class="lact">' + ('<button class="iconbtn" data-act="val-del" data-id="' + m.valId + '" aria-label="Quitar" title="Quitar">✕</button>') + '</div></div>'; }
   const st = App.state; const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; const closed = FF.isClosed(st, m.month);
   const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
   const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : (m.accountId ? H.accName(m.accountId) : ''));
@@ -3701,7 +3706,6 @@ function valLogHTML(a, ds, asOf) {
 document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.dataset && d.dataset.valm) App.valOpen[d.dataset.valm] = d.open; }, true);
 A['val-day'] = el => {
   const st = App.state, acc = el.dataset.acc, date = el.dataset.date, raw = el.value.trim();
-  if (FF.isClosed(st, date.slice(0, 7))) { App.toast('Ese mes está terminado: no se puede cambiar.', 'bad'); App.render(); return; }
   const had = st.valuations.some(v => v.accountId === acc && v.date === date);
   if (raw === '') { if (!had) return; App.mutate(() => { st.valuations = st.valuations.filter(v => !(v.accountId === acc && v.date === date)); }, 'Valor de hoy del ' + ddmm(date) + ' quitada.'); return; }
   const v = U.parseAmount(raw); if (isNaN(v) || v < 0) { App.toast('Escribe un importe válido.', 'bad'); App.render(); return; }
@@ -4140,7 +4144,7 @@ V.ajustes = () => {
     '<label class="field"><span>Avisar si un grupo de gasto sube más de (%)</span><input type="number" min="1" max="100" value="' + Math.round(S.alertGrowthPct * 100) + '" data-chg="set-pct" data-k="alertGrowthPct"></label></div>' +
     '<h3 style="margin-top:8px">Lo que nos debemos</h3><div class="fgrid"><label class="field"><span>Empezar a contar desde</span><input type="month" value="' + esc(S.balanceFrom || '') + '" data-chg="set-balance-from"><small>Lo anterior se da por saldado.</small></label><label class="field"><span>Avisar si lo que nos debemos pasa de (€)</span><input type="text" inputmode="decimal" value="' + (S.balanceAlert ? String(S.balanceAlert).replace('.', ',') : '') + '" placeholder="No avisar" data-chg="set-balance-alert"><small>Vacío: se acumula sin avisos.</small></label></div><h3 style="margin-top:8px">Mínimo de inversión al mes</h3><div class="fgrid"><label class="field"><span>Importe mínimo al mes (€)</span><input type="text" value="' + String(S.rule900.monthlyMin).replace('.', ',') + '" data-chg="set-rule" data-k="monthlyMin"></label><label class="field"><span>Fin del tipo inicial</span><input type="date" value="' + esc(S.rule900.rateEnd || '') + '" data-chg="set-rule" data-k="rateEnd"></label><label class="field"><span>Cuenta de inversión</span><select data-chg="set-rule" data-k="accountIds">' + H.options(st.accounts.filter(a => a.type === 'inversion').map(a => [a.id, a.name]), S.rule900.accountIds[0], 'Ninguna') + '</select></label><label class="row"><input type="checkbox" ' + (S.rule900.enabled ? 'checked' : '') + ' data-chg="set-rule" data-k="enabled"> Avisarme si no se cumple</label></div></section></div>' +
     '<section class="panel"><h2>Grupos y tipos de gasto</h2><p class="sub">Los nombres y si están activos. Las opciones avanzadas de cada tipo de gasto están en el desplegable.</p>' + moreDetails('set:tipos', 'Ver todas las opciones de cada tipo de gasto', '<p class="hint">«Se reparte a medias» reparte ese gasto a medias entre los dos. «Se paga antes» cuenta los pagos de final de mes en el mes siguiente (como el alquiler). «Es un pago futuro» se paga desde la hucha. «Recibo cada 2 meses» sirve para luz, agua y similares: cada mes se aparta en la hucha la mitad del recibo y se paga desde ahí cuando llegue, aunque se retrase o se adelante. El importe se cambia en «Pagos futuros».</p>' + '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Nombre</th><th class="c">Se reparte a medias</th><th class="c" title="Se paga a final del mes anterior y cuenta en el mes que cubre">Se paga antes</th><th>Tipo</th><th class="c" title="Cada mes se aparta la mitad del recibo en la hucha">Recibo cada 2 meses</th><th class="c">Activa</th></tr></thead><tbody>' + catRows + '</tbody></table></div>') + '<p class="row"><button class="btn small" data-act="cat-add">Añadir categoría</button></p></section>' +
-    '<section class="panel"><h2>Meses terminados</h2>' + (closed.length ? '<p>' + closed.map(m => '<span class="chip lock">' + esc(U.monthLabel(m)) + '</span>').join(' ') + '</p><p class="hint">Los meses terminados no se pueden reabrir ni modificar.</p>' : '<p class="muted">Ningún mes terminado todavía. Se dan por terminados desde «Presupuesto».</p>') + '</section>' +
+    '<section class="panel"><h2>Meses terminados</h2>' + (closed.length ? '<p>' + closed.map(m => '<span class="chip lock">' + esc(U.monthLabel(m)) + '</span>').join(' ') + '</p><p class="hint">Los meses terminados no se pueden modificar. Si terminaste uno por error, puedes reabrir el último.</p><div class="row"><button class="btn small" data-act="month-reopen" data-m="' + closed.slice().sort().pop() + '">Reabrir ' + esc(U.monthName(closed.slice().sort().pop())) + '</button></div>' : '<p class="muted">Ningún mes terminado todavía. Se dan por terminados desde «Presupuesto».</p>') + '</section>' +
     syncPanelHTML() + '<section class="panel"><h2>Datos</h2><div class="row">' + (window.FF_SEED ? '<button class="btn" data-act="load-demo">Cargar los datos de prueba (octubre y noviembre de 2026)</button>' : '') + '<button class="btn" data-act="audit-run">Comprobar que las cuentas cuadran</button><button class="btn danger" data-act="reset-all">Borrar todos los datos</button>' + (FF.needsUpgrade(st) ? '<button class="btn primary" data-act="upgrade-open">Actualizar a la última versión</button>' : '') + '</div><p class="hint">Antes de cargar o borrar se guarda una copia automática por si te arrepientes.</p></section>';
 };
 const setMemberProp = (id, k, v) => App.mutate(() => { FF.member(App.state, id)[k] = v; });
@@ -4405,9 +4409,10 @@ function daniaLogHTML(ids, ca) {
   const row = (date, text, amt, act) => '<div class="lrow slim"><i class="ldot" style="background:#B07AA1"></i><div class="lmain"><div class="ltitle">' + text + '</div><div class="lsub">' + esc(U.dateEs(date)) + '</div></div><div class="lamt num">' + amt + '</div>' + (act ? '<div class="lact">' + act + '</div>' : '') + '</div>';
   return '<details style="margin:6px 0 10px"><summary class="linkbtn" style="display:inline-block">Últimos apuntes de su dinero</summary>' +
     mv.map(m => row(m.date, esc(m.desc || FF.TYPES[m.type]), (m.type === 'retirada' || FF.isSpend(m) ? '−' : (m.type === 'aportacion' ? '+' : '')) + eur(m.amount), FF.isClosed(st, m.month) ? '' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>')).join('') +
-    vals.map(v => row(v.date, 'Valor de la ' + esc(ca.name.toLowerCase()), eur(v.value), FF.isClosed(st, v.date.slice(0, 7)) ? '' : '<button class="iconbtn" data-act="val-del" data-id="' + v.id + '" aria-label="Quitar" title="Quitar">✕</button>')).join('') + '</details>';
+    vals.map(v => row(v.date, 'Valor de la ' + esc(ca.name.toLowerCase()), eur(v.value), '<button class="iconbtn" data-act="val-del" data-id="' + v.id + '" aria-label="Quitar" title="Quitar">✕</button>')).join('') + '</details>';
 }
-A['val-del'] = el => { const st = App.state; const v = st.valuations.find(x => x.id === el.dataset.id); if (!v) return; if (FF.isClosed(st, v.date.slice(0, 7))) { App.toast('Ese mes está terminado: no se puede cambiar.', 'bad'); return; } const copy = Object.assign({}, v); App.mutate(() => { st.valuations = st.valuations.filter(x => x.id !== v.id); }, null); App.toast('Valor quitado.', 'ok', { undo: () => { st.valuations.push(copy); App.save(); App.render(); } }); };
+A['month-reopen'] = el => { const st = App.state; const m = el.dataset.m; App.confirm('Reabrir ' + U.monthName(m), 'Se podrá volver a apuntar y cambiar cosas de ' + U.monthName(m) + '. Cuando esté todo, vuelve a darlo por terminado.', () => App.mutate(() => FF.reopenMonth(st, m), U.monthName(m).replace(/^./, c => c.toUpperCase()) + ' reabierto.')); };
+A['val-del'] = el => { const st = App.state; const v = st.valuations.find(x => x.id === el.dataset.id); if (!v) return; const copy = Object.assign({}, v); App.mutate(() => { st.valuations = st.valuations.filter(x => x.id !== v.id); }, null); App.toast('Valor quitado.', 'ok', { undo: () => { st.valuations.push(copy); App.save(); App.render(); } }); };
 A['dania-move'] = () => {
   const st = App.state; const accs = FF.daniaAccounts(st); if (accs.length < 2) return; const ef = accs.find(a => a.type !== 'inversion') || accs[0], ca = accs.find(a => a.type === 'inversion') || accs[1];
   App.modal({ title: 'Pasar dinero entre sus cuentas', body: '<div class="fgrid"><label class="field"><span>Desde</span><select name="f">' + H.options(accs.map(a => [a.id, a.name]), ef.id) + '</select></label><label class="field"><span>A</span><select name="t">' + H.options(accs.map(a => [a.id, a.name]), ca.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">No es gasto ni ingreso de nadie.</p>',
@@ -4430,7 +4435,7 @@ A['dania-val'] = () => {
   const st = App.state; const ca = FF.daniaAccounts(st).find(a => a.type === 'inversion'); if (!ca) return; const P = FF.computePools(st)[ca.id];
   App.modal({ title: 'Valor de la ' + ca.name, body: '<div class="fgrid"><label class="field"><span>Valor hoy en MyInvestor (€)</span><input name="v" inputmode="decimal" value="' + String(P ? U.round2(P.value) : '').replace('.', ',') + '" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
-    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } if (FF.isClosed(st, E.d.value.slice(0, 7))) { App.toast('Ese mes está terminado: no se puede cambiar.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, ca.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
+    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, ca.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
 };
 V.cuentas = () => {
   const st = App.state, today = U.today(); const asOf = asOfFor(App.ym); const nw = FF.netWorth(st, asOf); const pools = nw.pools;
@@ -4494,6 +4499,18 @@ function monthStartHTML(ym) {
 A['ms-trans'] = () => { const st = App.state; const ym = U.today().slice(0, 7); App.confirm('Transferencia hecha', 'Se apunta el pago entre nosotros con fecha de hoy.', () => { let ids = []; App.mutate(() => { ids = FF.registerTransfer(st, ym, App._trPrev, U.today()).map(m => m.id); App._trPrev = false; }, null); App.undoToast('Transferencia apuntada.', ids); }); };
 A['ms-ahorro'] = () => { const st = App.state; const ym = U.today().slice(0, 7); const M = FF.monthStart(st, ym); let ids = []; App.mutate(() => { ids = M.steps[1].movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: U.today(), month: ym }), { allowDuplicate: true }).id); }, null); App.undoToast('Ahorro apuntado.', ids); };
 A['ms-hucha'] = () => { const st = App.state; const ym = U.today().slice(0, 7); const M = FF.monthStart(st, ym); const s3 = M.steps[2]; let ids = []; App.mutate(() => { ids = s3.movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: U.today(), month: ym }), { allowDuplicate: true }).id); if (s3.sobrante >= 1) ids = ids.concat(FF.leftoverToHucha(st, M.sp.ym, s3.sobrante, U.today()).map(m => m.id)); }, null); App.undoToast('Hucha apuntada.', ids); };
+/* lo que ha generado el mes, menos lo que ya os habéis pagado: cómo queda el mes */
+function monthResultHTML(S, L) {
+  const st = App.state; const ad = FF.adults(st); if (ad.length !== 2) return ''; const [a, b] = ad;
+  const pays = st.movements.filter(m => m.type === 'liquidacion' && (m.cubre === S || (!m.cubre && m.month === S)));
+  const gen = U.round2((L.paid[a.id] || 0) - (L.fair[a.id] || 0));   // > 0: b debe a a
+  const paid = U.round2(U.sum(pays, m => m.fromMember === a.id ? m.amount : -m.amount));   // > 0: a ha pagado a b
+  const res = U.round2(gen + paid);
+  const who = v => Math.abs(v) < 0.5 ? '<b>en paz</b>' : (v > 0 ? esc(b.name) + ' debe <b>' + eur(v, 2) + '</b> a ' + esc(a.name) : esc(a.name) + ' debe <b>' + eur(-v, 2) + '</b> a ' + esc(b.name));
+  const sp = FF.sobrantePendiente(st, S); const sobNote = sp.amount >= 1 ? ' Falta apartar ' + eur(sp.amount, 2) + ' del sobrante de ' + esc(U.monthName(sp.ym)) + (sp.estimate ? ' (estimado)' : '') + ': cuando se aparte, la diferencia se ajusta.' : '';
+  return '<div class="panel" style="margin:6px 0 12px;padding:12px 14px"><p style="margin:0">Por lo generado, ' + who(gen) + '.' + (pays.length ? ' Pagos entre vosotros en ' + esc(U.monthName(S)) + ': ' + pays.map(m => esc(FF.memberName(st, m.fromMember)) + ' → ' + esc(FF.memberName(st, m.toMember)) + ' ' + eur(m.amount, 2)).join(', ') + '.' : '') + '</p>' +
+    '<p style="margin:6px 0 0"><b>Cómo queda ' + esc(U.monthName(S)) + ':</b> ' + who(res) + '.' + (Math.abs(res) >= 0.5 ? ' Las diferencias pequeñas pasan solas a lo que os debéis del mes siguiente.' : '') + sobNote + '</p></div>';
+}
 /* la transferencia del mes */
 App._trPrev = false;
 function transferPanelHTML(S) {
@@ -4538,7 +4555,7 @@ V.liquidacion = () => {
     '<div><div class="k">Cuenta desde</div><div class="v">' + esc(U.monthLabel(from)) + '</div><div class="d"><a href="#/ajustes">Cambiar</a></div></div>' +
     '<div><div class="k">Pagos entre nosotros</div><div class="v">' + rb.payments.length + '</div><div class="d">' + (last ? 'Último: ' + esc(U.dateEs(last.date)) + ' · ' + eur(last.amount, 0) : 'Ninguno todavía') + '</div></div></div>' +
     (((prov || rb).rows.length) ? '<section class="panel"><h2>Cómo ha ido lo que nos debemos</h2><p class="sub">Por encima de cero es a favor de ' + esc(rb.a.name) + '; por debajo, a favor de ' + esc(rb.b.name) + '.' + (prov ? ' El último punto es el mes en curso y es provisional.' : '') + ' Cada pago que apuntemos lo acerca a cero.</p>' + Charts.line((prov || rb).rows.map(r => U.monthShort(r.ym) + ' ' + r.ym.slice(2, 4) + (prov && r.ym === bs.cur ? ' (en curso)' : '')), [{ name: 'A favor de ' + rb.a.name + ' (si es negativo, a favor de ' + rb.b.name + ')', color: '#0F4C5C', values: (prov || rb).rows.map(r => r.saldoA) }], { label: 'Lo que nos debemos', h: 220 }) + '</section>' : '') +
-    '<div><section class="panel"><h2>Lo que ha generado ' + esc(U.monthName(S)) + '</h2><p class="sub">Todo lo que se pagó en ' + esc(U.monthName(S)) + ': alquiler, compras y ahorro. Carles paga el alquiler y Mariona las aportaciones de ahorro; como ese ahorro es de los dos, se devuelve en lo que nos debemos.</p><div class="hbars" style="margin:6px 0 10px">' + bars + '</div><p class="hint">La marca negra es lo que le corresponde pagar a cada uno: ' + ad.map(a => esc(a.name) + ' ' + eur(L.fair[a.id] || 0, 0)).join(' · ') + '.</p>' +
+    '<div><section class="panel"><h2>Lo que ha generado ' + esc(U.monthName(S)) + '</h2><p class="sub">Todo lo que se pagó en ' + esc(U.monthName(S)) + ': alquiler, compras y ahorro. Carles paga el alquiler y Mariona las aportaciones de ahorro; como ese ahorro es de los dos, se devuelve en lo que nos debemos.</p><div class="hbars" style="margin:6px 0 10px">' + bars + '</div><p class="hint">La marca negra es lo que le corresponde pagar a cada uno: ' + ad.map(a => esc(a.name) + ' ' + eur(L.fair[a.id] || 0, 0)).join(' · ') + '.</p>' + monthResultHTML(S, L) +
     ((L.items.length || L.already.length) ? '<details open><summary class="linkbtn" style="display:inline-block">Los ' + L.items.length + ' apuntes que cuentan en ' + esc(U.monthName(S)) + '</summary><table class="tbl compact"><thead><tr><th>Fecha</th><th>Concepto</th><th>Pagó</th><th class="r">Importe</th></tr></thead><tbody>' + list + '' + alreadyRows + '</tbody></table></details>' : '<p class="muted">No hay apuntes que cuenten en este mes.</p>') + '<p class="hint">Quedan fuera: Hisenda, lo pagado desde la hucha de pagos futuros (ya se repartió con las reservas), el ahorro previo y los tipos de gasto marcados como «no se reparte a medias» en Ajustes.</p></section>' +
     '</div>' +
     (rb.payments.length ? '<section class="panel"><h2>Pagos entre nosotros</h2><table class="tbl compact"><thead><tr><th>Fecha</th><th>Quién paga</th><th>A quién</th><th>Nota</th><th class="r">Importe</th></tr></thead><tbody>' + rb.payments.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(m => '<tr><td>' + esc(U.dateEs(m.date)) + '</td><td>' + H.who(m.fromMember) + '</td><td>' + H.who(m.toMember) + '</td><td>' + esc(m.notes || m.desc || '') + '</td><td class="r num">' + eur(m.amount) + '</td></tr>').join('') + '</tbody></table></section>' : '');
