@@ -1,6 +1,6 @@
 /* Finanzas familiares: guarda la app en el móvil para que abra sin conexión.
    Solo guarda la propia app (no los datos, que están en OneDrive y en el dispositivo). */
-const VERSION = '2026.11.29.6';
+const VERSION = '2026.11.30';
 const CACHE = 'finanzas-' + VERSION;
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

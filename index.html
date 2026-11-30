@@ -1416,6 +1416,9 @@ FF.updateMovement = (st, id, patch) => {
   const old = st.movements[i];
   if (FF.isClosed(st, old.month)) throw new Error('El mes ' + U.monthName(old.month) + ' está terminado: no se puede modificar. Registra una corrección en el mes abierto.');
   const mv = FF.prepareMovement(st, Object.assign({}, old, patch));
+  if (mv.origen !== 'sobrante') delete mv.sobranteDe;
+  if (mv.origen === 'sobrante') { delete mv.reparto; }
+  else if (old.reparto && Math.abs((mv.amount || 0) - (old.amount || 0)) > 0.004) { const f = (old.amount || 0) > 0 ? mv.amount / old.amount : 0; const r = {}; let acc = 0; const ks = Object.keys(old.reparto); ks.forEach((k, i) => { const x = i === ks.length - 1 ? U.round2(mv.amount - acc) : U.round2(old.reparto[k] * f); r[k] = x; acc = U.round2(acc + x); }); mv.reparto = r; }
   const errs = FF.validateMovement(st, mv);
   if (errs.length) throw new Error(errs.join(' '));
   if (FF.isClosed(st, mv.month)) throw new Error('El mes de destino está terminado.');
@@ -2124,15 +2127,22 @@ FF.planMove = (st, o) => {
     res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: to.id, personId: pid, origen: 'flujo', split: sh, compensar: true, desc: desc || 'Aportación a la ' + to.name.toLowerCase() });
     res.text = 'Ahorro de ' + U.monthName(FF.defaultMonth(st, { type: 'aportacion', origen: 'flujo', date }) || ym) + '. ' + (ad.length === 2 ? 'Es de ' + ad.map(a => a.name + ' el ' + U.pct(sh[a.id] || 0)).join(' y de ') + '; la parte del otro se ajusta en lo que os debéis.' : '');
   } else if (kf === 'personal' && kt === 'hucha') {
-    const sp = FF.sobrantePendiente(st, ym); const isSob = o.sobrante && sp.amount >= 1;
-    if (isSob) { res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: to.id, personId: from.owner, origen: 'sobrante', sobranteDe: sp.ym, split: FF.reserveParts(st, amt)[0] ? FF.reserveParts(st, amt)[0].split : null, compensar: true, desc: desc || 'Sobrante de ' + U.monthName(sp.ym) + ' para pagos futuros' }); res.text = 'Sobrante de ' + U.monthName(sp.ym) + ' a la hucha: no resta del dinero de ' + U.monthName(ym) + '. Es de los dos a medias.'; }
-    else {
-      const act = st.provisions.filter(p => p.active !== false).map(p => [p.id, FF.provCuota(st, p)]).filter(x => x[1] > 0); const tot = U.sum(act, x => x[1]); const reparto = {}; let acc = 0;
-      act.forEach(([pid, v], i) => { const x = i === act.length - 1 ? U.round2(amt - acc) : U.round2(amt * v / tot); reparto[pid] = x; acc = U.round2(acc + x); });
-      const eq = {}; ad.forEach(a => { eq[a.id] = 1 / ad.length; });
-      res.movs.push(Object.assign({ type: 'aportacion', date, amount: amt, toAccountId: to.id, personId: from.owner, origen: 'flujo', split: eq, compensar: true, desc: desc || 'Pagos futuros del mes', recurringId: 'rec_reservas' }, tot > 0 ? { reparto } : {}));
-      res.text = 'Pagos futuros de ' + U.monthName(FF.defaultMonth(st, { type: 'aportacion', origen: 'flujo', date }) || ym) + ', repartidos entre los pagos futuros. Es dinero de los dos a medias: la parte del otro se ajusta en lo que os debéis.';
-      if (sp.amount >= 1) res.warn = '¿Es el sobrante de ' + U.monthName(sp.ym) + ' (' + U.eur(sp.amount, 0) + ')? Márcalo abajo y no restará del mes.';
+    const SB = FF.sobranteAvailable(st, date); const eq = {}; ad.forEach(a => { eq[a.id] = 1 / ad.length; });
+    const sobMov = (a, d0) => ({ type: 'aportacion', date, month: SB.countIn, amount: U.round2(a), toAccountId: to.id, personId: from.owner, origen: 'sobrante', sobranteDe: SB.ym, split: eq, compensar: true, desc: d0 || ('Sobrante de ' + U.monthName(SB.ym) + ' para pagos futuros') });
+    const resMov = a => { const act = st.provisions.filter(p => p.active !== false).map(p => [p.id, FF.provCuota(st, p)]).filter(x => x[1] > 0); const tot = U.sum(act, x => x[1]); const reparto = {}; let acc = 0;
+      act.forEach(([pid, v], i) => { const x = i === act.length - 1 ? U.round2(a - acc) : U.round2(a * v / tot); reparto[pid] = x; acc = U.round2(acc + x); });
+      return Object.assign({ type: 'aportacion', date, amount: U.round2(a), toAccountId: to.id, personId: from.owner, origen: 'flujo', split: eq, compensar: true, desc: desc || 'Pagos futuros del mes', recurringId: 'rec_reservas' }, tot > 0 ? { reparto } : {}); };
+    const resMonth = FF.defaultMonth(st, { type: 'aportacion', origen: 'flujo', date }) || ym;
+    const resPend = U.round2(U.sum(FF.pendingRecurring(st, resMonth).filter(m => m.recurringId === 'rec_reservas' && m.personId === from.owner), m => m.amount));
+    if (o.sobrante && SB.amount >= 1) { res.movs.push(sobMov(amt, desc)); res.text = 'Sobrante de ' + U.monthName(SB.ym) + (SB.estimate ? ' (aún se está calculando: unos ' + U.eur(SB.amount, 0) + ')' : '') + ' a la hucha: no resta del dinero de ningún mes. Es de los dos a medias.'; }
+    else if (SB.amount >= 1 && resPend >= 1 && amt > resPend + 0.5) {   // más que la reserva: lo que sobra es el sobrante
+      const sAmt = Math.min(U.round2(amt - resPend), SB.amount); const rAmt = U.round2(amt - sAmt);
+      res.movs.push(resMov(rAmt)); res.movs.push(sobMov(sAmt));
+      res.text = 'Se separa en dos: ' + U.eur(rAmt, 2) + ' de reserva de ' + U.monthName(resMonth) + ' (resta del dinero del mes) y ' + U.eur(sAmt, 2) + ' de sobrante de ' + U.monthName(SB.ym) + ' (no resta). Es dinero de los dos a medias.';
+    } else {
+      res.movs.push(resMov(amt));
+      res.text = 'Pagos futuros de ' + U.monthName(resMonth) + ', repartidos entre los pagos futuros. Es dinero de los dos a medias: la parte del otro se ajusta en lo que os debéis.';
+      if (SB.amount >= 1) res.warn = '¿Es el sobrante de ' + U.monthName(SB.ym) + ' (' + (SB.estimate ? 'unos ' : '') + U.eur(SB.amount, 0) + ')? Márcalo abajo y no restará del mes.';
     }
   } else if (kf === 'personal' && kt === 'dania') {
     res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: to.id, origen: 'padres', split: { [to.owner || 'dania']: 1 }, personId: from.owner, compensar: true, desc: desc || 'Para Dània (' + nm(from.owner) + ')' });
@@ -2232,6 +2242,13 @@ FF.merge3 = (b, l, r) => {
     return out;
   }
   return l;
+};
+FF.sobranteAvailable = (st, date) => {
+  const ym = date.slice(0, 7); const sp = FF.sobrantePendiente(st, ym);
+  if (sp.amount >= 1) return { ym: sp.ym, amount: sp.amount, estimate: !!sp.estimate, countIn: ym };
+  const day = Number(date.slice(8, 10)); if (day < Math.min(25, U.daysInMonth(ym) - 5)) return { ym, amount: 0 };
+  const o = FF.monthOutlook(st, ym, date); const est = U.round2(Math.max(0, o.acabar.libre - FF.sobranteHecho(st, ym)));
+  return { ym, amount: est, estimate: true, countIn: U.addMonths(ym, 1) };   // lo que se aparta a final de mes entra en la transferencia del mes siguiente
 };
 FF.ensureMonthStart = (st, asOf) => {
   const ym = (asOf || U.today()).slice(0, 7); st.monthPlans = st.monthPlans || {};
@@ -2488,7 +2505,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.29.6';
+const FF_APP_VERSION = '2026.11.30';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2878,7 +2895,7 @@ function movFormHTML(m, o) {
     '<label class="field" ' + T('gasto') + '><span>¿Era un gasto previsto?</span><select name="planned">' + H.options([['previsto', 'Previsto'], ['extraordinario', 'Imprevisto']], m.planned) + '</select></label>' +
     '<label class="field" ' + T('aportacion transferencia') + '><span>¿De quién es?</span><select name="split">' + H.options([['', 'Según la cuenta'], ['payer', 'De quien la aporta'], ['50', '50 % / 50 %'], ['2575', '25 % / 75 %'], ['7525', '75 % / 25 %']].concat(st.members.filter(x => x.kind !== 'mascota').map(x => [x.id, 'Solo ' + x.name])), (m.splitMode === 'payer' ? 'payer' : App.splitKey(m.split))) + '</select><small>Cada aportación lleva su propio reparto.</small></label>' +
     '<label class="row wide" ' + T('aportacion') + ' style="grid-column:1/-1"><input type="checkbox" name="compensar"' + ((m.compensar === true || (m.compensar === undefined && m.id && m.personId && m.origen === 'flujo')) ? ' checked' : '') + '> El otro me devuelve su parte (lo que uno adelanta de más se devuelve según de quién es)</label>' +
-    '<label class="field" ' + T('aportacion') + '><span>Origen del dinero</span><select name="origen">' + H.options([['flujo', 'Ahorro de este mes'], ['previo', 'Ahorro de antes (pasado de otra cuenta)'], ['regalo', 'Regalo']], m.origen) + '</select></label>' +
+    '<label class="field" ' + T('aportacion') + '><span>Origen del dinero</span><select name="origen">' + H.options([['flujo', 'Ahorro de este mes'], ['sobrante', 'Sobrante de un mes (no resta del dinero del mes)'], ['previo', 'Ahorro de antes (pasado de otra cuenta)'], ['regalo', 'Regalo']], m.origen) + '</select></label>' +
     '<label class="field" ' + T('aportacion gasto') + ' data-prov><span>Pago futuro</span><select name="provisionId">' + H.options(st.provisions.map(p => [p.id, p.name]), m.provisionId, 'Fondo general') + '</select></label>' +
     '<label class="field" ' + T('cuota_deuda') + '><span>Deuda</span><select name="debtId">' + H.options(st.debts.map(d => [d.id, d.name]), m.debtId, 'Elige…') + '</select></label>' +
     '<label class="field" ' + T('liquidacion') + '><span>Quién paga</span><select name="fromMember">' + H.options(adults, m.fromMember, 'Elige…') + '</select></label>' +
@@ -2930,6 +2947,7 @@ function movRead(f) {
   if (['aportacion', 'transferencia'].includes(type)) { const k = v('split'); mv.split = k === 'payer' ? (mv.personId ? { [mv.personId]: 1 } : null) : App.splitPreset(k); mv.splitMode = k === 'payer' ? 'payer' : undefined; }
   if (type === 'aportacion') mv.compensar = !!(E.compensar && E.compensar.checked);
   if (type === 'aportacion') mv.origen = v('origen') || 'flujo';
+  if (type === 'aportacion' && mv.origen === 'sobrante') { const d0 = mv.date || U.today(); mv.sobranteDe = (Number(String(d0).slice(8, 10)) >= 25 ? String(d0).slice(0, 7) : U.addMonths(String(d0).slice(0, 7), -1)); mv.provisionId = null; mv.recurringId = null; }
   if (['aportacion', 'gasto'].includes(type)) mv.provisionId = nul(v('provisionId'));
   if (type === 'cuota_deuda') mv.debtId = nul(v('debtId'));
   if (type === 'liquidacion') { mv.fromMember = nul(v('fromMember')); mv.toMember = nul(v('toMember')); mv.settleMonth = nul(v('settleMonth')); mv.personId = mv.fromMember; }
@@ -3398,8 +3416,8 @@ function moveFormHTML(pre) {
 function moveRead(f) { const E = f.elements; return { from: E.from.value, to: E.to.value, amount: U.parseAmount(E.amount.value), date: E.date.value, desc: E.desc.value, sobrante: E.sobrante && E.sobrante.checked }; }
 function moveUpdate(f) {
   const st = App.state; const o = moveRead(f); const r = FF.planMove(st, o); const to = FF.account(st, o.to), from = FF.account(st, o.from);
-  const sp = FF.sobrantePendiente(st, (o.date || U.today()).slice(0, 7)); const showSob = from && to && FF.accKind(from) === 'personal' && FF.accKind(to) === 'hucha' && sp.amount >= 1;
-  const sb = f.querySelector('[data-w=sob]'); if (sb) { sb.hidden = !showSob; const t = f.querySelector('[data-w=sobt]'); if (t) t.textContent = 'Es el sobrante de ' + U.monthName(sp.ym) + ' (quedan ' + U.eur(sp.amount, 0) + ' por apartar)'; }
+  const sp = FF.sobranteAvailable(st, o.date || U.today()); const showSob = from && to && FF.accKind(from) === 'personal' && FF.accKind(to) === 'hucha' && sp.amount >= 1;
+  const sb = f.querySelector('[data-w=sob]'); if (sb) { sb.hidden = !showSob; const t = f.querySelector('[data-w=sobt]'); if (t) t.textContent = 'Todo es sobrante de ' + U.monthName(sp.ym) + (sp.estimate ? ' (se calcula que sobrarán unos ' : ' (quedan ') + U.eur(sp.amount, 0) + (sp.estimate ? ')' : ' por apartar)'); }
   f.querySelector('[data-w=prev]').innerHTML = r.text ? '<b>Cómo cuenta:</b> ' + esc(r.text) : ''; f.querySelector('[data-w=warn]').textContent = r.warn && !(showSob && o.sobrante) ? r.warn : '';
 }
 A['move-upd'] = el => moveUpdate(el.closest('form'));
