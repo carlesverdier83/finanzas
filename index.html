@@ -1044,7 +1044,7 @@ FF.liquidation = (st, settleMonth) => {
     const sign = m.type === 'devolucion' ? -1 : 1;
     const s = m.subId ? FF.sub(st, m.subId) : null;
     let kind;
-    if (m.type === 'aportacion') { const to = FF.account(st, m.toAccountId); kind = to && FF.isHucha(to) ? 'provision' : (to && to.fund ? 'dania' : 'ahorro'); }
+    if (m.type === 'aportacion') { const to = FF.account(st, m.toAccountId); kind = to && FF.isHucha(to) ? (m.origen === 'sobrante' ? 'sobrante' : 'provision') : (to && to.fund ? 'dania' : 'ahorro'); }
     else kind = s && s.advance ? 'fijo' : 'compras';
     items.push({ m, personId: m.personId, amount: sign * m.amount, kind });
   });
@@ -1841,7 +1841,7 @@ FF.runningBalance = (st, upTo, payThrough) => {
 };
 /* la transferencia del mes: alquiler, inversión y pagos futuros de este mes (lo apuntado y lo que falta por apuntar),
    y si se quiere, lo que quedaba pendiente de los meses anteriores */
-FF.FIXED_KINDS = ['fijo', 'ahorro', 'provision'];
+FF.FIXED_KINDS = ['fijo', 'ahorro', 'provision', 'sobrante'];
 FF.monthTransfer = (st, ym, asOf) => {
   const ad = FF.adults(st); if (ad.length !== 2) return null; asOf = asOf || U.today(); const [a, b] = ad;
   const c = U.clone(st); c.movements = st.movements.filter(m => m.month === ym && m.type !== 'liquidacion');
@@ -1853,13 +1853,14 @@ FF.monthTransfer = (st, ym, asOf) => {
   group('alquiler', 'Alquiler y gastos que se pagan antes', i => i.kind === 'fijo');
   group('ahorro', 'Ahorro e inversión (parte de ' + a.name + ': ' + U.pct(FF.savingsShare(st, ym)[a.id] || 0) + ')', i => i.kind === 'ahorro');
   group('dania', 'Para Dània', i => i.kind === 'dania');
-  group('reserva', 'Pagos futuros del mes', i => i.kind === 'provision' && i.m.origen !== 'sobrante');
-  group('sobrante', 'Sobrante de ' + U.monthName(sp.ym) + ' a la hucha' + (sp.estimate ? ' (estimado)' : ''), i => i.kind === 'provision' && i.m.origen === 'sobrante');
+  group('reserva', 'Pagos futuros del mes', i => i.kind === 'provision');
+  group('sobrante', 'Sobrante de ' + U.monthName(sp.ym) + ' a la hucha' + (sp.estimate ? ' (estimado)' : ''), i => i.kind === 'sobrante');
   const fixedNet = U.round2(U.sum(lines, l => l.net));   // > 0: b le debe a a
   const rb = FF.runningBalance(st, U.addMonths(ym, -1), ym); const prevNet = rb && U.addMonths(ym, -1) >= rb.from ? rb.saldoA : 0;
   const done = st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym);
+  const loose = done.length ? [] : st.movements.filter(m => m.type === 'liquidacion' && !m.cubre && (m.month === ym || (m.date >= U.addMonths(ym, -1) + '-25' && m.date < ym + '-01')));
   const doneNet = U.round2(U.sum(done, m => m.fromMember === b.id ? m.amount : -m.amount));
-  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp };
+  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, loose };
 };
 FF.registerTransfer = (st, ym, includePrev, date) => {
   const T = FF.monthTransfer(st, ym, date); if (!T) return []; const out = [];
@@ -2047,7 +2048,7 @@ FF.sobrantePendiente = (st, ym, asOf) => {
   const prev = U.addMonths(ym, -1), pp = U.addMonths(ym, -2), from = st.settings.sobranteFrom || '2026-11'; if (prev < from) return { ym: prev, amount: 0, total: 0, carry: 0, done: 0 };
   const cur = (asOf || U.today()).slice(0, 7);
   if (prev === cur) {   // el mes anterior aún no ha acabado: se estima con cómo va a acabar
-    const o = FF.monthOutlook(st, prev, asOf); const est = U.round2(Math.max(0, o.acabar.libre)); return { ym: prev, total: est, carry: 0, done: 0, amount: est, estimate: true };
+    const o = FF.monthOutlook(st, prev, asOf); const est = U.round2(Math.max(0, o.acabar.libre)); const dn = FF.sobranteHecho(st, prev); return { ym: prev, total: est, carry: 0, done: dn, amount: U.round2(Math.max(0, est - dn)), estimate: true };
   }
   if (prev > cur) return { ym: prev, amount: 0, total: 0, carry: 0, done: 0, estimate: true };
   const t = FF.monthSobrante(st, prev, asOf); const done = FF.sobranteHecho(st, prev);
@@ -2505,7 +2506,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.30';
+const FF_APP_VERSION = '2026.11.30.2';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4484,8 +4485,9 @@ function monthStartHTML(ym) {
   const sp = M.sp; const d3 = '<details style="margin-top:6px"><summary class="linkbtn" style="display:inline-block">Detalle</summary><p class="hint">Reserva del mes ' + eur(s3.reserva || 0, 2) + ', repartida entre los pagos futuros (recibos, seguros, ITV…)' + (s3.sobrante >= 1 ? ' + lo que quedó libre en ' + esc(U.monthName(sp.ym)) + ' ' + eur(s3.sobrante, 2) + ', al fondo general' : (sp.total < 0.5 && sp.ym >= (st.settings.sobranteFrom || '2026-11') ? '. ' + esc(U.monthName(sp.ym).replace(/^./, c => c.toUpperCase())) + ' no dejó sobrante: no se aparta nada extra' : '')) + '. Es de los dos a medias.</p></details>';
   let tw = withPrev >= 0 ? [T && T.b.id, T && T.a.id] : [T && T.a.id, T && T.b.id]; let s1amt = Math.abs(withPrev);
   if (s1.done && T && T.done.length) { const m0 = T.done[0]; tw = [m0.fromMember, m0.toMember]; s1amt = U.round2(U.sum(T.done, m => m.fromMember === m0.fromMember ? m.amount : -m.amount)); }
+  const looseI = !s1.done && T && T.loose && T.loose.length ? '<div class="hint" style="margin:6px 0 0 44px">Ya hay apuntado un pago entre vosotros de <b>' + T.loose.map(m => eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</div>' : '';
   const body = step(1, s1.done, 'Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]) + (s1.done && s1amt ? ' (' + eur(s1amt, 2) + ')' : ''), s1amt, 'Su parte del ahorro, de la hucha y del sobrante, menos la mitad del alquiler', d1, 'ms-trans') +
-    step(2, s2.done, nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', s2.amount, 'Ahorro e inversión del mes', d2, 'ms-ahorro') +
+    looseI + step(2, s2.done, nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', s2.amount, 'Ahorro e inversión del mes', d2, 'ms-ahorro') +
     step(3, s3.done, nm(s3.who || M.b.id) + ' pasa el dinero a la hucha', s3.amount, 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(sp.ym)) : ''), d3, 'ms-hucha');
   return '<section class="panel"><div class="row" style="justify-content:space-between"><h2>El dinero de ' + esc(U.monthName(ym)) + '</h2>' + (M.allDone ? '<span class="chip good">Todo hecho</span>' : '<span class="chip warn">A principio de mes</span>') + '</div><p class="sub">Haced estas tres transferencias en el banco y pulsad «Hecho» en cada una: así queda apuntado.</p>' + body + '</section>';
 }
@@ -4500,14 +4502,16 @@ function transferPanelHTML(S) {
   const A_ = T.a, B_ = T.b; const nm = id => esc(FF.memberName(st, id));
   const dir = v => Math.abs(v) < 0.5 ? 'en paz' : (v > 0 ? esc(B_.name) + ' → ' + esc(A_.name) : esc(A_.name) + ' → ' + esc(B_.name));
   const rows = T.lines.map(l => '<tr><td>' + esc(l.label) + '</td><td>' + Object.keys(l.paidBy).map(nm).join(' y ') + '</td><td class="r num">' + eur(l.total, 0) + '</td><td class="r num">' + (Math.abs(l.net) < 0.5 ? '—' : eur(Math.abs(l.net), 0) + ' <small class="dim">' + dir(l.net) + '</small>') + '</td></tr>').join('');
-  const isDone = T.done.length > 0; const withPrev = isDone ? 0 : U.round2(T.pending + (App._trPrev ? T.prevNet : 0));
+  const isDone = T.done.length > 0;
+  const looseH = !isDone && T.loose && T.loose.length ? '<div class="banner" style="margin:8px 0">Ya hay apuntado un pago entre vosotros: ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + nm(m.fromMember) + ' → ' + nm(m.toMember) + ', ' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es la transferencia de ' + esc(U.monthName(S)) + '</button>').join(' ') + '</div>' : ''; const withPrev = isDone ? 0 : U.round2(T.pending + (App._trPrev ? T.prevNet : 0));
   const prev = !isDone && Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Incluir lo pendiente de antes: ' + eur(Math.abs(T.prevNet), 0) + ' (' + dir(T.prevNet) + '). Si no, se queda acumulado.</label>' : '';
   const done = T.done.length ? '<p class="hint">Ya apuntado este mes: ' + T.done.map(m => eur(m.amount, 0) + ' (' + nm(m.fromMember) + ' → ' + nm(m.toMember) + ', ' + esc(U.dateEs(m.date)) + ')').join(', ') + '.' + (Math.abs(T.pending) >= 0.5 ? ' Los importes reales han cambiado: la diferencia de ' + eur(Math.abs(T.pending), 0) + ' (' + dir(T.pending) + ') queda en lo que nos debemos y saldrá como «lo pendiente de antes» en la transferencia del mes que viene.' : '') + '</p>' : '';
   const big = isDone ? '<div class="v pos">Hecha</div><div class="d">La transferencia de este mes ya está apuntada.</div>' : Math.abs(withPrev) < 0.5 ? '<div class="v pos">En paz</div><div class="d">Este mes no hace falta transferir nada.</div>' : '<div class="v">' + eur(Math.abs(withPrev), 2) + '</div><div class="d">' + dir(withPrev) + '</div>';
   return '<section class="panel"><h2>Transferencia de ' + esc(U.monthName(S)) + '</h2><p class="sub">La misma que el paso 1 del dinero del mes en Inicio. Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' +
-    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary>' + transferDetailHTML(T) + '</details>' + prev + done +
+    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary>' + transferDetailHTML(T) + '</details>' + looseH + prev + done +
     '<div class="row trrow" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 ? (S > cur ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar a partir del día 1, cuando acabe ' + esc(U.monthName(U.addMonths(S, -1))) + '.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
 }
+A['tr-link'] = el => { const st = App.state; const m = st.movements.find(x => x.id === el.dataset.id); if (!m) return; const S = App.ym; App.mutate(() => { FF.updateMovement(st, m.id, { cubre: S, month: S }); }, 'Marcada como la transferencia de ' + U.monthName(S) + '.'); };
 A['tr-prev'] = el => { App._trPrev = !!el.checked; App.render(); };
 A['tr-reg'] = () => {
   const st = App.state; const S = App.ym; const T = FF.monthTransfer(st, S); const tot = U.round2(T.pending + (App._trPrev ? T.prevNet : 0));
@@ -4520,7 +4524,7 @@ V.liquidacion = () => {
   const from = st.settings.balanceFrom; const bs = FF.balanceStatus(st, today); const upTo = S <= bs.last ? S : bs.last; const rb = FF.runningBalance(st, upTo, S <= bs.last ? S : bs.cur); const prov = S >= bs.cur ? bs.provisional : null; const row = (prov || rb).rows.find(r => r.ym === S); const L = FF.liquidation(st, S);
   const mx = Math.max(1, ...ad.map(a => Math.max(L.paid[a.id] || 0, L.fair[a.id] || 0)));
   const bars = ad.map(a => '<div class="hbar"><div class="hl"><span>' + H.who(a.id) + ' ha adelantado</span><span class="num">' + eur(L.paid[a.id] || 0, 0) + '</span></div><div class="track"><i class="fill" style="width:' + ((L.paid[a.id] || 0) / mx * 100).toFixed(1) + '%;background:' + a.color + '"></i><b class="mark" style="left:' + ((L.fair[a.id] || 0) / mx * 100).toFixed(1) + '%" title="Lo que le corresponde"></b></div></div>').join('');
-  const groups = [['fijo', 'Gastos fijos de ' + U.monthName(S) + ' (alquiler)'], ['compras', 'Compras de ' + U.monthName(S)], ['ahorro', 'Aportaciones de ahorro e inversión'], ['provision', 'Reservas mensuales'], ['dania', 'Para Dània']];
+  const groups = [['fijo', 'Gastos fijos de ' + U.monthName(S) + ' (alquiler)'], ['compras', 'Compras de ' + U.monthName(S)], ['ahorro', 'Aportaciones de ahorro e inversión'], ['provision', 'Reservas mensuales'], ['sobrante', 'Sobrante del mes anterior a la hucha'], ['dania', 'Para Dània']];
   const alreadyRows = L.already.length ? '<tr class="cat"><td colspan="4">Ya devuelto antes (no cuenta) · ' + eur(U.sum(L.already, i => i.amount)) + '</td></tr>' + L.already.map(i => '<tr class="sub dim"><td class="nowrap">' + esc(U.dateEs(i.m.date)) + '</td><td>' + esc(i.m.desc || '') + '</td><td>' + H.who(i.personId) + '</td><td class="r num">' + eur(i.amount) + '</td></tr>').join('') : '';
   const list = groups.map(([k, t]) => { const it = L.items.filter(i => i.kind === k); if (!it.length) return ''; return '<tr class="cat"><td colspan="4">' + esc(t) + ' · ' + eur(U.sum(it, i => i.amount)) + '</td></tr>' + (k === 'provision' ? ad.filter(a => it.some(i => i.personId === a.id)).map(a => { const mine = it.filter(i => i.personId === a.id); return '<tr class="sub"><td class="nowrap">' + esc(U.dateEs(mine[0].m.date)) + '</td><td>Reservas para pagos futuros (' + mine.length + ' apuntes)</td><td>' + H.who(a.id) + '</td><td class="r num">' + eur(U.sum(mine, x => x.amount)) + '</td></tr>'; }).join('') : it.sort((a, b) => a.m.date < b.m.date ? -1 : 1).map(i => '<tr class="sub"><td class="nowrap">' + esc(U.dateEs(i.m.date)) + '</td><td>' + esc(i.m.desc || '') + '</td><td>' + H.who(i.personId) + '</td><td class="r num">' + eur(i.amount) + '</td></tr>').join('')); }).join('');
   // reparto de quién adelanta el ahorro
