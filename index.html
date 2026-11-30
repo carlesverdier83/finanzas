@@ -2513,7 +2513,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.30.5';
+const FF_APP_VERSION = '2026.11.30.7';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4283,7 +4283,10 @@ function wealthChartsHTML() {
 /* ---------- presupuesto del mes: tarjetas por categoría, agrupadas por bloque ---------- */
 V.presupuesto = () => {
   const st = App.state, ym = App.ym, today = U.today(); const closed = FF.isClosed(st, ym);
-  const rows = FF.budgetRows(st, ym, today); const cats = FF.byCategory(st, rows); const s = FF.monthSummary(st, ym);
+  // pagos futuros: en «Real» cuenta lo pagado de verdad (desde la hucha o no); lo apartado se ve aparte
+  const SS = FF.subSpend(st, ym);
+  const rows = FF.budgetRows(st, ym, today).map(r => r.nature !== 'provisionable' ? r : Object.assign({}, r, { reserved: r.norm, norm: U.round2(SS.cash[r.subId] || 0), status: 'ok', pfut: true }));
+  const cats = FF.byCategory(st, rows); const s = FF.monthSummary(st, ym);
   const tot = { approved: U.sum(rows, r => r.approved), current: U.sum(rows, r => r.current), norm: U.sum(rows, r => r.norm), forecast: U.sum(rows, r => r.forecast) };
   const prevN = FF.subSpend(st, U.addMonths(ym, -1)).norm; const sp6 = U.monthRange(U.addMonths(ym, -5), ym);
   const ini = (st.monthPlans || {})[ym];
@@ -4293,7 +4296,7 @@ V.presupuesto = () => {
     return '<section class="ccard" style="--c:' + cat.color + '"><div class="chead"><div class="cname">' + esc(c.name) + '<small>' + esc(FF.BLOCKS[cat.block] || '') + '</small></div><div class="row" style="flex-wrap:nowrap;gap:12px">' + sparkSVG(FF.categorySeries(st, c.catId, sp6), cat.color) + '<div class="cnums"><b>' + eur(c.norm, 0) + '</b><span>de ' + eur(c.current, 0) + '</span></div></div></div>' +
       '<div class="pbar"><i class="' + (over ? 'over' : '') + '" style="width:' + Math.min(100, c.current > 0 ? c.norm / c.current * 100 : (c.norm > 0 ? 100 : 0)).toFixed(1) + '%"></i></div>' +
       '<div class="shead"><span>Tipo de gasto</span><span>Presupuesto</span><span>Real</span><span>Estado</span></div>' +
-      c.subs.map(r => '<div class="srow" style="--c:' + cat.color + '"><div class="sn">' + esc(r.name) + (r.nature === 'provisionable' ? (r.recibo ? ' <span class="chip" title="Llega cada 2 meses: cada mes se aparta la mitad en la hucha y se paga desde ahí cuando llegue">recibo · se aparta cada mes</span>' : ' <span class="chip" title="Se paga desde la hucha; aquí cuenta la cuota reservada">pago futuro</span>') : '') + (ini && ini.subs && r.nature !== 'provisionable' && Math.abs((ini.subs[r.subId] || 0) - r.current) > 0.5 ? '<div class="hint" style="margin:0">Al empezar el mes ' + eur(ini.subs[r.subId] || 0, 0) + '</div>' : '') + '</div><div class="sv">' + edit(r) + '</div><div class="sv num">' + eur(r.norm) + (Math.abs(r.cash - r.norm) > 0.005 ? '<div class="hint" style="margin:0" title="Gasto total del mes, incluido lo pagado desde la hucha">consumo ' + eur(r.cash, 0) + '</div>' : '') + '<div class="hint" style="margin:0">' + trendCell(r.norm, prevN[r.subId]) + '</div>' + '</div><div class="sv">' + (r.current > 0 || r.norm > 0 ? '<div class="mini"><i class="' + (r.status === 'exceso' ? 'over' : '') + '" style="width:' + Math.min(100, (r.current > 0 ? r.norm / r.current : 1) * 100).toFixed(0) + '%"></i></div>' + (r.future ? '' : '<div style="margin-top:4px">' + H.statusChip(r.status) + '</div>') : '') + '</div></div>').join('') + '</section>';
+      c.subs.map(r => '<div class="srow" style="--c:' + cat.color + '"><div class="sn">' + esc(r.name) + (r.nature === 'provisionable' ? (r.recibo ? ' <span class="chip" title="Llega cada 2 meses: cada mes se aparta la mitad en la hucha y se paga desde ahí cuando llegue">recibo · se aparta cada mes</span>' : ' <span class="chip" title="Se paga desde la hucha. En «Real» cuenta lo pagado de verdad; lo apartado en la hucha se ve debajo">pago futuro</span>') : '') + (ini && ini.subs && r.nature !== 'provisionable' && Math.abs((ini.subs[r.subId] || 0) - r.current) > 0.5 ? '<div class="hint" style="margin:0">Al empezar el mes ' + eur(ini.subs[r.subId] || 0, 0) + '</div>' : '') + '</div><div class="sv">' + edit(r) + '</div><div class="sv num">' + eur(r.norm) + (r.pfut ? '<div class="hint" style="margin:0;white-space:normal">apartado ' + eur(r.reserved || 0, 0) + '</div>' : (Math.abs(r.cash - r.norm) > 0.005 ? '<div class="hint" style="margin:0" title="Gasto total del mes, incluido lo pagado desde la hucha">consumo ' + eur(r.cash, 0) + '</div>' : '') + '<div class="hint" style="margin:0">' + trendCell(r.norm, prevN[r.subId]) + '</div>') + '</div><div class="sv">' + (r.pfut ? (r.future ? '' : '<span class="chip ' + ((r.reserved || 0) >= r.current - 0.5 ? 'good">Apartado' : 'warn">Por apartar') + '</span>') : (r.current > 0 || r.norm > 0 ? '<div class="mini"><i class="' + (r.status === 'exceso' ? 'over' : '') + '" style="width:' + Math.min(100, (r.current > 0 ? r.norm / r.current : 1) * 100).toFixed(0) + '%"></i></div>' + (r.future ? '' : '<div style="margin-top:4px">' + H.statusChip(r.status) + '</div>') : '')) + '</div></div>').join('') + '</section>';
   };
   const blocks = Object.keys(FF.BLOCKS).map(bk => {
     const cs = cats.filter(c => ((FF.cat(st, c.catId) || {}).block || 'otros') === bk); if (!cs.length) return '';
@@ -4303,7 +4306,7 @@ V.presupuesto = () => {
   return H.pageHead('Presupuesto de ' + U.monthName(ym), 'Todo el dinero del mes: lo que entra, lo que sale, lo reservado para pagos futuros, el ahorro y lo que queda. Puedes ajustar cada importe de abajo; lo que había al empezar el mes queda guardado para comparar.',
     (closed ? '' : '<button class="btn" data-act="close-month">Dar el mes por terminado</button>') + '<button class="btn" data-act="budget-log">Cambios hechos al presupuesto</button>') + H.lockBanner(ym) +
     budgetAccountHTML(rows, s, ym, closed) + upcomingPanelHTML(true) + blocks +
-    '<p class="hint">«Gastado» es lo que sale de las cuentas personales más lo que se reserva para pagos futuros. Lo que se paga desde la hucha de pagos futuros no se cuenta dos veces.</p>';
+    '<p class="hint">«Real» es lo pagado de verdad. En los pagos futuros, lo que se aparta cada mes en la hucha se ve aparte («apartado») y lo pagado cuenta cuando se paga.</p>';
 };
 
 /* ---------- presupuesto anual: mapa de calor de doce meses ---------- */
@@ -4496,6 +4499,7 @@ function monthStartHTML(viewYm) {
   const body = step(1, s1.done, 'Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]) + (s1.done && s1amt ? ' (' + eur(s1amt, 2) + ')' : ''), s1amt, 'Su parte del ahorro, de la hucha y del sobrante, menos la mitad del alquiler', d1, 'ms-trans') +
     looseI + step(2, s2.done, nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', s2.amount, 'Ahorro e inversión del mes', d2, 'ms-ahorro') +
     step(3, s3.done, nm(s3.who || M.b.id) + ' pasa el dinero a la hucha', s3.amount, 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(sp.ym)) : ''), d3, 'ms-hucha');
+  if (M.allDone) return '<section class="panel"><details><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px"><b>El dinero de ' + esc(U.monthName(ym)) + '</b><span class="chip good">Todo hecho ✓ · ver detalle</span></summary><div style="margin-top:10px">' + body + '</div></details></section>';
   return '<section class="panel"><div class="row" style="justify-content:space-between"><h2>El dinero de ' + esc(U.monthName(ym)) + '</h2>' + (M.allDone ? '<span class="chip good">Todo hecho</span>' : '<span class="chip warn">' + (ym !== cur ? 'Con las nóminas de final de mes' : 'A principio de mes') + '</span>') + '</div>' + (ym !== cur ? '<p class="hint" style="margin:0 0 4px">Ya han llegado (o están a punto) las nóminas que son para ' + esc(U.monthName(ym)) + ': estas transferencias cuentan en ' + esc(U.monthName(ym)) + '. El sobrante de ' + esc(U.monthName(cur)) + ' es una estimación hasta que acabe el mes; si cambia, la diferencia se ajusta sola.</p>' : '') + '<p class="sub">Haced estas tres transferencias en el banco y pulsad «Hecho» en cada una: así queda apuntado.</p>' + body + '</section>';
 }
 A['ms-trans'] = () => { const st = App.state; const ym = App._msYm || FF.prepMonth(); App.confirm('Transferencia hecha', 'Se apunta el pago entre nosotros con fecha de hoy.', () => { let ids = []; App.mutate(() => { ids = FF.registerTransfer(st, ym, App._trPrev, U.today()).map(m => m.id); App._trPrev = false; }, null); App.undoToast('Transferencia apuntada.', ids); }); };
@@ -4679,7 +4683,7 @@ V.inicio = () => {
     (T.note ? '<p class="muted">' + esc(T.note) + '</p>' : (pending.length ? pending.map(t => taskHTML(t, ym)).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'No queda nada pendiente ahora mismo.') + '</p>')) +
     (T.tasks.length > pending.length ? moreDetails('home:tasks', 'Ver todos los pasos del mes', FF.TASK_GROUPS.map(([k, label]) => { const it = T.tasks.filter(t => t.group === k && !pending.includes(t)); return it.length ? '<h3 style="margin:10px 0 2px">' + esc(label) + '</h3>' + it.map(t => taskHTML(t, ym)).join('') : ''; }).join('')) : '') + '</section>';
   const avisos = alerts.length ? '<section class="panel"><h2>Avisos</h2>' + alertListHTML(alerts, 3) + (alerts.length > 3 ? moreDetails('home:alerts', 'Ver los ' + (alerts.length - 3) + ' avisos restantes', alertListHTML(alerts.slice(3), 50)) : '') + '</section>' : '';
-  return H.pageHead('Inicio', 'Cómo estamos y qué toca hacer. El mes se cambia arriba.') + closeBanner + monthStartHTML(ym) + hero + leftHTML(ym) + todo + avisos;
+  return H.pageHead('Inicio', 'Cómo estamos y qué toca hacer. El mes se cambia arriba.') + closeBanner + hero + leftHTML(ym) + monthStartHTML(ym) + todo + avisos;
 };
 A['task-go'] = el => { App.regTab = App.regTab || 'gasto'; App.go(el.dataset.r); };
 A['task-act'] = el => { const a = el.dataset.a; if (a === 'go-registro') { App.regTab = 'gasto'; App.go('registro'); } else if (A[a]) A[a](el); };
