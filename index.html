@@ -449,7 +449,7 @@ U.norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036
 FF.TYPES = {
   ingreso: 'Ingreso', gasto: 'Gasto', devolucion: 'Devolución de un gasto', transferencia: 'Pasar dinero entre cuentas',
   aportacion: 'Aportación al ahorro', rendimiento: 'Intereses', retirada: 'Sacar dinero de una hucha',
-  liquidacion: 'Pago entre nosotros', cuota_deuda: 'Pago de la deuda'
+  liquidacion: 'Pago entre nosotros', cuota_deuda: 'Pago de la deuda', ajuste: 'Ajuste con el banco'
 };
 FF.INCOME_KINDS = { nomina: 'Nómina', prestacion: 'Prestación', variable: 'Extra del año', irpf: 'Devolución de Hacienda (renta)', donacion: 'Regalo en dinero', otros: 'Otros' };
 FF.ACCOUNT_TYPES = { corriente: 'Cuenta corriente', remunerada: 'Cuenta remunerada', inversion: 'Inversión', hucha: 'Hucha de pagos futuros', efectivo: 'Efectivo', fondo: 'Fondo finalista', ahorro: 'Cuenta de ahorro' };
@@ -2120,6 +2120,39 @@ FF.sellRetention = (st, accId, amount, date) => {
   const share = Math.max(0, P.gain) / P.value; const gain = U.round2(Math.min(amount, P.value) * share); const pct = FF.irpfRet(st); const ret = U.round2(gain * pct / 100);
   return { gain, pct, ret, net: U.round2(amount - ret) };
 };
+/* ---------- cuentas personales con seguimiento: saldo calculado desde el día que se empezó ----------
+   Entra: ingresos, pagos que le hace el otro, traspasos hacia la cuenta. Sale: gastos que paga, aportaciones que hace,
+   pagos al otro, traspasos desde la cuenta. Lo que no se apunta se recoge con «Cuadrar con el banco» (apunte de ajuste). */
+FF.ccFlows = (st, acc, from, to) => {
+  const own = acc.owner; const inR = m => m.date > from && (!to || m.date <= to); let inn = 0, out = 0; const items = [];
+  st.movements.forEach(m => {
+    if (!inR(m)) return; let d = 0;
+    if (m.type === 'ajuste' && m.accountId === acc.id) d = m.dir === 'in' ? m.amount : -m.amount;
+    else if ((m.type === 'gasto' || m.type === 'cuota_deuda') && (m.accountId === acc.id || (!m.accountId && m.personId === own))) d = -m.amount;
+    else if (m.type === 'devolucion' && (m.accountId === acc.id || (!m.accountId && m.personId === own))) d = m.amount;
+    else if (m.type === 'ingreso' && (m.accountId === acc.id || (!m.accountId && m.personId === own))) d = m.amount;
+    else if (m.type === 'aportacion' && m.personId === own && ['flujo', 'sobrante', 'padres', 'personal'].includes(m.origen || 'flujo')) d = -m.amount;
+    else if (m.type === 'liquidacion') d = m.toMember === own ? m.amount : (m.fromMember === own ? -m.amount : 0);
+    else if (m.type === 'transferencia') d = m.toAccountId === acc.id ? m.amount : (m.accountId === acc.id ? -m.amount : 0);
+    if (Math.abs(d) > 0.004) { if (d > 0) inn += d; else out -= d; items.push([m, d]); }
+  });
+  return { inn: U.round2(inn), out: U.round2(out), items };
+};
+FF.ccBalance = (st, acc, asOf) => {
+  if (!acc || !acc.track) return null; asOf = asOf || U.today(); const f = FF.ccFlows(st, acc, acc.track.date, asOf);
+  return { value: U.round2(acc.track.balance + f.inn - f.out), since: acc.track.date, checked: acc.track.checked || acc.track.date, inn: f.inn, out: f.out };
+};
+/* lo que aún falta por entrar y salir este mes de la cuenta de una persona (pagos fijos, transferencia del mes) */
+FF.ccMonthEnd = (st, acc, asOf) => {
+  const b = FF.ccBalance(st, acc, asOf); if (!b) return null; asOf = asOf || U.today(); const own = acc.owner; const ym = FF.prepMonth(asOf); const cur = asOf.slice(0, 7);
+  const pend = []; [cur].concat(ym !== cur ? [ym] : []).forEach(m => FF.pendingRecurring(st, m).forEach(x => {
+    if (x.personId !== own || x.recurringId === 'rec_reservas' && false) return;
+    const sign = x.type === 'ingreso' ? 1 : (['gasto', 'aportacion', 'cuota_deuda'].includes(x.type) ? -1 : 0); if (sign) pend.push({ desc: x.desc, amount: U.round2(sign * x.amount), month: m });
+  }));
+  const T = FF.adults(st).length === 2 ? FF.monthTransfer(st, ym, asOf) : null;
+  if (T && Math.abs(T.pending) >= 0.5 && !T.done.length) { const payer = T.pending > 0 ? T.b.id : T.a.id; if (payer === own || (T.pending > 0 ? T.a.id : T.b.id) === own) pend.push({ desc: 'Transferencia de ' + U.monthName(ym), amount: U.round2(payer === own ? -Math.abs(T.pending) : Math.abs(T.pending)), month: ym }); }
+  return { now: b.value, pending: pend, end: U.round2(b.value + U.sum(pend, x => x.amount)), month: ym };
+};
 FF.accKind = a => !a ? null : (a.fund ? 'dania' : (FF.isHucha(a) ? 'hucha' : (a.type === 'corriente' ? 'personal' : (FF.isPool(a) ? 'ahorro' : 'otro'))));
 FF.planMove = (st, o) => {
   const from = FF.account(st, o.from), to = FF.account(st, o.to); const amt = U.round2(Number(o.amount) || 0); const date = o.date || U.today(); const ym = date.slice(0, 7);
@@ -2129,6 +2162,9 @@ FF.planMove = (st, o) => {
   if (kf === 'personal' && kt === 'personal') {
     res.movs.push({ type: 'liquidacion', date, amount: amt, fromMember: from.owner, toMember: to.owner, personId: from.owner, desc: desc || 'Pago entre nosotros' });
     res.text = nm(from.owner) + ' le pasa ' + E + ' a ' + nm(to.owner) + ': es un pago entre vosotros y baja lo que os debéis.';
+  } else if (kf === 'personal' && kt === 'ahorro' && to.personal) {
+    const own = to.owner; res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: to.id, personId: from.owner, origen: 'personal', split: { [own]: 1 }, compensar: false, desc: desc || 'A ' + to.name });
+    res.text = 'Ahorro personal de ' + nm(own) + ': no cuenta en el presupuesto familiar ni en lo que os debéis.';
   } else if (kf === 'personal' && kt === 'ahorro') {
     const sh = FF.savingsShare(st, ym); const pid = from.owner;
     res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: to.id, personId: pid, origen: 'flujo', split: sh, compensar: true, desc: desc || 'Aportación a la ' + to.name.toLowerCase() });
@@ -2513,7 +2549,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.11.30.7';
+const FF_APP_VERSION = '2026.11.30.8';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3799,7 +3835,8 @@ V.liquidez = () => {
   const ban = bad.length ? '<div class="banner bad"><b>' + bad.map(p => esc(p.name)).join(' y ') + (bad.length > 1 ? ' no les llega' : ' no le llega') + ' el dinero en ' + esc(U.monthName(ym)) + '</b> con el reparto actual: ' + bad.map(p => esc(p.name) + ' ' + eur(p.libre, 0)).join(' · ') + '. El reparto 50/50 de los gastos no se toca; lo que sí se puede mover es el ahorro o quién lo adelanta. Prueba en el simulador.</div>' : (warn.length ? '<div class="banner"><b>' + warn.map(p => esc(p.name)).join(' y ') + '</b> queda por debajo del mínimo de ' + eur(base.min, 0) + ' libres en ' + esc(U.monthName(ym)) + '.</div>' : '');
   const months = U.monthRange(ym, U.addMonths(ym, 11)).map(m => ({ m, l: FF.personalLiquidity(st, m) })).filter(x => x.l);
   const tone = e => e === 'bad' ? 'neg' : (e === 'warn' ? 'warnt' : 'pos');
-  return H.pageHead('Lo que le queda a cada uno', 'Cuánto dinero le queda libre a cada uno en <b>' + esc(U.monthName(ym)) + '</b>, sin tocar el reparto 50/50 de los gastos familiares. Sirve para decidir juntos.') + ban +
+  const tracked = st.accounts.filter(a => a.track); const ccH = tracked.length ? '<section class="panel"><h2>Saldo de las cuentas personales</h2><p class="sub">Calculado con lo apuntado desde que se empezó a seguir cada cuenta, y cuadrado con el banco de vez en cuando.</p><div class="facts">' + tracked.map(a => { const e = FF.ccMonthEnd(st, a); return '<div><div class="k">' + esc(a.name) + ' · hoy</div><div class="v">' + eur(e.now, 0) + '</div><div class="d">A final de ' + esc(U.monthShort(e.month)) + ': <b>' + eur(e.end, 0) + '</b>' + (e.pending.length ? ' (' + e.pending.map(x => esc(x.desc) + ' ' + (x.amount > 0 ? '+' : '−') + eur(Math.abs(x.amount), 0)).join(', ') + ')' : '') + '</div></div>'; }).join('') + st.accounts.filter(a => a.personal && !a.fund).map(h => { const P = FF.computePools(st)[h.id]; return P ? '<div><div class="k">' + esc(h.name) + '</div><div class="v">' + eur(P.value, 0) + '</div><div class="d">' + (h.min ? (P.value >= h.min ? 'mínimo de ' + eur(h.min, 0) + ' cubierto' : 'faltan ' + eur(h.min - P.value, 0) + ' para el mínimo') : 'ahorro personal') + '</div></div>' : ''; }).join('') + '</div></section>' : '';
+  return H.pageHead('Lo que le queda a cada uno', 'Cuánto dinero le queda libre a cada uno en <b>' + esc(U.monthName(ym)) + '</b>, sin tocar el reparto 50/50 de los gastos familiares. Sirve para decidir juntos.') + ccH + ban +
     '<section class="panel"><h2>Datos de partida</h2><div class="fgrid"><label class="field"><span>Mínimo libre al mes que queremos tener (€)</span><input type="text" inputmode="decimal" value="' + n(base.min) + '" data-chg="set-minlibre"><small>Por debajo salta un aviso.</small></label>' +
     ad.map(a => '<label class="field"><span>Gastos personales de ' + esc(a.name) + ' al mes (€)</span><input type="text" inputmode="decimal" value="' + n(Number((st.settings.personalBudget || {})[a.id]) || 0) + '" data-chg="set-personal" data-p="' + a.id + '"><small>Ocio, ropa o caprichos que no se reparten.</small></label>').join('') + '</div></section>' +
     '<div class="grid2">' + show.persons.map(p => liqCardHTML(p, !!alt, alt ? null : base.saldo)).join('') + '</div>' +
@@ -4442,15 +4479,46 @@ A['dania-val'] = () => {
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
     onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, ca.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
 };
+/* ===== cuentas personales: empezar a seguir, cuadrar con el banco ===== */
+function ccEndFact(a) { const e = FF.ccMonthEnd(App.state, a); if (!e) return ''; const lo = a.track.min && e.end < a.track.min;
+  return '<div><div class="k">Previsto a final de ' + esc(U.monthShort(e.month)) + '</div><div class="v ' + (e.end < 0 || lo ? 'neg' : '') + '">' + eur(e.end, 0) + '</div><div class="d">' + (e.pending.length ? e.pending.map(x => esc(x.desc) + ' ' + (x.amount > 0 ? '+' : '−') + eur(Math.abs(x.amount), 0)).join(' · ') : 'no queda nada fijo por pasar') + (lo ? ' · por debajo del mínimo (' + eur(a.track.min, 0) + ')' : '') + '</div></div>'; }
+A['cc-start'] = el => {
+  const st = App.state; const a = FF.account(st, el.dataset.id); if (!a) return; const nm = FF.memberName(st, a.owner);
+  App.modal({ title: 'Seguir ' + a.name, wide: true, body: '<p class="lead">Escribe lo que te dice el banco hoy. Desde ahí la app irá calculando el saldo con lo que apuntéis, y una vez al mes lo cuadras con el banco.</p><div class="fgrid">' +
+      '<label class="field"><span>Saldo de la cuenta hoy (€)</span><input name="b" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label><label class="field"><span>Avisar si a final de mes baja de (€, opcional)</span><input name="mn" inputmode="decimal" placeholder="Por ejemplo 300"></label></div>' +
+      '<label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" name="h"> Tengo además una hucha o cuenta de ahorro personal en este banco</label><div class="fgrid">' +
+      '<label class="field"><span>Nombre</span><input name="hn" value="Hucha personal de ' + esc(nm) + '"></label><label class="field"><span>Saldo de la hucha hoy (€)</span><input name="hb" inputmode="decimal"></label><label class="field"><span>Mínimo que quieres tener (€, opcional)</span><input name="hm" inputmode="decimal" placeholder="Por ejemplo 2000"></label></div>' +
+      '<p class="hint">La hucha personal es de ' + esc(nm) + ': no cuenta en el presupuesto familiar ni en lo que os debéis.</p>',
+    actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Empezar', primary: true, submit: true }],
+    onSubmit: E => { const b = U.parseAmount(E.b.value); if (isNaN(b)) { App.toast('Escribe el saldo de la cuenta.', 'bad'); return; } const d = E.d.value || U.today(); const mn = U.parseAmount(E.mn.value);
+      let hb = null; if (E.h.checked) { hb = U.parseAmount(E.hb.value); if (isNaN(hb) || hb < 0) { App.toast('Escribe el saldo de la hucha.', 'bad'); return; } }
+      App.closeModal(); App.mutate(() => {
+        a.track = { date: d, balance: U.round2(b), checked: d }; if (!isNaN(mn) && mn > 0) a.track.min = U.round2(mn);
+        if (hb != null) { const id = 'hp_' + a.owner; let h = FF.account(st, id); if (!h) { h = { id, name: E.hn.value.trim() || 'Hucha personal', entity: a.entity || '', owner: a.owner, type: 'ahorro', includeNetWorth: true, personal: true, purpose: 'Ahorro personal', defaultSplit: { [a.owner]: 1 } }; st.accounts.push(h); }
+          const hm = U.parseAmount(E.hm.value); if (!isNaN(hm) && hm > 0) h.min = U.round2(hm);
+          if (hb > 0) FF.addMovement(st, { type: 'aportacion', date: d, amount: U.round2(hb), toAccountId: id, personId: a.owner, origen: 'previo', split: { [a.owner]: 1 }, compensar: false, desc: 'Saldo inicial de ' + h.name }, { allowDuplicate: true }); }
+      }, 'Cuenta en seguimiento.'); } });
+};
+A['cc-check'] = el => {
+  const st = App.state; const a = FF.account(st, el.dataset.id); if (!a || !a.track) return;
+  if (Role.user() && a.owner !== Role.member()) { App.toast('Esta cuenta la cuadra ' + FF.memberName(st, a.owner) + '.', 'warn'); return; }
+  const b = FF.ccBalance(st, a);
+  App.modal({ title: 'Cuadrar ' + a.name + ' con el banco', body: '<p class="lead">Según lo apuntado, hoy debería haber <b>' + eur(b.value, 2) + '</b>. Escribe lo que dice el banco: la diferencia se apunta como «sin detallar» (solo de ' + esc(FF.memberName(st, a.owner)) + ', no cuenta en lo familiar).</p><div class="fgrid"><label class="field"><span>Saldo en el banco (€)</span><input name="r" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div>',
+    actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Cuadrar', primary: true, submit: true }],
+    onSubmit: E => { const r = U.parseAmount(E.r.value); if (isNaN(r)) { App.toast('Escribe el saldo del banco.', 'bad'); return; } const d = E.d.value || U.today(); const calc = FF.ccBalance(st, a, d).value; const diff = U.round2(calc - r); App.closeModal();
+      if (Math.abs(diff) < 0.5) { App.mutate(() => { a.track.checked = d; }, null); App.toast('Cuadra con el banco. ✓', 'ok'); return; }
+      let id; App.mutate(() => { id = FF.addMovement(st, { type: 'ajuste', date: d, amount: Math.abs(diff), dir: diff > 0 ? 'out' : 'in', accountId: a.id, personId: a.owner, desc: diff > 0 ? 'Gastos personales sin detallar' : 'Entradas sin detallar' }, { allowDuplicate: true }).id; a.track.checked = d; }, null);
+      App.undoToast((diff > 0 ? 'Apuntados ' : 'Apuntadas ') + U.eur(Math.abs(diff), 2) + (diff > 0 ? ' de gastos personales sin detallar.' : ' de entradas sin detallar.'), [id]); } });
+};
 V.cuentas = () => {
   const st = App.state, today = U.today(); const asOf = asOfFor(App.ym); const nw = FF.netWorth(st, asOf); const pools = nw.pools;
   const cards = st.accounts.filter(a => !a.fund).map(a => {
     const P = pools[a.id];
     return '<div class="acard"><h3><span>' + esc(a.name) + (a.entity ? '<div class="hint" style="margin:0">' + esc(a.entity) + '</div>' : '') + '</span><span>' + (a.fund ? '<span class="chip">Fondo aparte</span>' : (a.includeNetWorth === false ? '<span class="chip">No cuenta</span>' : '<span class="chip good">Cuenta</span>')) + '</span></h3>' +
-      '<div class="facts"><div><div class="k">' + esc(FF.ACCOUNT_TYPES[a.type] || a.type) + '</div><div class="v">' + (P ? eur(P.value, 0) : '—') + '</div></div>' + ((P && (a.type === 'remunerada' || a.type === 'inversion') && P.contribTotal > 0) ? '<div><div class="k">Ganado o perdido hasta hoy</div><div class="v ' + H.tone(P.gain) + '">' + (P.gain >= 0 ? '+' : '−') + eur(Math.abs(P.gain), 0) + '</div><div class="d">' + (P.gain >= 0 ? '+' : '−') + U.pct(Math.abs(P.gain) / P.contribTotal, 1) + ' sobre lo aportado (' + eur(P.contribTotal, 0) + ')</div></div>' : '') + '</div>' +
+      '<div class="facts"><div><div class="k">' + esc(FF.ACCOUNT_TYPES[a.type] || a.type) + (a.track ? ' · saldo calculado' : '') + '</div><div class="v">' + (P ? eur(P.value, 0) : (a.track ? eur(FF.ccBalance(st, a).value, 0) : '—')) + '</div></div>' + (a.track ? ccEndFact(a) : '') + (P && a.min ? '<div><div class="k">Mínimo</div><div class="v ' + (P.value >= a.min ? 'pos' : 'neg') + '">' + eur(a.min, 0) + '</div><div class="d">' + (P.value >= a.min ? 'cubierto' : 'faltan ' + eur(a.min - P.value, 0)) + '</div></div>' : '') + ((P && (a.type === 'remunerada' || a.type === 'inversion') && P.contribTotal > 0) ? '<div><div class="k">Ganado o perdido hasta hoy</div><div class="v ' + H.tone(P.gain) + '">' + (P.gain >= 0 ? '+' : '−') + eur(Math.abs(P.gain), 0) + '</div><div class="d">' + (P.gain >= 0 ? '+' : '−') + U.pct(Math.abs(P.gain) / P.contribTotal, 1) + ' sobre lo aportado (' + eur(P.contribTotal, 0) + ')</div></div>' : '') + '</div>' +
       (a.rate != null ? '<p class="hint" style="margin:4px 0 0">Tipo de la cuenta: ' + String(a.rate).replace('.', ',') + ' % anual si se cumplen las condiciones' + ((st.settings.rule900 || {}).rateEnd ? ', hasta ' + esc(U.monthName(st.settings.rule900.rateEnd.slice(0, 7))) : '') + '.</p>' : '') +
-      (P ? ownerBar(P.owners, P.value) + (futureHint(a.id, P.value)) : '<p class="hint">Sin seguimiento: sirve para indicar quién paga.</p>') +
-      '<p class="hint">' + (a.owner === 'compartida' ? 'Compartida' : 'Titular: ' + esc(FF.memberName(st, a.owner))) + (a.purpose ? ' · ' + esc(a.purpose) : '') + '</p><div class="row end">' + (P ? '<button class="btn small" data-act="move-open" data-to="' + a.id + '">Poner dinero</button><button class="btn small" data-act="move-open" data-from="' + a.id + '">Sacar o pasar a otra cuenta</button>' : '') + (a.type === 'remunerada' ? '<button class="btn small" data-act="int-open" data-id="' + a.id + '">Apuntar los intereses</button>' : '') + (a.type === 'inversion' ? '<button class="btn small" data-act="val-open" data-id="' + a.id + '">Actualizar el valor</button>' : '') + '<button class="btn small" data-act="acc-edit" data-id="' + a.id + '">Editar</button></div></div>';
+      (P ? ownerBar(P.owners, P.value) + (futureHint(a.id, P.value)) : (a.track ? '<p class="hint">Seguimiento desde el ' + esc(U.dateEs(a.track.date)) + ' · cuadrado con el banco el ' + esc(U.dateEs(a.track.checked || a.track.date)) + '. Los gastos que no apuntéis se recogen al cuadrar.</p>' : '<p class="hint">Sin seguimiento: sirve para indicar quién paga.' + (a.type === 'corriente' && a.owner && a.owner !== 'compartida' ? ' Si quieres ver su saldo, empieza a seguirla.' : '') + '</p>')) +
+      '<p class="hint">' + (a.owner === 'compartida' ? 'Compartida' : 'Titular: ' + esc(FF.memberName(st, a.owner))) + (a.purpose ? ' · ' + esc(a.purpose) : '') + '</p><div class="row end">' + (P ? '<button class="btn small" data-act="move-open" data-to="' + a.id + '">Poner dinero</button><button class="btn small" data-act="move-open" data-from="' + a.id + '">Sacar o pasar a otra cuenta</button>' : '') + (a.type === 'remunerada' ? '<button class="btn small" data-act="int-open" data-id="' + a.id + '">Apuntar los intereses</button>' : '') + (a.type === 'inversion' || a.type === 'ahorro' ? '<button class="btn small" data-act="val-open" data-id="' + a.id + '">' + (a.type === 'ahorro' ? 'Actualizar el saldo' : 'Actualizar el valor') + '</button>' : '') + (a.type === 'corriente' && a.owner && a.owner !== 'compartida' ? (a.track ? '<button class="btn small primary" data-act="cc-check" data-id="' + a.id + '">Cuadrar con el banco</button><button class="btn small" data-act="move-open" data-from="' + a.id + '">Mover dinero</button>' : '<button class="btn small" data-act="cc-start" data-id="' + a.id + '">Empezar a seguir esta cuenta</button>') : '') + '<button class="btn small" data-act="acc-edit" data-id="' + a.id + '">Editar</button></div></div>';
   }).join('');
   const donut = nw.byAccount.filter(a => !a.fund && a.value > 0).map((a, i) => ({ label: a.name, value: a.value, color: ['#0F4C5C', '#2B7A58', '#C8932A', '#8E7D69', '#6B8E23'][i % 5] }));
   return H.pageHead('Lo que tenemos', 'Datos a ' + esc(U.dateEs(asOf)) + '. Dónde está el dinero y de quién es; las transferencias entre cuentas no son ingresos ni gastos.', '<button class="btn" data-act="move-open">Mover dinero</button><button class="btn primary" data-act="acc-edit" data-id="">Nueva cuenta</button>') +
@@ -4756,7 +4824,7 @@ const Role = {
 (function () { const add = FF.addMovement; FF.addMovement = function (st, m, o) { const r = add.apply(this, arguments); if (r && !r.by && Sync.acc && Sync.acc.username && Sync.st !== 'off') r.by = Sync.acc.username; return r; }; })();
 const ADMIN_ACTS = ('acc-del acc-edit anual-edit approve-year bud-edit cap-apply cap-reset carles-savings carles-savings-use cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit gen-recurring ' +
   'imp-commit imp-def imp-dup imp-file imp-map imp-sheet imp-undo load-demo mem-add mem-color mem-name proposal-open prov-del prov-edit rec-new reset-all res-pct res-who rule-propose sav-edit sav-mode sav-pct sav-reset sav-split ' +
-  'set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register').split(' ');
+  'cc-start set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register').split(' ');
 ADMIN_ACTS.forEach(n => { const f = A[n]; if (!f) return; A[n] = function () { if (Role.user()) { App.toast('Esto solo lo puede cambiar ' + Role.owner() + '.', 'warn'); App.render(); return; } return f.apply(this, arguments); }; });
 ['mov-edit', 'mov-del', 'mov-dup', 'mov-correct'].forEach(n => { const f = A[n]; if (!f) return; A[n] = function (el) { if (Role.user()) { const m = (App.state.movements || []).find(x => x.id === (el && el.dataset.id)); if (!Role.canEdit(m)) { App.toast('Solo puedes cambiar o borrar tus apuntes.', 'warn'); return; } } return f.apply(this, arguments); }; });
 function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
