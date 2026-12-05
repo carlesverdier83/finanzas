@@ -1453,7 +1453,7 @@ FF.deleteMovement = (st, id) => {
     cv.covers = (cv.covers || []).filter(x => x !== out.id); cv.amount = U.round2(cv.amount - out.amount); cv.updatedAt = new Date().toISOString();
     if (!cv.covers.length || cv.amount <= 0.004) st.movements.splice(st.movements.indexOf(cv), 1);
   }
-  if (out.covers) st.movements.forEach(m => { if (m.coveredBy === out.id) { delete m.coveredBy; delete m.provisionId; } });
+  if (out.covers) st.movements.forEach(m => { if (m.coveredBy === out.id) { delete m.coveredBy; delete m.provisionId; delete m.coverFrom; } });
   if (out.expectedId && !st.movements.some(m => m.expectedId === out.expectedId)) { const e = (st.expectedIncome || []).find(x => x.id === out.expectedId); if (e) delete e.received; }
   return out;
 };
@@ -2076,11 +2076,12 @@ FF.monthOutlook = (st, ym, asOf) => {
 FF.monthSobrante = (st, ym, asOf) => { const o = FF.monthOutlook(st, ym, asOf); return o.when === 'pasado' ? U.round2(Math.max(0, o.acabar.libre)) : 0; };
 FF.sobranteHecho = (st, ym) => U.round2(U.sum(st.movements.filter(m => m.sobranteDe === ym), m => m.amount) + Number(((st.settings || {}).sobSkip || {})[ym] || 0));   // incluye lo que se decidió no apartar
 FF.sobrantePendiente = (st, ym, asOf) => {
-  // el sobrante del mes anterior se decide una sola vez, con la cifra real, cuando ese mes ya ha acabado (días 1–3)
+  // el sobrante de un mes se decide una sola vez, con la cifra real: el último día del mes o después
   const prev = U.addMonths(ym, -1), from = st.settings.sobranteFrom || '2026-11'; if (prev < from) return { ym: prev, amount: 0, total: 0, carry: 0, done: 0 };
-  const cur = (asOf || U.today()).slice(0, 7);
-  if (prev >= cur) return { ym: prev, amount: 0, total: 0, carry: 0, done: 0, waiting: true };   // aún no ha acabado: no se estima
-  const t = FF.monthSobrante(st, prev, asOf); const done = FF.sobranteHecho(st, prev);
+  const d = asOf || U.today(); const cur = d.slice(0, 7); const lastDay = prev === cur && Number(d.slice(8, 10)) === U.daysInMonth(cur);
+  if (prev >= cur && !lastDay) return { ym: prev, amount: 0, total: 0, carry: 0, done: 0, waiting: true };   // aún no ha acabado: no se estima
+  // el último día por la noche ya no habrá más gastos: se toma lo real, como si el mes hubiera acabado
+  const t = FF.monthSobrante(st, prev, lastDay ? ym + '-01' : asOf); const done = FF.sobranteHecho(st, prev);
   const decided = st.movements.some(m => m.sobranteDe === prev) || ((st.settings || {}).sobSkip || {})[prev] != null;
   return { ym: prev, total: t, carry: 0, done, decided, amount: decided ? 0 : U.round2(Math.max(0, t)) };
 };
@@ -2326,12 +2327,23 @@ FF.coverable = (st, ym, asOf) => {
   const items = st.movements.filter(m => m.month === ym && m.type === 'gasto' && !m.coveredBy && !FF.isClosed(st, m.month) && (() => { const sb = FF.sub(st, m.subId); const a = FF.payAccount(st, m); return sb && sb.nature === 'provisionable' && a && a.type === 'corriente' && st.provisions.some(p => p.subId === sb.id && p.active !== false); })());
   return { items, avail };
 };
-FF.coverWithHucha = (st, ids, date) => {
+FF.colchon = st => st.provisions.find(p => p.active !== false && /colch|imprevist/i.test(p.name || '')) || null;
+FF.coverPlan = (st, ym, asOf) => {   // de dónde sale cada gasto: de su pago futuro o, si no le queda, del colchón para imprevistos
+  const C = FF.coverable(st, ym, asOf); const left = Object.assign({}, C.avail); const col = FF.colchon(st);
+  const cx = col ? FF.provisionStatus(st, ym, asOf).list.find(x => x.id === col.id) : null; let colLeft = cx ? Math.min(cx.reserved, left[col.subId] || 0) : 0;
+  const items = C.items.map(m => {
+    if ((left[m.subId] || 0) >= m.amount - 0.005) { left[m.subId] -= m.amount; if (col && m.subId === col.subId) colLeft = Math.min(colLeft, left[m.subId]); return { m, from: 'own' }; }
+    if (col && m.subId !== col.subId && colLeft >= m.amount - 0.005) { colLeft -= m.amount; left[col.subId] = (left[col.subId] || 0) - m.amount; return { m, from: 'colchon' }; }
+    return { m, from: null };
+  });
+  return { items, colchon: col };
+};
+FF.coverWithHucha = (st, ids, date, fromColchon) => {
   const h = st.accounts.find(FF.isHucha); if (!h) throw new Error('No hay hucha.'); const byAcc = {}; const out = [];
   ids.forEach(id => { const m = st.movements.find(x => x.id === id); if (!m || m.coveredBy) return; const pa = FF.payAccount(st, m); if (!pa) return; (byAcc[pa.id] = byAcc[pa.id] || []).push(m); });
   Object.keys(byAcc).forEach(accId => { const list = byAcc[accId]; const amt = U.round2(U.sum(list, m => m.amount)); const acc = FF.account(st, accId);
     const t = FF.addMovement(st, { type: 'transferencia', date, amount: amt, accountId: h.id, toAccountId: accId, desc: 'La hucha cubre: ' + list.map(m => m.desc || (FF.sub(st, m.subId) || {}).name).join(', '), covers: list.map(m => m.id) }, { allowDuplicate: true });
-    list.forEach(m => { m.coveredBy = t.id; const p = st.provisions.find(x => x.subId === m.subId && x.active !== false); if (p) m.provisionId = p.id; }); out.push({ t, acc, amt }); });
+    list.forEach(m => { m.coveredBy = t.id; const col = (fromColchon || []).includes(m.id) ? FF.colchon(st) : null; const p = col || st.provisions.find(x => x.subId === m.subId && x.active !== false); if (p) m.provisionId = p.id; if (col) m.coverFrom = 'colchon'; }); out.push({ t, acc, amt }); });
   return out;
 };
 FF.reservePending = (st, ym) => U.round2(U.sum(FF.pendingRecurring(st, ym).filter(m => m.recurringId === 'rec_reservas'), m => m.amount));
@@ -2593,7 +2605,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.05.4';
+const FF_APP_VERSION = '2026.12.05.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3141,7 +3153,7 @@ function movTableHTML() {
     slice.map(m => {
       const closed = FF.isClosed(st, m.month); const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
       const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : H.accName(m.accountId));
-      const tags = (m.coveredBy ? ' <span class="chip good">cubierto por la hucha</span>' : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '');
+      const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '');
       return '<tr><td class="nowrap">' + esc(U.dateEs(m.date)) + '</td><td class="nowrap dim">' + esc(U.monthShort(m.month) + ' ' + m.month.slice(2, 4)) + '</td><td>' + esc(FF.TYPES[m.type]) + '</td><td>' + esc(m.desc || '') + tags + '</td><td>' + (m.subId ? H.subName(m.subId) : '<span class="dim">—</span>') + '</td><td>' + H.who(m.personId) + '</td><td class="dim">' + acc + '</td>' +
         '<td class="r num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</td><td class="nowrap r">' +
         (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</td></tr>';
@@ -3535,7 +3547,7 @@ function ledgerRow(m) {
   const st = App.state; const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; const closed = FF.isClosed(st, m.month);
   const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
   const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : (m.accountId ? H.accName(m.accountId) : ''));
-  const tags = (m.coveredBy ? ' <span class="chip good">cubierto por la hucha</span>' : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.compensado ? ' <span class="chip">ya devuelto</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '') + (m.month !== m.date.slice(0, 7) ? ' <span class="chip">cuenta en ' + esc(U.monthShort(m.month)) + '</span>' : '');
+  const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.compensado ? ' <span class="chip">ya devuelto</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '') + (m.month !== m.date.slice(0, 7) ? ' <span class="chip">cuenta en ' + esc(U.monthShort(m.month)) + '</span>' : '');
   const sub = [s ? esc(s.name) : esc(FF.TYPES[m.type]), m.personId ? H.who(m.personId) : '', acc ? '<span class="dim">' + acc + '</span>' : ''].filter(Boolean).join(' · ');
   return '<div class="lrow"><i class="ldot" style="background:' + (c ? c.color : '#9AA9AF') + '"></i><div class="lmain"><div class="ltitle">' + esc(m.desc || FF.TYPES[m.type]) + tags + '</div><div class="lsub">' + sub + '</div>' + (m.notes ? '<div class="lnote" title="' + esc(m.notes) + '">' + esc(m.notes) + '</div>' : '') + '</div><div class="lamt num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</div><div class="lact">' +
     (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</div></div>';
@@ -4634,6 +4646,8 @@ function monthStartItems(viewYm) {
   const when = ym !== cur ? ' · cuenta en ' + esc(U.monthName(ym)) : '';
   const withPrev = U.round2((s1.done ? 0 : (T ? T.pending : 0)) + (App._trPrev && T ? T.prevNet : 0));
   const item = (title, sub, amount, act, detail) => todoItemHTML(title, sub + when, eur(amount, 2), Role.user() ? '' : '<button class="btn small primary" data-act="' + act + '">Hecho</button>', detail);
+  const sobL = T && !s1.done ? (T.lines.find(l => l.k === 'sobrante') || null) : null;
+  if (sobL && sobL.total >= 1 && !Role.user()) out.push(todoItemHTML('Sobrante de ' + esc(U.monthName(M.sp.ym)) + ': va a la hucha', 'Entra en la transferencia y en lo que se pasa a la hucha. Si no queréis apartarlo, pulsad «No apartarlo» y la transferencia se recalcula.', eur(sobL.total, 2), '<button class="btn small" data-act="sob-skip" data-m="' + M.sp.ym + '" data-a="' + M.sp.amount + '">No apartarlo</button>'));
   if (!s1.done && T && Math.abs(withPrev) >= 0.5) {
     const tw = withPrev >= 0 ? [T.b.id, T.a.id] : [T.a.id, T.b.id];
     const d1 = '<details><summary class="linkbtn" style="display:inline-block">Por qué son ' + eur(Math.abs(withPrev), 2) + '</summary>' + transferDetailHTML(T) +
@@ -4672,22 +4686,22 @@ function sobExtraItem(sp) {
 A['sob-skip'] = el => { const st = App.state; const m = el.dataset.m, a = Number(el.dataset.a); App.mutate(() => FF.skipSobrante(st, m, a), 'Hecho: no se aparta y no se debe nada.'); };
 /* ===== cubrir con la hucha ===== */
 function coverInfo(ym) {   // gastos de pagos futuros pagados con vuestras cuentas que la hucha puede cubrir
-  const st = App.state; if (FF.isClosed(st, ym)) return null; const C = FF.coverable(st, ym); const can = C.items.filter(m => (C.avail[m.subId] || 0) >= 0.5); if (!can.length) return null;
+  const st = App.state; if (FF.isClosed(st, ym)) return null; const can = FF.coverPlan(st, ym).items.filter(x => x.from).map(x => x.m); if (!can.length) return null;
   const bySub = {}; can.forEach(m => { bySub[m.subId] = (bySub[m.subId] || 0) + m.amount; });
-  return { total: U.round2(U.sum(can, m => Math.min(m.amount, C.avail[m.subId] || 0))), text: Object.keys(bySub).map(k => esc((FF.sub(st, k) || {}).name || k) + ' ' + eur(bySub[k], 0)).join(' · ') };
+  return { total: U.round2(U.sum(can, m => m.amount)), text: Object.keys(bySub).map(k => esc((FF.sub(st, k) || {}).name || k) + ' ' + eur(bySub[k], 0)).join(' · ') };
 }
 function coverItem(ym) {
   const c = coverInfo(ym); if (!c || Role.user()) return null;
   return todoItemHTML('Cubrir con la hucha, si os hace falta', c.text + '. Mientras no se cubra, cuenta como gasto del mes.', eur(c.total, 0), '<button class="btn small" data-act="cover-open" data-m="' + ym + '">Cubrir</button>');
 }
 A['cover-open'] = el => {
-  const st = App.state; const ym = el.dataset.m; const C = FF.coverable(st, ym); const left = Object.assign({}, C.avail);
-  const rows = C.items.map(m => { const ok = (left[m.subId] || 0) >= m.amount - 0.005; if (ok) left[m.subId] -= m.amount;
-    return '<label class="row" style="gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" name="c" value="' + m.id + '"' + (ok ? ' checked' : ' disabled') + '><span><b>' + esc(m.desc || (FF.sub(st, m.subId) || {}).name) + '</b> · ' + eur(m.amount, 2) + ' · ' + esc((FF.sub(st, m.subId) || {}).name) + ' · pagó ' + esc(FF.memberName(st, m.personId)) + (ok ? '' : ' <span class="hint warn">(no hay bastante en la hucha para esto)</span>') + '</span></label>'; }).join('');
+  const st = App.state; const ym = el.dataset.m; const P = FF.coverPlan(st, ym);
+  const rows = P.items.map(({ m, from }) => '<label class="row" style="gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" name="c" value="' + m.id + '"' + (from === 'colchon' ? ' data-col="1"' : '') + (from ? ' checked' : ' disabled') + '><span><b>' + esc(m.desc || (FF.sub(st, m.subId) || {}).name) + '</b> · ' + eur(m.amount, 2) + ' · ' + esc((FF.sub(st, m.subId) || {}).name) + ' · pagó ' + esc(FF.memberName(st, m.personId)) +
+    (from === 'colchon' ? ' <span class="hint" style="margin:0">(a «' + esc((FF.sub(st, m.subId) || {}).name) + '» no le queda: sale del colchón para imprevistos)</span>' : from ? '' : ' <span class="hint" style="margin:0;color:var(--warn)">(no hay bastante en la hucha para esto' + (P.colchon ? ', ni en el colchón' : '') + ')</span>') + '</span></label>').join('');
   App.modal({ title: 'Cubrir con la hucha', body: '<p class="lead">Marca los gastos que cubre la hucha. Después, haz la transferencia en el banco de la hucha a la cuenta de quien pagó y pulsa «Hecho».</p>' + rows + '<p class="hint" data-w="cv"></p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Hecho: ya está transferido', primary: true, submit: true }],
-    onSubmit: () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); if (!ids.length) { App.toast('Marca al menos un gasto.', 'bad'); return; } App.closeModal();
-      let res = []; App.mutate(() => { res = FF.coverWithHucha(st, ids, U.today()); }, null); App.undoToast('Cubierto: ' + res.map(r => U.eur(r.amt, 2) + ' de la hucha a ' + (r.acc.type === 'corriente' ? 'la cuenta de ' + FF.memberName(st, r.acc.owner) : r.acc.name)).join(' y ') + '.', res.map(r => r.t.id)); } });
+    onSubmit: () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); const col = [...document.querySelectorAll('#modal-root input[name=c][data-col]:checked')].map(x => x.value); if (!ids.length) { App.toast('Marca al menos un gasto.', 'bad'); return; } App.closeModal();
+      let res = []; App.mutate(() => { res = FF.coverWithHucha(st, ids, U.today(), col); }, null); App.undoToast('Cubierto: ' + res.map(r => U.eur(r.amt, 2) + ' de la hucha a ' + (r.acc.type === 'corriente' ? 'la cuenta de ' + FF.memberName(st, r.acc.owner) : r.acc.name)).join(' y ') + '.', res.map(r => r.t.id)); } });
   const upd = () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); const by = {}; ids.forEach(id => { const m = st.movements.find(x => x.id === id); by[m.personId] = (by[m.personId] || 0) + m.amount; }); const w = document.querySelector('#modal-root [data-w=cv]'); if (w) w.innerHTML = Object.keys(by).length ? 'Transferencias: ' + Object.keys(by).map(k => '<b>' + eur(by[k], 2) + '</b> de la hucha a ' + esc(FF.memberName(st, k))).join(' · ') + '.' : ''; };
   document.querySelectorAll('#modal-root input[name=c]').forEach(x => x.addEventListener('change', upd)); upd();
 };
@@ -4825,10 +4839,11 @@ V.inicio = () => {
   const st = App.state, ym = App.ym, today = U.today(); const cur = today.slice(0, 7);
   if (!st.movements.length) return H.pageHead('Inicio', 'Todavía no hay datos.') + '<section class="panel">' + H.empty('Empieza apuntando tu primer gasto', 'También puedes restaurar una copia de seguridad.', '<a class="btn primary" href="#/registro">Apuntar un gasto</a>') + '</section>';
   const s = FF.monthSummary(st, ym); const T = FF.monthTasks(st, ym, today); const toClose = FF.monthsToClose(st, today); const alerts = FF.alerts(st, ym, today);
-  const v = FF.monthBudgetView(st, ym, today); const OL = FF.monthOutlook(st, ym, today);
+  const v = FF.monthBudgetView(st, ym, today); const lastNight = ym === cur && Number(today.slice(8, 10)) === U.daysInMonth(cur);
+  const OL = FF.monthOutlook(st, ym, lastNight ? U.addMonths(ym, 1) + '-01' : today);   // el último día ya no se espera más gasto: cifra real
   const libre = s.cuadre == null ? null : (OL.when === 'futuro' ? OL.plan.libre : OL.acabar.libre); const neg = libre != null && libre < -0.5;
-  const tone = neg ? 'bad' : 'ok'; const label = neg ? (OL.when === 'pasado' ? 'Faltaron' : 'Faltan') : (OL.when === 'pasado' ? 'Quedó libre' : 'Quedará libre');
-  const note = OL.when === 'futuro' ? 'si todo va como lo previsto' : (OL.when === 'pasado' ? 'al acabar el mes' : 'si el mes sigue así' + (OL.inicial ? ' · al empezar el mes: ' + (OL.inicial.libre < -0.5 ? '−' : '') + eur(Math.abs(OL.inicial.libre), 0) : ''));
+  const tone = neg ? 'bad' : 'ok'; const label = lastNight ? (neg ? 'Faltan' : 'Sobra') : neg ? (OL.when === 'pasado' ? 'Faltaron' : 'Faltan') : (OL.when === 'pasado' ? 'Quedó libre' : 'Quedará libre');
+  const note = lastNight ? 'cifra real: hoy es el último día del mes' : OL.when === 'futuro' ? 'si todo va como lo previsto' : (OL.when === 'pasado' ? 'al acabar el mes' : 'si el mes sigue así' + (OL.inicial ? ' · al empezar el mes: ' + (OL.inicial.libre < -0.5 ? '−' : '') + eur(Math.abs(OL.inicial.libre), 0) : ''));
   const over = v.left < -0.5; const pct = v.pct == null ? 0 : Math.min(100, v.pct * 100); const cv = coverInfo(ym);
   const hero = '<section class="panel hero ' + tone + '"><div class="k">' + label + ' en ' + esc(U.monthName(ym)) + '</div><div class="herov num ' + (libre == null ? '' : H.tone(libre)) + '">' + (libre == null ? '—' : eur(Math.abs(libre), 0)) + '</div><div class="d">' + note + '</div>' +
     '<div class="pbar" style="margin:14px 0 6px"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(0) + '%"></i></div><div class="muted">Gastado <b>' + eur(v.gastosReal, 0) + '</b> de ' + eur(v.gastosPlan, 0) + ' · ' + (over ? 'nos hemos pasado <b class="neg">' + eur(-v.left, 0) + '</b>' : 'quedan <b>' + eur(v.left, 0) + '</b>' + (ym === cur && v.fixedLeft >= 1 ? ' (' + eur(v.dayLeft, 0) + ' para el día a día)' : '')) + '</div>' +
