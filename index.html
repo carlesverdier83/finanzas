@@ -1007,7 +1007,7 @@ FF.provStdCuota = (st, p) => U.round2(FF.provAmount(st, p) / FF.provPeriod(p));
 FF.huchaAccounts = st => st.accounts.filter(FF.isHucha);
 FF.provTagged = (st, p, asOf) => {
   const ids = FF.huchaAccounts(st).map(a => a.id);
-  return Math.max(0, U.sum(st.movements.filter(m => FF.touchesProv(m, p.id) && (!asOf || m.date <= asOf)), m => (m.type === 'aportacion' && ids.includes(m.toAccountId)) ? FF.provShare(m, p.id) : (FF.isSpend(m) && (ids.includes(m.accountId) || m.coveredBy) ? -m.amount : 0)));
+  return Math.max(0, U.sum(st.movements.filter(m => FF.touchesProv(m, p.id) && (!asOf || m.date <= asOf)), m => (m.type === 'aportacion' && ids.includes(m.toAccountId)) ? FF.provShare(m, p.id) : (FF.isSpend(m) && (ids.includes(m.accountId) || m.coveredBy) ? -FF.provShare(m, p.id) : 0)));
 };
 /* cuota del mes: la estándar, salvo que el fondo ya haya alcanzado su tope */
 FF.provCuota = (st, p, asOf) => (p.cap > 0 && FF.provTagged(st, p, asOf) >= p.cap - 0.005) ? 0 : FF.provStdCuota(st, p);
@@ -1019,7 +1019,7 @@ FF.provisionStatus = (st, ym, asOf) => {
   const list = st.provisions.filter(p => p.active !== false).map(p => {
     const tagged = U.sum(st.movements.filter(m => FF.touchesProv(m, p.id) && (!asOf || m.date <= asOf)), m => {
       if (m.type === 'aportacion' && huchaIds.includes(m.toAccountId)) return FF.provShare(m, p.id);
-      if (FF.isSpend(m) && (huchaIds.includes(m.accountId) || m.coveredBy)) return -m.amount;
+      if (FF.isSpend(m) && (huchaIds.includes(m.accountId) || m.coveredBy)) return -FF.provShare(m, p.id);
       return 0;
     });
     return { p, id: p.id, name: p.name, subId: p.subId, amount: FF.provAmount(st, p), due: FF.provNextDue(st, p, ym), period: FF.provPeriod(p), tagged: Math.max(0, tagged), general: 0 };
@@ -1431,6 +1431,10 @@ FF.updateMovement = (st, id, patch) => {
   const mv = FF.prepareMovement(st, Object.assign({}, old, patch));
   if (mv.origen !== 'sobrante') delete mv.sobranteDe;
   if (mv.origen === 'sobrante') { delete mv.reparto; }
+  else if (old.coverFrom === 'mixto' && old.reparto && Math.abs((mv.amount || 0) - (old.amount || 0)) > 0.004) {   // la diferencia la pone (o la recupera) el colchón
+    const r = Object.assign({}, old.reparto); const ownId = old.provisionId; const colId = Object.keys(r).find(k => k !== ownId); r[colId] = U.round2(r[colId] + mv.amount - old.amount);
+    if (r[colId] <= 0.004) { r[ownId] = U.round2(r[ownId] + r[colId]); delete r[colId]; delete mv.reparto; mv.provisionId = ownId; delete mv.coverFrom; } else mv.reparto = r;
+  }
   else if (old.reparto && Math.abs((mv.amount || 0) - (old.amount || 0)) > 0.004) { const f = (old.amount || 0) > 0 ? mv.amount / old.amount : 0; const r = {}; let acc = 0; const ks = Object.keys(old.reparto); ks.forEach((k, i) => { const x = i === ks.length - 1 ? U.round2(mv.amount - acc) : U.round2(old.reparto[k] * f); r[k] = x; acc = U.round2(acc + x); }); mv.reparto = r; }
   const errs = FF.validateMovement(st, mv);
   if (errs.length) throw new Error(errs.join(' '));
@@ -1453,7 +1457,7 @@ FF.deleteMovement = (st, id) => {
     cv.covers = (cv.covers || []).filter(x => x !== out.id); cv.amount = U.round2(cv.amount - out.amount); cv.updatedAt = new Date().toISOString();
     if (!cv.covers.length || cv.amount <= 0.004) st.movements.splice(st.movements.indexOf(cv), 1);
   }
-  if (out.covers) st.movements.forEach(m => { if (m.coveredBy === out.id) { delete m.coveredBy; delete m.provisionId; delete m.coverFrom; } });
+  if (out.covers) st.movements.forEach(m => { if (m.coveredBy === out.id) { delete m.coveredBy; delete m.provisionId; if (m.coverFrom === 'mixto') delete m.reparto; delete m.coverFrom; } });
   if (out.expectedId && !st.movements.some(m => m.expectedId === out.expectedId)) { const e = (st.expectedIncome || []).find(x => x.id === out.expectedId); if (e) delete e.received; }
   return out;
 };
@@ -2328,22 +2332,32 @@ FF.coverable = (st, ym, asOf) => {
   return { items, avail };
 };
 FF.colchon = st => st.provisions.find(p => p.active !== false && /colch|imprevist/i.test(p.name || '')) || null;
-FF.coverPlan = (st, ym, asOf) => {   // de dónde sale cada gasto: de su pago futuro o, si no le queda, del colchón para imprevistos
-  const C = FF.coverable(st, ym, asOf); const left = Object.assign({}, C.avail); const col = FF.colchon(st);
-  const cx = col ? FF.provisionStatus(st, ym, asOf).list.find(x => x.id === col.id) : null; let colLeft = cx ? Math.min(cx.reserved, left[col.subId] || 0) : 0;
-  const items = C.items.map(m => {
-    if ((left[m.subId] || 0) >= m.amount - 0.005) { left[m.subId] -= m.amount; if (col && m.subId === col.subId) colLeft = Math.min(colLeft, left[m.subId]); return { m, from: 'own' }; }
-    if (col && m.subId !== col.subId && colLeft >= m.amount - 0.005) { colLeft -= m.amount; left[col.subId] = (left[col.subId] || 0) - m.amount; return { m, from: 'colchon' }; }
-    return { m, from: null };
+FF.coverAlloc = (st, ym, ids, asOf) => {
+  const C = FF.coverable(st, ym, asOf); const ps = FF.provisionStatus(st, ym, asOf); const col = FF.colchon(st); const sel = C.items.filter(m => ids.includes(m.id));
+  const avail = Object.assign({}, C.avail); const cx = col ? ps.list.find(x => x.id === col.id) : null; const colStart = cx ? Math.min(cx.reserved, avail[col.subId] || 0) : 0; let colLeft = colStart; let short = 0;
+  const rows = sel.map(m => {
+    const own = U.round2(Math.min(m.amount, Math.max(0, avail[m.subId] || 0))); avail[m.subId] = U.round2((avail[m.subId] || 0) - own); if (col && m.subId === col.subId) colLeft = Math.min(colLeft, avail[m.subId]);
+    const rest = U.round2(m.amount - own); const c = col && m.subId !== col.subId ? U.round2(Math.min(rest, Math.max(0, colLeft))) : 0; colLeft = U.round2(colLeft - c); if (col) avail[col.subId] = U.round2((avail[col.subId] || 0) - c);
+    short = U.round2(short + rest - c); return { m, own, col: c, short: U.round2(rest - c) };
   });
-  return { items, colchon: col };
+  const pots = []; [...new Set(sel.map(m => m.subId))].filter(k => !col || k !== col.subId).forEach(k => { const pr = ps.list.find(x => x.subId === k); pots.push({ name: pr ? pr.name : ((FF.sub(st, k) || {}).name || k), before: U.round2(C.avail[k] || 0), after: U.round2(avail[k]) }); });
+  if (col && (rows.some(r => r.col > 0) || sel.some(m => m.subId === col.subId))) pots.push({ name: col.name, before: colStart, after: U.round2(Math.min(colLeft, avail[col.subId])), colchon: true });
+  return { rows, pots, short, colchon: col, items: C.items };
 };
-FF.coverWithHucha = (st, ids, date, fromColchon) => {
+FF.coverPlan = (st, ym, asOf) => {   // lo que se podría cubrir si se eligiera todo
+  const C = FF.coverable(st, ym, asOf); const A = FF.coverAlloc(st, ym, C.items.map(m => m.id), asOf);
+  return { items: A.rows.map(r => ({ m: r.m, from: r.short < 0.005 ? (r.col > 0 ? 'colchon' : 'own') : null })), colchon: A.colchon };
+};
+FF.coverWithHucha = (st, ids, date) => {
+  const AL = FF.coverAlloc(st, (st.movements.find(x => x.id === ids[0]) || {}).month, ids, date); if (AL.short > 0.005) throw new Error('No hay bastante en la hucha ni en el colchón: faltan ' + U.eur(AL.short, 2) + '.'); const byId = {}; AL.rows.forEach(r => { byId[r.m.id] = r; });
   const h = st.accounts.find(FF.isHucha); if (!h) throw new Error('No hay hucha.'); const byAcc = {}; const out = [];
   ids.forEach(id => { const m = st.movements.find(x => x.id === id); if (!m || m.coveredBy) return; const pa = FF.payAccount(st, m); if (!pa) return; (byAcc[pa.id] = byAcc[pa.id] || []).push(m); });
   Object.keys(byAcc).forEach(accId => { const list = byAcc[accId]; const amt = U.round2(U.sum(list, m => m.amount)); const acc = FF.account(st, accId);
     const t = FF.addMovement(st, { type: 'transferencia', date, amount: amt, accountId: h.id, toAccountId: accId, desc: 'La hucha cubre: ' + list.map(m => m.desc || (FF.sub(st, m.subId) || {}).name).join(', '), covers: list.map(m => m.id) }, { allowDuplicate: true });
-    list.forEach(m => { m.coveredBy = t.id; const col = (fromColchon || []).includes(m.id) ? FF.colchon(st) : null; const p = col || st.provisions.find(x => x.subId === m.subId && x.active !== false); if (p) m.provisionId = p.id; if (col) m.coverFrom = 'colchon'; }); out.push({ t, acc, amt }); });
+    list.forEach(m => { m.coveredBy = t.id; const r = byId[m.id] || { own: m.amount, col: 0 }; const own = st.provisions.find(x => x.subId === m.subId && x.active !== false); const col = FF.colchon(st);
+      if (r.col > 0.004 && r.own > 0.004 && own && col) { m.provisionId = own.id; m.reparto = { [own.id]: r.own, [col.id]: r.col }; m.coverFrom = 'mixto'; }
+      else if (r.col > 0.004 && col) { m.provisionId = col.id; m.coverFrom = 'colchon'; }
+      else if (own) m.provisionId = own.id; }); out.push({ t, acc, amt }); });
   return out;
 };
 FF.reservePending = (st, ym) => U.round2(U.sum(FF.pendingRecurring(st, ym).filter(m => m.recurringId === 'rec_reservas'), m => m.amount));
@@ -2605,7 +2619,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.05.5';
+const FF_APP_VERSION = '2026.12.05.6';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3153,7 +3167,7 @@ function movTableHTML() {
     slice.map(m => {
       const closed = FF.isClosed(st, m.month); const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
       const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : H.accName(m.accountId));
-      const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '');
+      const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : m.coverFrom === 'mixto' ? ' <span class="chip good">cubierto por la hucha y el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '');
       return '<tr><td class="nowrap">' + esc(U.dateEs(m.date)) + '</td><td class="nowrap dim">' + esc(U.monthShort(m.month) + ' ' + m.month.slice(2, 4)) + '</td><td>' + esc(FF.TYPES[m.type]) + '</td><td>' + esc(m.desc || '') + tags + '</td><td>' + (m.subId ? H.subName(m.subId) : '<span class="dim">—</span>') + '</td><td>' + H.who(m.personId) + '</td><td class="dim">' + acc + '</td>' +
         '<td class="r num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</td><td class="nowrap r">' +
         (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</td></tr>';
@@ -3547,7 +3561,7 @@ function ledgerRow(m) {
   const st = App.state; const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; const closed = FF.isClosed(st, m.month);
   const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
   const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : (m.accountId ? H.accName(m.accountId) : ''));
-  const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.compensado ? ' <span class="chip">ya devuelto</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '') + (m.month !== m.date.slice(0, 7) ? ' <span class="chip">cuenta en ' + esc(U.monthShort(m.month)) + '</span>' : '');
+  const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : m.coverFrom === 'mixto' ? ' <span class="chip good">cubierto por la hucha y el colchón</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.compensado ? ' <span class="chip">ya devuelto</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '') + (m.month !== m.date.slice(0, 7) ? ' <span class="chip">cuenta en ' + esc(U.monthShort(m.month)) + '</span>' : '');
   const sub = [s ? esc(s.name) : esc(FF.TYPES[m.type]), m.personId ? H.who(m.personId) : '', acc ? '<span class="dim">' + acc + '</span>' : ''].filter(Boolean).join(' · ');
   return '<div class="lrow"><i class="ldot" style="background:' + (c ? c.color : '#9AA9AF') + '"></i><div class="lmain"><div class="ltitle">' + esc(m.desc || FF.TYPES[m.type]) + tags + '</div><div class="lsub">' + sub + '</div>' + (m.notes ? '<div class="lnote" title="' + esc(m.notes) + '">' + esc(m.notes) + '</div>' : '') + '</div><div class="lamt num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</div><div class="lact">' +
     (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</div></div>';
@@ -4695,14 +4709,24 @@ function coverItem(ym) {
   return todoItemHTML('Cubrir con la hucha, si os hace falta', c.text + '. Mientras no se cubra, cuenta como gasto del mes.', eur(c.total, 0), '<button class="btn small" data-act="cover-open" data-m="' + ym + '">Cubrir</button>');
 }
 A['cover-open'] = el => {
-  const st = App.state; const ym = el.dataset.m; const P = FF.coverPlan(st, ym);
-  const rows = P.items.map(({ m, from }) => '<label class="row" style="gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" name="c" value="' + m.id + '"' + (from === 'colchon' ? ' data-col="1"' : '') + (from ? ' checked' : ' disabled') + '><span><b>' + esc(m.desc || (FF.sub(st, m.subId) || {}).name) + '</b> · ' + eur(m.amount, 2) + ' · ' + esc((FF.sub(st, m.subId) || {}).name) + ' · pagó ' + esc(FF.memberName(st, m.personId)) +
-    (from === 'colchon' ? ' <span class="hint" style="margin:0">(a «' + esc((FF.sub(st, m.subId) || {}).name) + '» no le queda: sale del colchón para imprevistos)</span>' : from ? '' : ' <span class="hint" style="margin:0;color:var(--warn)">(no hay bastante en la hucha para esto' + (P.colchon ? ', ni en el colchón' : '') + ')</span>') + '</span></label>').join('');
-  App.modal({ title: 'Cubrir con la hucha', body: '<p class="lead">Marca los gastos que cubre la hucha. Después, haz la transferencia en el banco de la hucha a la cuenta de quien pagó y pulsa «Hecho».</p>' + rows + '<p class="hint" data-w="cv"></p>',
+  const st = App.state; const ym = el.dataset.m; const C = FF.coverable(st, ym); const col = FF.colchon(st);
+  const rows = C.items.map(m => '<label class="row" style="gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" name="c" value="' + m.id + '"><span><b>' + esc(m.desc || (FF.sub(st, m.subId) || {}).name) + '</b> · ' + eur(m.amount, 2) + ' · ' + esc((FF.sub(st, m.subId) || {}).name) + ' · pagó ' + esc(FF.memberName(st, m.personId)) + ' <span class="hint" style="margin:0" data-cvr="' + m.id + '"></span></span></label>').join('');
+  App.modal({ title: 'Cubrir con la hucha', body: '<p class="lead">Marca los gastos que cubre la hucha. Cada uno sale primero de su parte de la hucha y, lo que falte, del colchón para imprevistos. Después haz la transferencia en el banco y pulsa «Hecho».</p>' + rows + '<div data-w="cv"></div>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Hecho: ya está transferido', primary: true, submit: true }],
-    onSubmit: () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); const col = [...document.querySelectorAll('#modal-root input[name=c][data-col]:checked')].map(x => x.value); if (!ids.length) { App.toast('Marca al menos un gasto.', 'bad'); return; } App.closeModal();
-      let res = []; App.mutate(() => { res = FF.coverWithHucha(st, ids, U.today(), col); }, null); App.undoToast('Cubierto: ' + res.map(r => U.eur(r.amt, 2) + ' de la hucha a ' + (r.acc.type === 'corriente' ? 'la cuenta de ' + FF.memberName(st, r.acc.owner) : r.acc.name)).join(' y ') + '.', res.map(r => r.t.id)); } });
-  const upd = () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); const by = {}; ids.forEach(id => { const m = st.movements.find(x => x.id === id); by[m.personId] = (by[m.personId] || 0) + m.amount; }); const w = document.querySelector('#modal-root [data-w=cv]'); if (w) w.innerHTML = Object.keys(by).length ? 'Transferencias: ' + Object.keys(by).map(k => '<b>' + eur(by[k], 2) + '</b> de la hucha a ' + esc(FF.memberName(st, k))).join(' · ') + '.' : ''; };
+    onSubmit: () => { const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); if (!ids.length) { App.toast('Marca al menos un gasto.', 'bad'); return; }
+      const AL = FF.coverAlloc(st, ym, ids); if (AL.short > 0.005) { App.toast('No hay bastante en la hucha ni en el colchón: faltan ' + U.eur(AL.short, 2) + '.', 'bad'); return; } App.closeModal();
+      let res = []; App.mutate(() => { res = FF.coverWithHucha(st, ids, U.today()); }, null); App.undoToast('Cubierto: ' + res.map(r => U.eur(r.amt, 2) + ' de la hucha a ' + (r.acc.type === 'corriente' ? 'la cuenta de ' + FF.memberName(st, r.acc.owner) : r.acc.name)).join(' y ') + '.', res.map(r => r.t.id)); } });
+  const upd = () => {
+    const ids = [...document.querySelectorAll('#modal-root input[name=c]:checked')].map(x => x.value); const AL = FF.coverAlloc(st, ym, ids);
+    document.querySelectorAll('#modal-root [data-cvr]').forEach(e => { const r = AL.rows.find(x => x.m.id === e.dataset.cvr); e.style.color = r && r.short > 0.005 ? 'var(--warn)' : '';
+      e.textContent = !r ? '' : r.short > 0.005 ? '(no alcanza: faltan ' + U.eur(r.short, 2) + ')' : r.col > 0.004 ? (r.own > 0.004 ? '(' + U.eur(r.own, 2) + ' de su parte y ' + U.eur(r.col, 2) + ' del colchón)' : '(todo del colchón)') : ''; });
+    const by = {}; AL.rows.forEach(r => { by[r.m.personId] = (by[r.m.personId] || 0) + r.m.amount; });
+    const w = document.querySelector('#modal-root [data-w=cv]'); if (!w) return;
+    w.innerHTML = !ids.length ? '<p class="hint">Marca uno o varios gastos, en el orden que quieras.</p>' :
+      '<table class="tbl" style="margin-top:10px"><thead><tr><th>Parte de la hucha</th><th class="r">Ahora</th><th class="r">Después</th></tr></thead><tbody>' + AL.pots.map(p => '<tr><td>' + esc(p.name) + '</td><td class="r num">' + eur(p.before, 2) + '</td><td class="r num"><b class="' + (p.after < 0.005 ? 'warn' : '') + '">' + eur(Math.max(0, p.after), 2) + '</b></td></tr>').join('') + '</tbody></table>' +
+      '<p class="hint">' + (AL.short > 0.005 ? '<b style="color:var(--warn)">No alcanza: faltan ' + eur(AL.short, 2) + '. Quita algún gasto.</b> ' : '') + 'Transferencias: ' + Object.keys(by).map(k => '<b>' + eur(by[k], 2) + '</b> de la hucha a ' + esc(FF.memberName(st, k))).join(' y ') + '.</p>';
+    const btn = document.querySelector('#modal-root button[type=submit]'); if (btn) btn.disabled = AL.short > 0.005;
+  };
   document.querySelectorAll('#modal-root input[name=c]').forEach(x => x.addEventListener('change', upd)); upd();
 };
 /* la transferencia del mes */
