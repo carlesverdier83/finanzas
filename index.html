@@ -1157,6 +1157,7 @@ FF.recurringAmount = (st, r, ym) => {
   if (r.amountFrom === 'incomePlan') { const e = st.incomePlan[ym] && st.incomePlan[ym][r.personId]; return e ? FF.planAmount(e, ym) : null; }
   return r.amount;
 };
+FF.debtOfSub = (st, s) => (s && s.debt) ? ((st.debts || []).find(x => x.id === s.id) || null) : null;
 FF.debtAccount = (st, debtId) => debtId ? st.accounts.find(a => a.personal && a.forDebt === debtId) : null;
 FF.buildFromRecurring = (st, r, ym, amount) => ({
   id: U.uid('mv'), date: ym + '-' + U.pad(r.day || 1), month: ym, type: r.type, amount: U.round2(amount),
@@ -2623,7 +2624,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.05.8';
+const FF_APP_VERSION = '2026.12.06';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3073,7 +3074,7 @@ function movRead(f) {
   if (type === 'aportacion') mv.origen = v('origen') || 'flujo';
   if (type === 'aportacion' && mv.origen === 'sobrante') { const d0 = mv.date || U.today(); mv.sobranteDe = (Number(String(d0).slice(8, 10)) >= 25 ? String(d0).slice(0, 7) : U.addMonths(String(d0).slice(0, 7), -1)); mv.provisionId = null; mv.recurringId = null; }
   if (['aportacion', 'gasto'].includes(type)) mv.provisionId = nul(v('provisionId'));
-  if (type === 'cuota_deuda') mv.debtId = nul(v('debtId'));
+  if (type === 'cuota_deuda') { mv.debtId = nul(v('debtId')); const ds = App.state.subs.find(x => x.debt && x.id === mv.debtId); mv.subId = ds ? ds.id : nul(v('subId')); if (!mv.desc && ds) mv.desc = ds.name; }
   if (type === 'liquidacion') { mv.fromMember = nul(v('fromMember')); mv.toMember = nul(v('toMember')); mv.settleMonth = nul(v('settleMonth')); mv.personId = mv.fromMember; }
   return mv;
 }
@@ -3109,6 +3110,7 @@ function saveMovementFromForm(f, again) {
       App.fail(e); return;
     }
     if (saved.upcomingId) FF.completeUpcoming(st, saved.upcomingId, saved.id);
+    if (!id && saved.type === 'cuota_deuda' && f.elements.fromDebtHucha && f.elements.fromDebtHucha.checked) { const hp = FF.debtAccount(st, saved.debtId); if (hp && saved.accountId && hp.id !== saved.accountId) { try { FF.addMovement(st, { type: 'transferencia', date: saved.date, amount: saved.amount, accountId: hp.id, toAccountId: saved.accountId, personId: saved.personId, split: { [saved.personId]: 1 }, desc: 'Traspaso para ' + (saved.desc || 'la cuota de la deuda') }, { allowDuplicate: true }); } catch (e) { App.fail(e); } } }
     App.save();
     if (f.closest('#modal-root')) { App.closeModal(); if (!id) { App.recent.unshift(saved.id); App.recent = App.recent.slice(0, 12); } App.toast(id ? 'Cambios guardados.' : label + ' guardado: ' + U.eur(saved.amount)); App.render(); return; }
     if (id) { App.toast('Cambios guardados.'); App.render(); return; }
@@ -3281,11 +3283,11 @@ function quickFormHTML() {
   const st = App.state, keep = App.quickKeep || {}; App.quickKeep = null; const date = keep.date || U.today();
   const freq = FF.frequentExpenses(st, 8); App._freq = freq;
   const pendUp = (st.upcoming || []).filter(u => !u.done && u.date <= todayShift(7)).sort((a, b) => a.date < b.date ? -1 : 1);
-  const cats = st.categories.filter(c => st.subs.some(s => s.catId === c.id && s.active && !s.debt));
+  const cats = st.categories.filter(c => st.subs.some(s => s.catId === c.id && s.active && (!s.debt || FF.debtOfSub(st, s))));
   const descs = [...new Set(st.movements.slice(-500).map(x => x.desc).filter(Boolean))].slice(-200);
   const h = st.accounts.find(FF.isHucha);
   return '<form data-form="mov" class="movform quick" novalidate autocomplete="off">' +
-    '<input type="hidden" name="type" value="gasto"><input type="hidden" name="subId" value=""><input type="hidden" name="personId" value="' + esc(keep.personId || '') + '"><input type="hidden" name="upcomingId" value="">' +
+    '<input type="hidden" name="type" value="gasto"><input type="hidden" name="subId" value=""><input type="hidden" name="personId" value="' + esc(keep.personId || '') + '"><input type="hidden" name="upcomingId" value=""><input type="hidden" name="debtId" value="">' +
     (pendUp.length ? '<div class="field"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
     '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
     '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"></div></div></div>' +
@@ -3293,6 +3295,7 @@ function quickFormHTML() {
     '<label class="field"><span>¿En qué?</span><input name="desc" list="descs" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
     '<div class="field"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + c.color + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + esc(c.name) + '</button>').join('') + '</div></div>' +
     '<div class="field" id="subbox" hidden><span>Tipo de gasto</span><div class="chips" id="subchips"></div></div>' +
+    '<div id="debtbox" hidden><p class="hint" id="debtinfo" style="margin:0 0 6px"></p><label class="row" id="debthp" style="gap:8px" hidden><input type="checkbox" name="fromDebtHucha"> <span id="debthptxt"></span></label></div>' +
     '<div class="field"><span>Quién paga</span><div class="chips" id="personchips">' + payers().map(p => '<button type="button" class="chipbtn person ' + (keep.personId === p.id ? 'on' : '') + '" data-act="q-person" data-p="' + p.id + '" style="--c:' + p.color + '"><i></i>' + esc(p.name) + '</button>').join('') + '</div></div>' +
     '<details class="more"><summary>Más opciones</summary><div class="fgrid" style="margin-top:10px">' +
     '<label class="field"><span>Pagado con</span><select name="accountId">' + H.options(st.accounts.filter(FF.canPay).map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]), '', 'La cuenta de quien paga') + '</select></label>' +
@@ -3316,7 +3319,7 @@ function quickApply(f) {
   const amt = U.parseAmount(f.elements.amount ? f.elements.amount.value : ''); const hAcc = st.accounts.find(FF.isHucha); const hv = hAcc ? (FF.computePools(st, U.isDate(date) ? date : U.today())[hAcc.id] || { value: 0 }).value : 0;
   if (sub && !isNaN(amt) && amt > 0) {
     if (acc && FF.isHucha(acc)) { if (amt > hv + 0.005) msgs.push('<span class="hint warn">En la hucha hay ' + eur(hv, 0) + ' y este gasto es de ' + eur(amt, 0) + ': faltan ' + eur(amt - hv, 0) + '. Aparta ese dinero antes o paga con el dinero del mes.</span>'); }
-    else if (sub.nature !== 'provisionable') { const ym = eff || (date || '').slice(0, 7); const row = U.isYm(ym) ? FF.budgetRows(st, ym, U.today()).find(x => x.subId === sub.id) : null; const left = row ? Math.max(0, row.current - row.norm - (row.upcoming || 0)) : null;
+    else if (sub.nature !== 'provisionable' && !sub.debt) { const ym = eff || (date || '').slice(0, 7); const row = U.isYm(ym) ? FF.budgetRows(st, ym, U.today()).find(x => x.subId === sub.id) : null; const left = row ? Math.max(0, row.current - row.norm - (row.upcoming || 0)) : null;
       if (row && amt > left + 0.005 && hAcc) msgs.push('<span class="hint warn">Este gasto supera lo que queda del presupuesto de «' + esc(sub.name) + '» (' + eur(left, 0) + '). Si es un imprevisto, se propone pagarlo con la hucha, que hoy tiene ' + eur(hv, 0) + (hv < amt ? ': faltan ' + eur(amt - hv, 0) + ', apártalos antes' : '') + '. <button type="button" class="linkbtn" data-act="q-hucha">Pagarlo con la hucha (imprevisto)</button></span>'); }
   }
   f.querySelector('#movhint').innerHTML = msgs.join('<br>');
@@ -3325,20 +3328,27 @@ A['q-hucha'] = el => { const f = el.closest('form'); const st = App.state; const
   f.elements.accountId.value = h.id; f.elements.planned.value = 'extraordinario'; f.elements.provisionId.value = FF.upcomingPartida(st, { subId: sub.id, amount: amt }, U.today()) || ''; quickApply(f); };
 function selectCat(f, catId, subId) {
   const st = App.state; f.querySelectorAll('.catbtn').forEach(b => b.classList.toggle('on', b.dataset.cat === catId));
-  const subs = st.subs.filter(s => s.catId === catId && s.active && !s.debt);
+  const subs = st.subs.filter(s => s.catId === catId && s.active && (!s.debt || FF.debtOfSub(st, s)));
   f.querySelector('#subchips').innerHTML = subs.map(s => '<button type="button" class="chipbtn" data-act="q-sub" data-sub="' + s.id + '">' + esc(s.name) + '</button>').join('');
-  f.querySelector('#subbox').hidden = false; f.elements.subId.value = '';
+  f.querySelector('#subbox').hidden = false; f.elements.subId.value = ''; if (f.elements.debtId) { f.elements.type.value = 'gasto'; f.elements.debtId.value = ''; const db = f.querySelector('#debtbox'); if (db) db.hidden = true; }
   if (subId) pickSub(f, subId); else if (subs.length === 1) pickSub(f, subs[0].id); else quickApply(f);
 }
 function pickSub(f, subId) {
   const st = App.state; const s = FF.sub(st, subId); if (!s) return;
   f.elements.subId.value = subId; f.querySelectorAll('#subchips .chipbtn').forEach(b => b.classList.toggle('on', b.dataset.sub === subId));
+  const d = s.debt ? FF.debtOfSub(st, s) : null; const box = f.querySelector('#debtbox');
+  f.elements.type.value = d ? 'cuota_deuda' : 'gasto'; f.elements.debtId.value = d ? d.id : '';
+  if (box) { box.hidden = !d; if (d) { const last = st.movements.filter(m => m.type === 'cuota_deuda' && m.debtId === d.id).sort((a, b) => a.date < b.date ? 1 : -1)[0]; const hp = FF.debtAccount(st, d.id);
+    f.querySelector('#debtinfo').innerHTML = 'Es el pago de la deuda de ' + esc(FF.memberName(st, d.ownerId)) + ': baja lo que debe y sale de su cuenta. No cuenta en el presupuesto familiar ni se reparte.' + (last ? ' La última cuota fue de <b>' + eur(last.amount, 2) + '</b> (' + esc(U.dateEs(last.date)) + ').' : '');
+    f.querySelector('#debthp').hidden = !hp; if (hp) f.querySelector('#debthptxt').textContent = 'He pasado este dinero desde «' + hp.name + '» a la cuenta (apunta también el traspaso)';
+    pickPerson(f, d.ownerId); return; } }
   const h = st.accounts.find(FF.isHucha);
   if (FF.huchaPays(st, s, (f.elements.month && f.elements.month.value) || (f.elements.date ? f.elements.date.value : U.today()).slice(0, 7)) && h) { f.elements.accountId.value = h.id; const p = st.provisions.find(x => x.subId === s.id); if (p) f.elements.provisionId.value = p.id; }
   else if (h && f.elements.accountId.value === h.id) f.elements.accountId.value = ccOf(f.elements.personId.value);
   quickApply(f);
 }
 function pickPerson(f, pid) {
+  { const d0 = f.elements.debtId && f.elements.debtId.value ? App.state.debts.find(x => x.id === f.elements.debtId.value) : null; if (d0 && pid !== d0.ownerId) { App.toast('La deuda es de ' + FF.memberName(App.state, d0.ownerId) + ': la paga ' + FF.memberName(App.state, d0.ownerId) + '.', 'bad'); pid = d0.ownerId; } }
   f.elements.personId.value = pid; f.querySelectorAll('#personchips .chipbtn').forEach(b => b.classList.toggle('on', b.dataset.p === pid));
   const s = FF.sub(App.state, f.elements.subId.value); if (!(s && s.nature === 'provisionable')) f.elements.accountId.value = ccOf(pid);
   quickApply(f);
@@ -3470,7 +3480,9 @@ V.registro = () => {
   return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '') +
  tabs + body;
 };
-V.registro.after = () => { $$('form[data-form=inc]').forEach(incUpdate); $$('form[data-form=move]').forEach(moveUpdate); const f = $('form[data-form=mov]'); if (f) movFormApply(f); if ($('#bgrid')) batchCheck(); if (App.quickPrefill && f && f.classList.contains('quick')) { const u = App.quickPrefill; App.quickPrefill = null; applyPrefill(f, u); } };
+A['q-debt-go'] = el => { App.quickPre = { subId: el.dataset.sub }; App.regTab = 'gasto'; location.hash = '#/registro'; App.render(); };
+V.registro.after = () => {
+  if (App.quickPre) { const f0 = $('form.quick'); const sb = FF.sub(App.state, App.quickPre.subId); App.quickPre = null; if (f0 && sb) { selectCat(f0, sb.catId, sb.id); const a0 = f0.elements.amount; if (a0) a0.focus(); } } $$('form[data-form=inc]').forEach(incUpdate); $$('form[data-form=move]').forEach(moveUpdate); const f = $('form[data-form=mov]'); if (f) movFormApply(f); if ($('#bgrid')) batchCheck(); if (App.quickPrefill && f && f.classList.contains('quick')) { const u = App.quickPrefill; App.quickPrefill = null; applyPrefill(f, u); } };
 A['reg-tab'] = el => { App.regTab = el.dataset.t; App.render(); };
 
 /* deshacer lo que se acaba de guardar (apuntes y valores), mientras el mes no esté terminado */
@@ -4902,6 +4914,7 @@ V.inicio = () => {
   // qué toca: primero lo que mueve dinero, luego lo demás
   const items = monthStartItems(ym);
   if (!Role.user()) toClose.forEach(m => items.push(todoItemHTML('Dar por terminado ' + esc(U.monthName(m)), 'Cuando esté todo apuntado. Después ya no se puede cambiar, solo corregir.', '', '<button class="btn small" data-act="close-old" data-m="' + m + '">Revisar</button>')));
+  if (ym === cur && !Role.user()) FF.pendingRecurring(st, ym).filter(m => m.type === 'cuota_deuda').forEach(m => items.push(todoItemHTML('Apuntar ' + esc((m.desc || 'Cuota de la deuda').replace(/^Cuota/, 'la cuota')), 'Cuando te la cobren. Pon el importe exacto: varía unos céntimos cada mes (unos ' + eur(m.amount, 0) + ').', '', '<button class="btn small" data-act="q-debt-go" data-sub="' + esc(m.subId || '') + '">Apuntar</button>')));
   const ci = coverItem(ym); if (ci) items.push(ci);
   alerts.filter(a => a.level === 'critico').forEach(a => items.push(todoItemHTML(esc(a.title), esc(a.text), '', a.link ? '<a class="btn small" href="#/' + a.link + '">Ver</a>' : '')));
   const SKIP = ['trans', 'prog', 'alertas', 'cerrar', 'cuadre', 'anotar'];
