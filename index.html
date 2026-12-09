@@ -81,6 +81,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px}.tbl th{text-alig
 .hbars{display:flex;flex-direction:column;gap:11px}.hbar .hl{display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px}.track{position:relative;height:10px;background:var(--line2);border-radius:99px}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--primary)}.track .fill.over{background:var(--bad)}.track .mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:2px}
 .donutwrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.donut{width:170px;height:170px}.donut .dnum{font-family:var(--serif);font-size:19px;font-weight:600;fill:var(--ink)}.donut .dlab{font-size:11px;fill:var(--muted)}
 .dlegend{list-style:none;padding:0;margin:0;flex:1;min-width:190px}.dlegend li{display:grid;grid-template-columns:12px 1fr auto 46px;gap:8px;align-items:center;padding:4px 0;font-size:14px}.dlegend i{width:11px;height:11px;border-radius:3px}.dlegend em{text-align:right}
+/* «para el día a día» en Inicio */ .hero .daily{margin:10px 0 0;font-size:17px}
 /* ventanas y avisos */
 #modal-root{display:none}#modal-root.open{display:block}.scrim{position:fixed;inset:0;background:rgba(20,32,38,.45);z-index:50}
 .modal{position:fixed;z-index:51;left:50%;top:6vh;transform:translateX(-50%);width:min(560px,94vw);max-height:88vh;overflow:auto;background:var(--surface);border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.25)}.modal.wide{width:min(880px,95vw)}
@@ -929,6 +930,15 @@ FF.reviewProposals = (st, asOf) => {
     const key = 'colchon:' + cur; if (used > (Number(col.baseAmount) || 0) && !skip[key]) out.push({ key, title: 'El colchón se queda corto', text: 'En los últimos 12 meses se han sacado ' + U.eur(used, 0) + ' y recibe ' + U.eur(col.baseAmount, 0) + ' al año. Conviene subir lo que va cada mes.', link: 'provisiones' }); }
   return out;
 };
+/* lo que queda para el día a día este mes (súper, bares…; sin fijos ni ocasionales) y cuánto sale por día, contando hoy */
+FF.dayToDay = (st, ym, asOf) => {
+  asOf = asOf || U.today(); if (asOf.slice(0, 7) !== ym) return null;
+  const R = FF.budgetRows(st, ym, asOf).filter(r => r.nature !== 'provisionable' && r.subId !== '_sin' && r.kind === 'diario');
+  if (!R.some(r => r.current > 0)) return null;
+  const total = U.round2(U.sum(R, r => Math.max(0, r.forecast - r.norm)));
+  const days = U.daysInMonth(ym) - Number(asOf.slice(8, 10)) + 1;
+  return { total, days, perDay: days > 0 ? U.round2(total / days) : total, lastDay: U.daysInMonth(ym) };
+};
 FF.compInfo = (st, ym, asOf) => FF.budgetRows(st, ym, asOf || U.today()).comp || null;
 FF.byCategory = (st, rows) => {
   const map = {};
@@ -1052,6 +1062,12 @@ FF.suggestFromDesc = (st, text) => {
   if (!best) return null;
   const same = list.filter(m => U.norm(m.desc) === U.norm(best.desc));
   return { desc: best.desc, subId: best.subId, personId: best.personId, accountId: best.accountId, method: best.method, amount: best.amount, count: same.length };
+};
+/* el tipo de gasto que solemos usar en un comercio (lo que hay antes del guion): el del último apunte, así una corrección cuenta enseguida */
+FF.subForEstab = (st, text) => {
+  const e = U.norm(FF.estab(text)); if (e.length < 2) return null;
+  for (let i = st.movements.length - 1; i >= 0; i--) { const m = st.movements[i]; if (m.type === 'gasto' && m.desc && m.subId && !m.recurringId && U.norm(FF.estab(m.desc)) === e && FF.sub(st, m.subId)) return { estab: FF.estab(m.desc), subId: m.subId, personId: m.personId }; }
+  return null;
 };
 FF.estab = d => String(d || '').split(/\s+-\s+|\s+–\s+/)[0].trim();
 FF.frequentExpenses = (st, n) => {
@@ -1598,7 +1614,6 @@ FF.IMPORT_FIELDS = [
   ['desc', 'Descripción', ['descripcion', 'concepte', 'concepto', 'descripció', 'description', 'detalle']],
   ['person', 'Persona', ['persona', 'responsable', 'quien', 'pagador', 'who']],
   ['account', 'Cuenta', ['cuenta', 'compte', 'account']],
-  ['method', 'Forma de pago', ['forma de pago', 'pago', 'metodo', 'method']],
   ['notes', 'Observaciones', ['observaciones', 'observacions', 'notas', 'notes']]
 ];
 FF.guessMapping = headers => {
@@ -2773,7 +2788,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.07.9';
+const FF_APP_VERSION = '2026.12.09.1';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2975,7 +2990,13 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && $('#modal-root').classList.contains('open')) App.closeModal();
-  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const f = ev.target.closest('form[data-form="mov"]'); if (f) { ev.preventDefault(); f.dataset.again = '1'; f.requestSubmit(); } }
+  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const f = ev.target.closest('form[data-form="mov"]'); if (f) { ev.preventDefault(); f.dataset.again = '1'; f.requestSubmit(); } return; }
+  // en «Apuntar», Intro guarda y deja el formulario listo para el siguiente; si aún falta qué es, salta al concepto
+  if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('form.quick input[name=amount], form.quick input[name=desc]')) {
+    const f = ev.target.closest('form.quick'); ev.preventDefault();
+    if (ev.target.name === 'amount' && !f.elements.subId.value) { f.elements.desc.focus(); return; }
+    f.dataset.again = '1'; f.requestSubmit();
+  }
 });
 window.addEventListener('hashchange', () => { App.parseHash(); $('#rail').classList.remove('open'); App.render(); window.scrollTo(0, 0); });
 window.addEventListener('beforeunload', () => { if (App.dirty) { try { Store.set('state', App.state); } catch (e) { } } });
@@ -3168,7 +3189,6 @@ function movFormHTML(m, o) {
     MOV_TYPES_MAIN.map(t => '<label><input type="radio" name="type" value="' + t[0] + '"' + (m.type === t[0] ? ' checked' : '') + ' data-chg="mov-type"><span>' + t[1] + '</span></label>').join('') + '</div>' +
     '<select name="type2" data-chg="mov-type2" style="width:auto;min-width:210px" aria-label="Otros tipos"><option value="">Otros tipos…</option>' + MOV_TYPES_OTHER.map(t => '<option value="' + t[0] + '"' + (!isMain && m.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></div></div>' +
     '<div class="fgrid">' +
-    '<label class="field" ' + T('gasto') + '><span>Forma de pago</span><select name="method">' + H.options(METHODS.map(x => [x, x]), m.method, 'Sin indicar') + '</select></label>' +
     '<label class="field" ' + T('gasto') + '><span>¿Era un gasto previsto?</span><select name="planned">' + H.options([['previsto', 'Previsto'], ['extraordinario', 'Imprevisto']], m.planned) + '</select></label>' +
     '<label class="field" ' + T('aportacion transferencia') + '><span>¿De quién es?</span><select name="split">' + H.options([['', 'Según la cuenta'], ['payer', 'De quien la aporta'], ['50', '50 % / 50 %'], ['2575', '25 % / 75 %'], ['7525', '75 % / 25 %']].concat(st.members.filter(x => x.kind !== 'mascota').map(x => [x.id, 'Solo ' + x.name])), (m.splitMode === 'payer' ? 'payer' : App.splitKey(m.split))) + '</select><small>Cada aportación lleva su propio reparto.</small></label>' +
     '<label class="row wide" ' + T('aportacion') + ' style="grid-column:1/-1"><input type="checkbox" name="compensar"' + ((m.compensar === true || (m.compensar === undefined && m.id && m.personId && m.origen === 'flujo')) ? ' checked' : '') + '> El otro me devuelve su parte (lo que uno adelanta de más se devuelve según de quién es)</label>' +
@@ -3216,7 +3236,7 @@ function movRead(f) {
   if (['gasto', 'devolucion', 'cuota_deuda', 'ingreso', 'aportacion'].includes(type)) mv.personId = nul(v('personId'));
   if (['gasto', 'devolucion', 'cuota_deuda', 'transferencia', 'retirada'].includes(type)) mv.accountId = nul(v('accountId'));
   if (['transferencia', 'aportacion', 'rendimiento'].includes(type)) mv.toAccountId = nul(v('toAccountId'));
-  if (type === 'gasto') { mv.method = v('method'); mv.planned = v('planned') || 'previsto'; }
+  if (type === 'gasto') { mv.planned = v('planned') || 'previsto'; }
   if (type === 'ingreso') mv.incomeKind = v('incomeKind') || 'otros';
   if (['aportacion', 'transferencia'].includes(type)) { const k = v('split'); mv.split = k === 'payer' ? (mv.personId ? { [mv.personId]: 1 } : null) : App.splitPreset(k); mv.splitMode = k === 'payer' ? 'payer' : undefined; }
   if (type === 'aportacion') mv.compensar = !!(E.compensar && E.compensar.checked);
@@ -3360,9 +3380,9 @@ A['mov-del'] = el => {
 };
 function exportRows() {
   const st = App.state;
-  return [['Fecha', 'Mes en que cuenta', 'Tipo', 'Descripción', 'Grupo', 'Tipo de gasto', 'Persona', 'Cuenta origen', 'Cuenta destino', 'Forma de pago', 'Previsto o imprevisto', 'Importe', 'Observaciones']].concat(filteredMovements().slice().reverse().map(m => {
+  return [['Fecha', 'Mes en que cuenta', 'Tipo', 'Descripción', 'Grupo', 'Tipo de gasto', 'Persona', 'Cuenta origen', 'Cuenta destino', 'Previsto o imprevisto', 'Importe', 'Observaciones']].concat(filteredMovements().slice().reverse().map(m => {
     const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; const a = FF.account(st, m.accountId), b = FF.account(st, m.toAccountId);
-    return [m.date, m.month, FF.TYPES[m.type] || 'Valor de una cartera', m.desc || '', c ? c.name : '', s ? s.name : '', FF.memberName(st, m.personId), a ? a.name : '', b ? b.name : '', m.method || '', m.planned || '', m.amount, m.notes || ''];
+    return [m.date, m.month, FF.TYPES[m.type] || 'Valor de una cartera', m.desc || '', c ? c.name : '', s ? s.name : '', FF.memberName(st, m.personId), a ? a.name : '', b ? b.name : '', m.planned || '', m.amount, m.notes || ''];
   }));
 }
 A['mov-export'] = () => {
@@ -3428,8 +3448,16 @@ A['q-fixed'] = el => {
     onSubmit: E => { const a = U.parseAmount(E.a.value); if (isNaN(a) || a <= 0) { App.toast('Escribe un importe mayor que 0.', 'bad'); return; } const d = E.d.value || date; App.closeModal();
       App.mutate(() => { if (x.sob) FF.leftoverToHucha(st, x.sob.ym, a, d); else { const m = Object.assign({}, x.m, { id: U.uid('mv'), date: d, month: ym, amount: a, createdAt: new Date().toISOString() }); if (m.reparto && Math.abs(a - x.amount) > 0.005) delete m.reparto; FF.addMovement(st, m, { allowDuplicate: true }); } }, x.label + ' apuntado.'); } });
 };
+/* quién paga, por defecto: la persona de la familia que ha iniciado sesión (solo con OneDrive conectado) */
+function defaultPayer() {
+  if (!FF.currentUser()) return '';
+  const ad = FF.adults(App.state); const n = ((Sync.acc && (Sync.acc.name || Sync.acc.username)) || '').toLowerCase();
+  const hit = ad.find(a => n && n.split(/[\s@._]+/).includes(a.name.toLowerCase()));
+  return hit ? hit.id : (Role.user() ? (Role.member() || '') : '');
+}
 function quickFormHTML() {
   const st = App.state, keep = App.quickKeep || {}; App.quickKeep = null; const date = keep.date || U.today();
+  if (!keep.personId) keep.personId = defaultPayer();
   const freq = FF.frequentExpenses(st, 8); App._freq = freq;
   const pendUp = (st.upcoming || []).filter(u => !u.done && u.date <= todayShift(7)).sort((a, b) => a.date < b.date ? -1 : 1);
   const cats = st.categories.filter(c => st.subs.some(s => s.catId === c.id && s.active && (!s.debt || FF.debtOfSub(st, s))));
@@ -3438,17 +3466,16 @@ function quickFormHTML() {
   return '<form data-form="mov" class="movform quick" novalidate autocomplete="off">' +
     '<input type="hidden" name="type" value="gasto"><input type="hidden" name="subId" value=""><input type="hidden" name="personId" value="' + esc(keep.personId || '') + '"><input type="hidden" name="upcomingId" value=""><input type="hidden" name="debtId" value="">' +
     (pendUp.length ? '<div class="field"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
-    '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
+    '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
     '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"></div></div></div>' +
     (freq.length ? '<div class="field"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '">' + esc(f.desc) + '</button>').join('') + '</div></div>' : '') +
-    '<label class="field"><span>¿En qué?</span><input name="desc" list="descs" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
+    '<label class="field"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
     '<div class="field"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + c.color + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + esc(c.name) + '</button>').join('') + '</div></div>' +
     '<div class="field" id="subbox" hidden><span>Tipo de gasto</span><div class="chips" id="subchips"></div></div>' +
     '<div id="debtbox" hidden><p class="hint" id="debtinfo" style="margin:0 0 6px"></p><label class="row" id="debthp" style="gap:8px" hidden><input type="checkbox" name="fromDebtHucha"> <span id="debthptxt"></span></label></div>' +
     '<div class="field"><span>Quién paga</span><div class="chips" id="personchips">' + payers().map(p => '<button type="button" class="chipbtn person ' + (keep.personId === p.id ? 'on' : '') + '" data-act="q-person" data-p="' + p.id + '" style="--c:' + p.color + '"><i></i>' + esc(p.name) + '</button>').join('') + '</div></div>' +
     '<details class="more"><summary>Más opciones</summary><div class="fgrid" style="margin-top:10px">' +
-    '<label class="field"><span>Pagado con</span><select name="accountId">' + H.options(st.accounts.filter(FF.canPay).map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]), '', 'La cuenta de quien paga') + '</select></label>' +
-    '<label class="field"><span>Forma de pago</span><select name="method">' + H.options(METHODS.map(x => [x, x]), '', 'Sin indicar') + '</select></label>' +
+    '<label class="field"><span>Pagado con</span><select name="accountId">' + H.options(st.accounts.filter(FF.canPay).map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]), keep.personId ? ccOf(keep.personId) : '', 'La cuenta de quien paga') + '</select></label>' +
     '<label class="field"><span>¿Estaba previsto o es un imprevisto?</span><select name="planned">' + H.options([['previsto', 'Previsto'], ['extraordinario', 'Imprevisto']], 'previsto') + '</select></label>' +
     '<label class="field" data-prov hidden><span>Pago futuro</span><select name="provisionId">' + H.options(st.provisions.map(p => [p.id, p.name]), '', 'Fondo general') + '</select></label>' +
     '<label class="field"><span>Contar en otro mes</span><input type="month" name="month" data-chg="q-date-change"></label>' +
@@ -3475,6 +3502,11 @@ function quickApply(f) {
 }
 A['q-hucha'] = el => { const f = el.closest('form'); const st = App.state; const h = st.accounts.find(FF.isHucha); const sub = FF.sub(st, f.elements.subId.value); if (!h || !sub) return; const amt = U.parseAmount(f.elements.amount.value) || 0;
   f.elements.accountId.value = h.id; f.elements.planned.value = 'extraordinario'; f.elements.provisionId.value = FF.upcomingPartida(st, { subId: sub.id, amount: amt }, U.today()) || ''; quickApply(f); };
+function clearCat(f) {
+  f.querySelectorAll('.catbtn').forEach(b => b.classList.remove('on')); const sb = f.querySelector('#subbox'); if (sb) sb.hidden = true;
+  f.querySelector('#subchips').innerHTML = ''; f.elements.subId.value = ''; if (f.elements.debtId) { f.elements.type.value = 'gasto'; f.elements.debtId.value = ''; const db = f.querySelector('#debtbox'); if (db) db.hidden = true; }
+  quickApply(f);
+}
 function selectCat(f, catId, subId) {
   const st = App.state; f.querySelectorAll('.catbtn').forEach(b => b.classList.toggle('on', b.dataset.cat === catId));
   const subs = st.subs.filter(s => s.catId === catId && s.active && (!s.debt || FF.debtOfSub(st, s)));
@@ -3502,22 +3534,32 @@ function pickPerson(f, pid) {
   const s = FF.sub(App.state, f.elements.subId.value); if (!(s && s.nature === 'provisionable')) f.elements.accountId.value = ccOf(pid);
   quickApply(f);
 }
-A['q-cat'] = el => selectCat(el.closest('form'), el.dataset.cat);
+A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; selectCat(f, el.dataset.cat); };
 A['q-amount'] = el => quickApply(el.closest('form'));
-A['q-sub'] = el => pickSub(el.closest('form'), el.dataset.sub);
+A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; pickSub(f, el.dataset.sub); };
 A['q-person'] = el => pickPerson(el.closest('form'), el.dataset.p);
 A['q-date'] = el => { const f = el.closest('form'); f.elements.date.value = todayShift(Number(el.dataset.d)); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', b === el)); quickApply(f); };
 A['q-date-change'] = el => { const f = el.closest('form'); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', f.elements.date.value === todayShift(Number(b.dataset.d)))); quickApply(f); };
 A['q-clear'] = el => { App.quickKeep = { date: el.closest('form').elements.date.value, personId: el.closest('form').elements.personId.value }; App.render(); const q = $('form.quick [name=amount]'); if (q) q.focus(); };
 A['q-freq'] = el => {
   const f = el.closest('form'); const it = App._freq[Number(el.dataset.i)]; if (!it) return; const s = FF.sub(App.state, it.subId);
-  const d = f.elements.desc; d.value = it.desc + ' - '; if (s) selectCat(f, s.catId, s.id); if (it.personId) pickPerson(f, it.personId);
-  d.focus(); try { d.setSelectionRange(d.value.length, d.value.length); } catch (e) { }
-  const box = f.querySelector('#qsuggest'); if (box) { box.hidden = false; box.innerHTML = 'Añade el detalle después del guion si quieres, y el importe.'; }
+  const d = f.elements.desc; d.value = it.desc; if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
+  f.dataset.autoSub = '';
+  const a = f.elements.amount; a.focus(); try { a.select(); } catch (e) { }
+  const box = f.querySelector('#qsuggest'); if (box) { box.hidden = false; box.innerHTML = 'Escribe el importe y pulsa <b>Intro</b> para guardar. Si quieres, añade el detalle aquí: <i>' + esc(it.desc) + ' - …</i>'; }
 };
 A['q-desc'] = el => {
   clearTimeout(App._qd); App._qd = setTimeout(() => {
-    const f = el.closest('form'); const box = f.querySelector('#qsuggest'); const sg = FF.suggestFromDesc(App.state, el.value);
+    const f = el.closest('form'); const box = f.querySelector('#qsuggest'); const st = App.state;
+    // comercio ya usado: se pone solo su tipo de gasto (se puede cambiar); si se sigue escribiendo y ya no coincide, se quita
+    const se = FF.subForEstab(st, el.value);
+    if (f.dataset.autoSub && (!se || se.subId !== f.dataset.autoSub) && f.elements.subId.value === f.dataset.autoSub) { clearCat(f); f.dataset.autoSub = ''; }
+    if (se && !f.elements.subId.value) {
+      const s0 = FF.sub(st, se.subId); selectCat(f, s0.catId, s0.id); f.dataset.autoSub = s0.id; if (se.personId && !f.elements.personId.value) pickPerson(f, se.personId);
+      box.hidden = false; box.innerHTML = 'Como otras veces en ' + esc(se.estab) + ': <b>' + esc(s0.name) + '</b>. Si no es, toca otro grupo o tipo.'; return;
+    }
+    if (se && f.dataset.autoSub === se.subId) return;
+    const sg = FF.suggestFromDesc(st, el.value);
     if (!sg) { box.hidden = true; return; }
     const exact = U.norm(sg.desc) === U.norm(el.value); const s = FF.sub(App.state, sg.subId);
     if (exact && !f.elements.subId.value) { selectCat(f, s.catId, s.id); if (sg.personId && !f.elements.personId.value) pickPerson(f, sg.personId); box.hidden = false; box.innerHTML = 'Rellenado como lo apuntasteis antes: <b>' + esc(s.name) + '</b>' + (sg.personId ? ' · ' + esc(FF.memberName(App.state, sg.personId)) : '') + '. Cámbialo si no es.'; }
@@ -5145,7 +5187,9 @@ V.inicio = () => {
   const note = lastNight ? 'cifra real: hoy es el último día del mes' : OL.when === 'futuro' ? 'si todo va como lo previsto' : (OL.when === 'pasado' ? 'al acabar el mes' : 'si el mes sigue así' + (OL.inicial ? ' · al empezar el mes: ' + (OL.inicial.libre < -0.5 ? '−' : '') + eur(Math.abs(OL.inicial.libre), 0) : ''));
   const over = v.left < -0.5; const pct = v.pct == null ? 0 : Math.min(100, v.pct * 100); const cv = coverInfo(ym);
   const hero = '<section class="panel hero ' + tone + '"><div class="k">' + label + ' en ' + esc(U.monthName(ym)) + '</div><div class="herov num ' + (libre == null ? '' : H.tone(libre)) + '">' + (libre == null ? '—' : eur(Math.abs(libre), 0)) + '</div><div class="d">' + note + '</div>' +
-    '<div class="pbar" style="margin:14px 0 6px"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(0) + '%"></i></div><div class="muted">Gastado <b>' + eur(v.gastosReal, 0) + '</b> de ' + eur(v.gastosPlan, 0) + ' · ' + (over ? 'nos hemos pasado <b class="neg">' + eur(-v.left, 0) + '</b>' : 'quedan <b>' + eur(v.left, 0) + '</b>' + (ym === cur && v.fixedLeft >= 1 ? ' (' + eur(v.dayLeft, 0) + ' para el día a día)' : '')) + '</div>' +
+    '<div class="pbar" style="margin:14px 0 6px"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(0) + '%"></i></div><div class="muted">Gastado <b>' + eur(v.gastosReal, 0) + '</b> de ' + eur(v.gastosPlan, 0) + ' · ' + (over ? 'nos hemos pasado <b class="neg">' + eur(-v.left, 0) + '</b>' : 'quedan <b>' + eur(v.left, 0) + '</b>') + '</div>' +
+    (() => { const D = ym === cur && !lastNight ? FF.dayToDay(st, ym, today) : null; if (!D) return '';
+      return '<p class="daily">' + (D.total >= 0.5 ? '<b>Para el día a día: ' + eur(D.total, 0) + '</b> · ' + eur(D.perDay, 0) + ' al día hasta el ' + D.lastDay : '<b>Para el día a día ya no queda presupuesto este mes</b>') + '</p>'; })() +
     (() => { const CI = ym === cur ? FF.compInfo(st, ym, today) : null; if (!CI || CI.total < 0.5) return ''; return '<p class="hint" style="margin:8px 0 0"><b>Imprevistos: ' + eur(CI.total, 0) + '</b> en ' + CI.over.map(o => esc(o.name)).join(', ') + '. ' + (CI.used >= 0.5 ? 'Para compensarlos, este mes quedan <b>' + eur(Math.max(0, CI.capLeft - CI.used), 0) + '</b> para caprichos en lugar de ' + eur(CI.capLeft, 0) + '.' : '') + (CI.rest >= 0.5 ? ' Faltan ' + eur(CI.rest, 0) + ' más: si a final de mes sigue faltando, saldrá de la hucha.' : '') + '</p>'; })() +
     (cv ? '<p class="hint" style="margin:8px 0 0">Pendiente de cubrir con la hucha: <b>' + eur(cv.total, 0) + '</b>. Ya cuenta como gasto; si la hucha lo cubre, lo que queda libre sube.</p>' : '') +
     '<p class="row" style="margin-top:14px"><a class="btn primary" href="#/registro">Apuntar un gasto</a><a class="btn" href="#/presupuesto">Ver el presupuesto</a></p></section>';
