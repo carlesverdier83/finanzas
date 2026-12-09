@@ -81,6 +81,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px}.tbl th{text-alig
 .hbars{display:flex;flex-direction:column;gap:11px}.hbar .hl{display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px}.track{position:relative;height:10px;background:var(--line2);border-radius:99px}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--primary)}.track .fill.over{background:var(--bad)}.track .mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:2px}
 .donutwrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.donut{width:170px;height:170px}.donut .dnum{font-family:var(--serif);font-size:19px;font-weight:600;fill:var(--ink)}.donut .dlab{font-size:11px;fill:var(--muted)}
 .dlegend{list-style:none;padding:0;margin:0;flex:1;min-width:190px}.dlegend li{display:grid;grid-template-columns:12px 1fr auto 46px;gap:8px;align-items:center;padding:4px 0;font-size:14px}.dlegend i{width:11px;height:11px;border-radius:3px}.dlegend em{text-align:right}
+/* tarjeta de fin de mes */ .todo .msrow{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#e3e8e5)}.todo .msrow span{display:block;font-size:13px;color:var(--muted)}
 /* «para el día a día» en Inicio */ .hero .daily{margin:10px 0 0;font-size:17px}
 /* ventanas y avisos */
 #modal-root{display:none}#modal-root.open{display:block}.scrim{position:fixed;inset:0;background:rgba(20,32,38,.45);z-index:50}
@@ -1600,6 +1601,18 @@ FF.closeMonth = (st, ym) => {
   return c;
 };
 
+/* cierre automático: a partir de este día del mes siguiente, si el sobrante está decidido y no hay nada pendiente ni con errores */
+FF.autoCloseDay = st => Number((st.settings || {}).autoCloseDay) || 5;
+FF.autoCloseCandidates = (st, today) => {
+  today = today || U.today(); if (Number(today.slice(8, 10)) < FF.autoCloseDay(st)) return [];
+  const out = [];
+  for (const m of FF.monthsToClose(st, today)) {   // por orden: si uno no se puede, los siguientes esperan
+    if (FF.sobrantePendiente(st, U.addMonths(m, 1), today).amount >= 1) break;
+    if (FF.closeChecks(st, m).issues.some(i => i.level === 'error' || i.level === 'aviso')) break;
+    out.push(m);
+  }
+  return out;
+};
 FF.reopenMonth = (st, ym) => {
   const last = st.closed.slice().sort().pop(); if (ym !== last) throw new Error('Solo se puede reabrir el último mes terminado.');
   st.closed = st.closed.filter(m => m !== ym); return true;
@@ -1946,9 +1959,7 @@ FF.monthTasks = (st, ym, today) => {
   // final de mes
   if (sum.cuadre != null) { const ol = FF.monthOutlook(st, ym, today); const lb = ol.when === 'futuro' ? ol.plan.libre : ol.acabar.libre; add('cuadre', 'final', 'Comprobar que salen las cuentas', lb >= -0.005 ? 'Salen: ' + (ol.when === 'pasado' ? 'sobraron ' : 'sobrarán ') + U.eur(lb) + '.' : 'No salen: ' + (ol.when === 'pasado' ? 'faltaron ' : 'faltarán ') + U.eur(-lb) + '.', lb >= -0.005 ? 'hecho' : 'pendiente', 'presupuesto'); }
   const cc = FF.closeChecks(st, ym); const issues = cc.issues.filter(i => i.level !== 'info').map(i => i.text);
-  add('cerrar', 'final', 'Dar el mes por terminado', closed ? 'Mes terminado.' : (timing === 'pasado' ? 'Este mes ya ha pasado: revisadlo y dalo por terminado.' + (issues.length ? ' ' + issues.join(' ') : '') : 'Se cierra a final de mes, cuando esté todo apuntado.'), closed ? 'hecho' : (timing === 'pasado' ? 'pendiente' : 'futuro'), 'presupuesto', closed ? {} : { action: 'close-month', actionLabel: 'Dar el mes por terminado' });
-  const lb = st.meta.lastBackup;
-  add('copia', 'final', 'Descargar una copia de seguridad', lb && lb.slice(0, 7) >= ym ? 'Última copia: ' + U.dateEs(lb.slice(0, 10)) + '.' : (lb ? 'La última copia es del ' + U.dateEs(lb.slice(0, 10)) + '.' : 'Todavía no hemos descargado ninguna copia.'), (lb && lb.slice(0, 7) >= ym) ? 'hecho' : 'pendiente', 'ajustes', { action: 'backup-download', actionLabel: 'Descargar copia' });
+  add('cerrar', 'final', 'Dar el mes por terminado', closed ? 'Mes terminado.' : (timing === 'pasado' ? ((U.addMonths(ym, 1) === cur && day < FF.autoCloseDay(st)) ? 'Se dará por terminado solo el día ' + FF.autoCloseDay(st) + ', si está todo apuntado y el sobrante decidido.' : 'No se ha podido dar por terminado solo: revisadlo y dalo por terminado.') + (issues.length ? ' ' + issues.join(' ') : '') + (FF.sobrantePendiente(st, U.addMonths(ym, 1), today).amount >= 1 ? ' Falta decidir el sobrante.' : '') : 'Se da por terminado solo el día ' + FF.autoCloseDay(st) + ' de ' + U.monthName(U.addMonths(ym, 1)).replace(/ de \d{4}$/, '') + ', si está todo apuntado y el sobrante decidido.'), closed ? 'hecho' : (timing === 'pasado' ? 'pendiente' : 'futuro'), 'presupuesto', closed ? {} : { action: 'close-month', actionLabel: 'Dar el mes por terminado' });
   // cuando toca
   const mo = Number(ym.slice(5, 7));
   if ([1, 4, 7, 10].includes(mo)) manual('trim', 'cuando', 'Revisar el presupuesto con datos reales (cada trimestre)', 'Ajustad los importes que se hayan desviado y mira cuánto cabe ahorrar.', 'anual');
@@ -2028,12 +2039,15 @@ FF.monthTransfer = (st, ym, asOf) => {
   const done = st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym);
   const loose = done.length ? [] : st.movements.filter(m => m.type === 'liquidacion' && !m.cubre && (m.month === ym || (m.date >= U.addMonths(ym, -1) + '-25' && m.date < ym + '-01')));
   const doneNet = U.round2(U.sum(done, m => m.fromMember === b.id ? m.amount : -m.amount));
-  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, sobExtra: trDone && sp.amount >= 1 ? sp : null, loose };
+  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, sobExtra: (() => { if (!trDone) return null; const x = U.round2(sp.amount - FF.sobInTransfer(st, ym)); return x >= 1 ? Object.assign({}, sp, { amount: x }) : null; })(), loose };
 };
+/* sobrante que ya iba dentro de la transferencia del mes (y por tanto ya está decidido que va a la hucha) */
+FF.sobInTransfer = (st, ym) => U.round2(U.sum(st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym && m.sobIncl), m => m.sobIncl.amount));
 FF.registerTransfer = (st, ym, includePrev, date) => {
   const T = FF.monthTransfer(st, ym, date); if (!T) return []; const out = [];
   const add = (net, extra) => { if (Math.abs(net) < 0.5) return; const from = net > 0 ? T.b.id : T.a.id, to = net > 0 ? T.a.id : T.b.id; out.push(FF.addMovement(st, Object.assign({ type: 'liquidacion', date, month: ym, amount: U.round2(Math.abs(net)), fromMember: from, toMember: to, personId: from, desc: 'Pago entre nosotros' }, extra), { allowDuplicate: true })); };
-  add(T.pending, { cubre: ym, notes: 'Transferencia de ' + U.monthName(ym) + ': alquiler, inversión y pagos futuros.' });
+  const sobL = T.lines.find(l => l.k === 'sobrante');   // el sobrante que va dentro: así la hucha lo sigue esperando aunque se apunte después
+  add(T.pending, Object.assign({ cubre: ym, notes: 'Transferencia de ' + U.monthName(ym) + ': alquiler, inversión y pagos futuros.' }, sobL && sobL.total >= 1 ? { sobIncl: { ym: T.sobrante.ym, amount: sobL.total } } : {}));
   if (includePrev) add(T.prevNet, { notes: 'Lo que quedaba pendiente de antes de ' + U.monthName(ym) + '.' });
   return out;
 };
@@ -2406,7 +2420,7 @@ FF.monthStart = (st, ym, asOf) => {
   asOf = asOf || U.today(); const ad = FF.adults(st); if (ad.length !== 2 || FF.isClosed(st, ym)) return null; const [a, b] = ad;
   const T = FF.monthTransfer(st, ym, asOf); const pend = FF.pendingRecurring(st, ym);
   const sav = pend.filter(m => m.type === 'aportacion' && FF.SAV_IDS.includes(m.recurringId)); const res = pend.filter(m => m.recurringId === 'rec_reservas');
-  const sp0 = FF.sobrantePendiente(st, ym, asOf); const h = st.accounts.find(FF.isHucha); const sp = (T && T.done.length) ? Object.assign({}, sp0, { amount: 0 }) : sp0;
+  const sp0 = FF.sobrantePendiente(st, ym, asOf); const h = st.accounts.find(FF.isHucha); const sp = (T && T.done.length) ? Object.assign({}, sp0, { amount: U.round2(Math.min(sp0.amount, FF.sobInTransfer(st, ym))) }) : sp0;
   const savPlan = FF.savingsPlan(st, ym); const savDone = sav.length === 0;
   const resPlan = U.round2(U.sum(st.provisions, p => (p.active !== false || FF.frozenCuotas(st, ym)) ? FF.provCuotaAt(st, p, ym) : 0));
   const out = { ym, a, b, T, sp, sobExtra: T && T.sobExtra, steps: [] };
@@ -2788,7 +2802,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.09.1';
+const FF_APP_VERSION = '2026.12.09.3';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2939,7 +2953,15 @@ function sectionTabsHTML() {
   const sub = act && act.sub ? '<div class="segsub">' + act.sub.map(([r, l]) => '<button type="button" class="btn small' + (App.route === r ? ' primary' : '') + '" data-act="sec-go" data-r="' + r + '">' + esc(l) + '</button>').join('') + '</div>' : '';
   return main + sub;
 }
-App.render = function () { try { bnavInit(); } catch (e) { } const __r = App.__render.apply(this, arguments); try { bnavUpdate(); } catch (e) { } try { roleApply(); } catch (e) { console.warn(e); } return __r; };
+App.autoClose = async function () {
+  const st = App.state; if (!st || App._acDone || Role.user()) return;
+  if (Sync.on() && Sync.st !== 'ok') return;   // con OneDrive, esperar a tener los datos al día
+  App._acDone = true; const list = FF.autoCloseCandidates(st, U.today()); if (!list.length) return;
+  await App.snapshot('Antes de dar por terminado ' + list.map(m => U.monthName(m)).join(' y ') + ' (automático)');
+  const done = []; App.mutate(() => { list.forEach(m => { FF.closeMonth(st, m); done.push(m); }); }, null);
+  if (done.length) App.toast(done.map(m => U.monthName(m).replace(/^./, c => c.toUpperCase())).join(' y ') + (done.length > 1 ? ' se han dado' : ' se ha dado') + ' por terminado: estaba todo apuntado y el sobrante decidido.');
+};
+App.render = function () { try { bnavInit(); } catch (e) { } setTimeout(() => { App.autoClose().catch(e => console.warn(e)); }, 0); const __r = App.__render.apply(this, arguments); try { bnavUpdate(); } catch (e) { } try { roleApply(); } catch (e) { console.warn(e); } return __r; };
 App.__render = function () {
   const st = App.state; if (!st) return;
   try {
@@ -4923,7 +4945,7 @@ function transferDetailHTML(T) {
 /* los pasos de principio de mes, como cosas por hacer en Inicio (solo las que faltan) */
 function monthStartItems(viewYm) {
   const st = App.state; const cur = U.today().slice(0, 7); const ym = FF.prepMonth(); if (viewYm !== cur && viewYm !== ym) return []; App._msYm = ym; const M = FF.monthStart(st, ym); if (!M) return [];
-  const nm = id => esc(FF.memberName(st, id)); const [s1, s2, s3] = M.steps; const T = M.T; const out = [];
+  const nm = id => esc(FF.memberName(st, id)); const [s1, s2, s3] = M.steps; const T = M.T; const out = [], steps = [];
   const when = ym !== cur ? ' · cuenta en ' + esc(U.monthName(ym)) : '';
   const withPrev = U.round2((s1.done ? 0 : (T ? T.pending : 0)) + (App._trPrev && T ? T.prevNet : 0));
   const item = (title, sub, amount, act, detail) => todoItemHTML(title, sub + when, eur(amount, 2), Role.user() ? '' : '<button class="btn small primary" data-act="' + act + '">Hecho</button>', detail);
@@ -4934,10 +4956,15 @@ function monthStartItems(viewYm) {
     const d1 = '<details><summary class="linkbtn" style="display:inline-block">Por qué son ' + eur(Math.abs(withPrev), 2) + '</summary>' + transferDetailHTML(T) +
       (Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Sumar lo pendiente de antes (compras, bares…): ' + eur(Math.abs(T.prevNet), 2) + ' (' + (T.prevNet > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + '). Si no, se queda acumulado.</label>' : '') + '</details>' +
       (T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre vosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '');
-    out.push(item('Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler', Math.abs(withPrev), 'ms-trans', d1));
+    steps.push({ title: 'Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]), sub: 'Ahorro, hucha y sobrante, menos la mitad del alquiler', amount: Math.abs(withPrev), act: 'ms-trans', detail: d1 });
   }
-  if (!s2.done && s2.amount >= 0.5) out.push(item(nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0), s2.amount, 'ms-ahorro'));
-  if (!s3.done && s3.amount >= 0.5) out.push(item(nm(s3.who || M.b.id) + ' pasa el dinero a la hucha', 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : ''), s3.amount, 'ms-hucha'));
+  if (!s2.done && s2.amount >= 0.5) steps.push({ title: nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', sub: 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0), amount: s2.amount, act: 'ms-ahorro' });
+  if (!s3.done && s3.amount >= 0.5) steps.push({ title: nm(s3.who || M.b.id) + ' pasa el dinero a la hucha', sub: 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : ''), amount: s3.amount, act: 'ms-hucha' });
+  // dos o más movimientos: una sola tarjeta con «Hecho todo» (y cada uno se puede seguir marcando por separado)
+  if (steps.length >= 2) {
+    const rows = steps.filter(x => x.act !== 'ms-trans').concat(steps.filter(x => x.act === 'ms-trans')).map(x => '<div class="msrow"><div><b>' + x.title + '</b><span>' + x.sub + '</span>' + (x.detail ? '<div class="tdet">' + x.detail + '</div>' : '') + '</div><b class="num">' + eur(x.amount, 2) + '</b>' + (Role.user() ? '' : '<button class="btn small" data-act="' + x.act + '">Hecho</button>') + '</div>').join('');
+    out.push(todoItemHTML('Movimientos de fin de mes', 'Cuando los hayáis hecho en el banco, «Hecho todo» los apunta todos con fecha de hoy' + when + '.', '', Role.user() ? '' : '<button class="btn small primary" data-act="ms-all">Hecho todo</button>', rows));
+  } else steps.forEach(x => out.push(item(x.title, x.sub, x.amount, x.act, x.detail)));
   if (M.sobExtra && M.sobExtra.amount >= 1) out.push(sobExtraItem(M.sobExtra));
   return out;
 }
@@ -4958,6 +4985,25 @@ function todoItemHTML(title, sub, amountHTML, actions, detail) {
   return '<div class="todo"><div class="tmain"><b>' + title + '</b><span>' + sub + '</span>' + (detail ? '<div class="tdet">' + detail + '</div>' : '') + '</div>' + (amountHTML ? '<div class="tamt num">' + amountHTML + '</div>' : '') + '<div class="tact">' + (actions || '') + '</div></div>';
 }
 A['ms-trans'] = () => { const st = App.state; const ym = App._msYm || FF.prepMonth(); App.confirm('Transferencia hecha', 'Se apunta el pago entre nosotros con fecha de hoy.', () => { let ids = []; App.mutate(() => { ids = FF.registerTransfer(st, ym, App._trPrev, U.today()).map(m => m.id); App._trPrev = false; }, null); App.undoToast('Transferencia apuntada.', ids); }); };
+A['ms-all'] = () => {
+  const st = App.state; const ym = App._msYm || FF.prepMonth(); const M = FF.monthStart(st, ym); if (!M) return; const [s1, s2, s3] = M.steps; const T = M.T;
+  const doTr = !s1.done && T && Math.abs(T.pending + (App._trPrev ? T.prevNet : 0)) >= 0.5;
+  const list = [doTr ? 'la transferencia entre vosotros' : null, !s2.done && s2.amount >= 0.5 ? 'el ahorro' : null, !s3.done && s3.amount >= 0.5 ? 'lo que va a la hucha' : null].filter(Boolean);
+  App.confirm('Hecho todo', 'Se apuntan con fecha de hoy ' + list.join(', ').replace(/, ([^,]*)$/, ' y $1') + '.', () => {
+    const today = U.today(); let ids = [];
+    const ok = App.mutate(() => {
+      if (!s2.done && s2.amount >= 0.5) ids = ids.concat(s2.movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: today, month: ym }), { allowDuplicate: true }).id));
+      if (!s3.done && s3.amount >= 0.5) { ids = ids.concat(s3.movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: today, month: ym }), { allowDuplicate: true }).id)); if (s3.sobrante >= 1) ids = ids.concat(FF.leftoverToHucha(st, M.sp.ym, s3.sobrante, today).map(m => { m.month = ym; return m.id; })); }
+      if (doTr) {
+        const T2 = FF.monthTransfer(st, ym, today);
+        if (!T2 || Math.abs(T2.pending - T.pending) >= 0.5) throw new Error('El importe de la transferencia ha cambiado al apuntar lo demás (' + eur(Math.abs(T.pending), 2) + ' → ' + eur(Math.abs(T2 ? T2.pending : 0), 2) + '). No se ha apuntado nada: márcalos uno a uno y avísame.');
+        ids = ids.concat(FF.registerTransfer(st, ym, App._trPrev, today).map(m => m.id)); App._trPrev = false;
+      }
+      return true;
+    }, null);
+    if (ok) App.undoToast('Movimientos de fin de mes apuntados.', ids);
+  });
+};
 A['ms-ahorro'] = () => { const st = App.state; const ym = App._msYm || FF.prepMonth(); const M = FF.monthStart(st, ym); let ids = []; App.mutate(() => { ids = M.steps[1].movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: U.today(), month: ym }), { allowDuplicate: true }).id); }, null); App.undoToast('Ahorro apuntado.', ids); };
 A['ms-hucha'] = () => { const st = App.state; const ym = App._msYm || FF.prepMonth(); const M = FF.monthStart(st, ym); const s3 = M.steps[2]; let ids = []; App.mutate(() => { ids = s3.movs.map(m => FF.addMovement(st, Object.assign({}, m, { date: U.today(), month: ym }), { allowDuplicate: true }).id); if (s3.sobrante >= 1) ids = ids.concat(FF.leftoverToHucha(st, M.sp.ym, s3.sobrante, U.today()).map(m => { m.month = ym; return m.id; })); }, null); App.undoToast('Hucha apuntada.', ids); };
 /* lo que ha generado el mes, menos lo que ya os habéis pagado: cómo queda el mes */
@@ -5195,7 +5241,7 @@ V.inicio = () => {
     '<p class="row" style="margin-top:14px"><a class="btn primary" href="#/registro">Apuntar un gasto</a><a class="btn" href="#/presupuesto">Ver el presupuesto</a></p></section>';
   // qué toca: primero lo que mueve dinero, luego lo demás
   const items = monthStartItems(ym);
-  if (!Role.user()) toClose.forEach(m => items.push(todoItemHTML('Dar por terminado ' + esc(U.monthName(m)), 'Cuando esté todo apuntado. Después ya no se puede cambiar, solo corregir.', '', '<button class="btn small" data-act="close-old" data-m="' + m + '">Revisar</button>')));
+  if (!Role.user()) toClose.filter(m => !(U.addMonths(m, 1) === cur && Number(today.slice(8, 10)) < FF.autoCloseDay(st))).forEach(m => items.push(todoItemHTML('Dar por terminado ' + esc(U.monthName(m)), 'Cuando esté todo apuntado. Después ya no se puede cambiar, solo corregir.', '', '<button class="btn small" data-act="close-old" data-m="' + m + '">Revisar</button>')));
   if (ym === cur && !Role.user()) FF.pendingRecurring(st, ym).filter(m => m.type === 'cuota_deuda').forEach(m => items.push(todoItemHTML('Apuntar ' + esc((m.desc || 'Cuota de la deuda').replace(/^Cuota/, 'la cuota')), 'Cuando te la cobren. Pon el importe exacto: varía unos céntimos cada mes (unos ' + eur(m.amount, 0) + ').', '', '<button class="btn small" data-act="q-debt-go" data-sub="' + esc(m.subId || '') + '">Apuntar</button>')));
   { const pm = lastNightYm(today); const SP = pm && !Role.user() ? FF.shortfallPlan(st, pm, today) : null; if (SP) items.unshift(shortfallItem(SP)); }
   if (!Role.user()) FF.reviewProposals(st, today).forEach(x => items.push(todoItemHTML(esc(x.title), esc(x.text), '', x.act ? '<button class="btn small" data-act="' + x.act + '" data-sub="' + esc(x.subId || '') + '" data-v="' + (x.value || '') + '">' + esc(x.btn) + '</button><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">No</button>' : '<a class="btn small" href="#/' + x.link + '">Ver</a><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">Entendido</button>')));
