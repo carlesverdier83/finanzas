@@ -2815,7 +2815,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.19.6';
+const FF_APP_VERSION = '2026.12.19.7';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4978,11 +4978,11 @@ function monthStartItems(viewYm) {
       (T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre vosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '');
     out.push(item('Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : '')));
   } else if (!s1.done && netO && Math.abs(withPrev) >= 0.5) out.push(item('Transferencia de ' + nm(withPrev >= 0 ? M.b.id : M.a.id) + ' a ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Lo que la hucha debía a ' + nm(O) + ', compensado', Math.abs(withPrev), 'ms-trans', compNote));
-  if (DP.XOl >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(DP.XOl, 2) + ' a ' + nm(O), 'Gastos cubiertos con la hucha para compensar a fin de mes. La transferencia entre vosotros ya está hecha, así que este va aparte.', eur(DP.XOl, 2), '<button class="btn small primary" data-act="comp-o" data-o="' + O + '">Hecho</button>'));
+  if (!s3.done && DP.XOl >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(DP.XOl, 2) + ' a ' + nm(O), 'Gastos cubiertos con la hucha para compensar a fin de mes. La transferencia entre vosotros ya está hecha, así que este va aparte.', eur(DP.XOl, 2), '<button class="btn small primary" data-act="comp-o" data-o="' + O + '">Hecho</button>'));
   if (!s2.done && s2.amount >= 0.5) out.push(item(nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0), s2.amount, 'ms-ahorro'));
   if (!s3.done && s3.amount >= 0.5) { const net = U.round2(s3.amount - XD - DP.XOh); const sub = 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : '') + ((XD + DP.XOh) >= 0.005 ? ', menos lo que la hucha os debía (' + eur(XD + DP.XOh, 2) + ')' : '');
     out.push(net >= 0 ? item(nm(D) + ' pasa el dinero a la hucha', sub, net, 'ms-hucha', compNote) : item('La hucha pasa ' + eur(-net, 2) + ' a ' + nm(D), sub + ': esta vez la hucha devuelve más de lo que recibe', -net, 'ms-hucha', compNote)); }
-  else if (s3.done && XD >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(XD, 2) + ' a ' + nm(D), 'Gastos cubiertos con la hucha para compensar a fin de mes. Se descontará de lo que se aporte a la hucha el mes que viene, o pulsad «Hecho» si lo transferís ahora.', eur(XD, 2), '<button class="btn small" data-act="comp-o" data-o="' + D + '">Hecho</button>'));
+  /* si la aportación a la hucha de este mes ya está hecha, lo cubierto después se compensa el mes que viene (lo dice «Para compensar a fin de mes») */
   if (M.sobExtra && M.sobExtra.amount >= 1) out.push(sobExtraItem(M.sobExtra));
   return out;
 }
@@ -5255,6 +5255,17 @@ function monthStatusMsg(st, ym, today, MS) {   // el mismo mensaje (y color) en 
   if (S.fromRem < 0.5) return { tone: 'warn', msg: '<b>Saldrán de la hucha a fin de mes</b>' + (src ? ': ' + src : '') + '. Cada euro que no gastéis es uno menos que sale de ella. Si en vuestras cuentas hay margen, a fin de mes podréis asumirlo con ellas.' };
   return { tone: 'bad', msg: '<b>Ni con la hucha llega.</b> ' + (fromH >= 0.5 ? eur(fromH, 0) + ' saldrían de la hucha y ' : '') + eur(S.fromRem, 0) + ' del ahorro a fin de mes. Cada euro que no gastéis es uno menos.' };
 }
+function deferredItem(st, today) {   // lo cubierto con la hucha que se compensa a fin de mes: cuánto y cómo bajarán las transferencias
+  const P = FF.deferredPending(st); if (!P.length) return null; const cur = today.slice(0, 7);
+  const Mp = FF.monthStart(st, FF.prepMonth(today), today); if (Mp && !Mp.steps[2].done && FF.prepMonth(today) !== cur) return null;   // los últimos días ya salen los pasos con las cifras netas
+  const next = U.addMonths(cur, 1); const M = FF.monthStart(st, next, today); if (!M) return null; const DP = FF.deferredPlan(st, M); const nm = id => esc(FF.memberName(st, id));
+  const tot = U.round2(U.sum(P, m => m.amount)); const by = FF.deferredByOwner(st);
+  const res = M.steps[2].reserva >= 0.5 ? M.steps[2].reserva : M.steps[2].resPlan; const after = U.round2(res - DP.XD - DP.XOh);
+  const sub = 'La hucha debe ' + Object.keys(by).map(k => eur(by[k], 2) + ' a ' + nm(k)).join(' y ') + '. La aportación a la hucha de ' + esc(U.monthName(next).replace(/ de \d{4}$/, '')) + ' bajará de unos ' + eur(res, 0) + ' a unos ' + eur(Math.max(0, after), 0) + (DP.XOt >= 0.5 ? ', y en la transferencia entre vosotros se tendrán en cuenta ' + eur(DP.XOt, 0) + ' a favor de ' + nm(DP.O) : '') + '. Así no hace falta mover ese dinero ahora y devolverlo después.';
+  const list = '<table class="tbl compact keep" style="margin-top:6px"><tbody>' + P.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(m => { const a = FF.account(st, m.toAccountId) || {}; return '<tr><td class="nowrap">' + esc(U.dateEs(m.date)) + '</td><td>' + esc((m.desc || '').replace(/^La hucha cubre: /, '').replace(/^La hucha cubre lo que faltó en /, 'Lo que faltó en ')) + '<div class="hint" style="margin:0">a ' + nm(a.owner) + '</div></td><td class="r num">' + eur(m.amount, 2) + '</td><td class="r"><button class="btn small" data-act="comp-one" data-id="' + m.id + '">Ya transferido</button></td></tr>'; }).join('') + '</tbody></table>';
+  return todoItemHTML('Para compensar a fin de mes', sub, eur(tot, 2), '', '<details><summary class="linkbtn" style="display:inline-block">Lo cubierto (' + P.length + ')</summary>' + list + '<p class="hint">Si al final movéis alguno en el banco antes de fin de mes, pulsad «Ya transferido» y deja de descontarse.</p></details>');
+}
+A['comp-one'] = el => { const st = App.state; App.mutate(() => { const m = st.movements.find(x => x.id === el.dataset.id); if (m) { m.compensado = U.today().slice(0, 7); m.transferido = U.today(); m.updatedAt = new Date().toISOString(); } }, 'Apuntado: ya está transferido.'); };
 function heroSimple(st, ym, today, libre, cv) {   // mes en curso: cuánto se puede gastar aún sin tocar la hucha (el presupuesto es un tope, no una obligación)
   const MS = FF.monthStatus(st, ym, today); const R = MS.R, CI = MS.CI, sure = MS.sure, sureRows = MS.sureRows, can = MS.can; const day = Number(today.slice(8, 10)); const daysLeft = U.daysInMonth(ym) - day + 1;
   const dia = R.filter(r => r.nature !== 'provisionable' && r.kind === 'diario'); const risk = dia.filter(r => r.status === 'riesgo' || r.status === 'exceso');
@@ -5294,7 +5305,8 @@ V.inicio = () => {
   if (ym === cur && !Role.user()) FF.pendingRecurring(st, ym).filter(m => m.type === 'cuota_deuda').forEach(m => items.push(todoItemHTML('Apuntar ' + esc((m.desc || 'Cuota de la deuda').replace(/^Cuota/, 'la cuota')), 'Cuando te la cobren. Pon el importe exacto: varía unos céntimos cada mes (unos ' + eur(m.amount, 0) + ').', '', '<button class="btn small" data-act="q-debt-go" data-sub="' + esc(m.subId || '') + '">Apuntar</button>')));
   { const pm = lastNightYm(today); const SP = pm && !Role.user() ? FF.shortfallPlan(st, pm, today) : null; if (SP) items.unshift(shortfallItem(SP)); }
   if (!Role.user()) FF.reviewProposals(st, today).forEach(x => items.push(todoItemHTML(esc(x.title), esc(x.text), '', x.act ? '<button class="btn small" data-act="' + x.act + '" data-sub="' + esc(x.subId || '') + '" data-v="' + (x.value || '') + '">' + esc(x.btn) + '</button><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">No</button>' : '<a class="btn small" href="#/' + x.link + '">Ver</a><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">Entendido</button>')));
-  const ci = coverItem(ym); if (ci) items.push(ci);   // en el mes en curso, cubrir y el cuadre ya están arriba
+  const ci = coverItem(ym); if (ci) items.push(ci);
+  { const di = ym === cur && !Role.user() ? deferredItem(st, today) : null; if (di) items.push(di); }   // en el mes en curso, cubrir y el cuadre ya están arriba
   alerts.filter(a => a.level === 'critico' && !(simple && /no sal(en|ieron) las cuentas/.test(a.title))).forEach(a => items.push(todoItemHTML(esc(a.title), esc(a.text), '', a.link ? '<a class="btn small" href="#/' + a.link + '">Ver</a>' : '')));
   const SKIP = ['trans', 'prog', 'alertas', 'cerrar', 'cuadre', 'anotar'];
   T.tasks.filter(t => t.status === 'pendiente' && !SKIP.includes(t.key)).forEach(t => items.push(taskHTML(t, ym)));
