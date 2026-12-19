@@ -1344,7 +1344,7 @@ FF.savingCapacity = (st, from, to) => U.monthRange(from, to).map(ym => {   // la
 /* ajusta el ahorro de cada mes a lo que cabe: cambia lo que se programa (no solo el objetivo) */
 FF.applySavingGoals = (st, rows, step) => {
   let n = 0; step = step || 10; const min = (st.settings.rule900 && st.settings.rule900.monthlyMin) || 0;
-  rows.forEach(r => { if (r.closed) return; const total = Math.max(0, Math.floor(r.capacidad / step) * step); const car = Math.min(total, min); FF.setSavingsPlan(st, r.ym, { rem: total - car, car }, 'solo'); n++; });
+  rows.forEach(r => { if (r.closed) return; let cap = r.capacidad; if ((st.settings.savingsSplit || 'mitad') === 'capacidad') { const pc = FF.personCapacity(st, r.ym); cap = Math.min(cap, U.sum(Object.values(pc))); } const total = Math.max(0, Math.floor(cap / step) * step); const car = Math.min(total, min); FF.setSavingsPlan(st, r.ym, { rem: total - car, car }, 'solo'); n++; });
   return n;
 };
 
@@ -1352,11 +1352,24 @@ FF.applySavingGoals = (st, rows, step) => {
 FF.SAV_IDS = ['rec_ahorro_rem_c', 'rec_ahorro_rem', 'rec_ahorro_car_c', 'rec_ahorro_car'];
 /* ahorro de cada mes: cuánto en total (remunerada y cartera) y qué parte pone cada uno; cada uno es dueño de lo que pone */
 FF.savingsTotals = (st, ym) => { const b = (st.savingsByMonth || {})[ym] || st.settings.savingsBase || { rem: 300, car: 900 }; return { rem: Number(b.rem) || 0, car: Number(b.car) || 0 }; };
-FF.SAV_SPLITS = { mitad: 'A medias', sueldo: 'Según el sueldo de cada mes', pct: 'Un porcentaje fijo' };
+FF.SAV_SPLITS = { capacidad: 'Cada uno lo que puede', mitad: 'A medias', sueldo: 'Según el sueldo de cada mes', pct: 'Un porcentaje fijo' };
+/* lo que puede ahorrar cada uno un mes: sus ingresos menos su mitad de los gastos familiares y de la hucha, su deuda (si no la paga con su hucha personal),
+   sus gastos personales y el mínimo libre que queréis tener. Los gastos siguen a medias: solo cambia quién ahorra más */
+FF.personCapacity = (st, ym) => {
+  const ad = FF.adults(st); const out = {}; const raw = {}; if (ad.length !== 2) return out; const share = 0.5;
+  const familiar = U.sum(st.subs.filter(x => !x.debt && x.liquidable !== false), x => FF.budgetVal(st, ym, x.id, 'current')) + FF.commitments(st, ym).extra;
+  const fc = FF.incomeForecastByMember(st, ym, 'realista'); const minL = isNaN(Number(st.settings.minLibre)) ? 0 : Number(st.settings.minLibre);
+  ad.forEach(a => { const r = st.movements.filter(m => m.type === 'ingreso' && m.personId === a.id && m.month === ym); const ing = r.length ? U.sum(r, m => m.amount) : (fc[a.id] || 0);
+    let debt = 0; st.subs.filter(x => x.debt).forEach(x => { const d = FF.debtOfSub(st, x); if (d && d.ownerId === a.id && !FF.debtAccount(st, d.id)) debt += FF.budgetVal(st, ym, x.id, 'current'); });
+    const pers = Number((st.settings.personalBudget || {})[a.id]) || 0;
+    out[a.id] = U.round2(Math.max(0, ing - familiar * share - debt - pers - minL)); raw[a.id] = U.round2(ing - familiar * share - debt - pers); });
+  Object.defineProperty(out, 'raw', { value: raw, enumerable: false }); return out;
+};
 FF.savingsShare = (st, ym) => {
   const ad = FF.adults(st); const out = {}; if (ad.length !== 2) { ad.forEach(a => { out[a.id] = 1 / (ad.length || 1); }); return out; }
   const [a, b] = ad; const mode = st.settings.savingsSplit || 'mitad'; let f = 0.5;
   if (mode === 'pct') f = Math.max(0, Math.min(100, Number(st.settings.savingsCarlesPct) || 0)) / 100;
+  if (mode === 'capacidad') { const c = FF.personCapacity(st, ym); const ca = c[a.id] || 0, cb = c[b.id] || 0; f = ca + cb > 0 ? ca / (ca + cb) : 0.5; }
   if (mode === 'sueldo') { const fc = FF.incomeForecastByMember(st, ym, 'realista'); const ia = fc[a.id] || 0, ib = fc[b.id] || 0; f = ia + ib > 0 ? ia / (ia + ib) : 0.5; }
   out[a.id] = f; out[b.id] = 1 - f; return out;
 };
@@ -1771,7 +1784,7 @@ FF.migrateCutOrder = s => {   // orden en que se recortan los caprichos para com
   (s.subs || []).forEach(sb => { const i = ord.indexOf(sb.id); if (i >= 0) sb.cutOrder = i + 1; }); s.settings.cutOrderSet = true;
 };
 FF.cutOrderOf = sb => (sb && sb.cutOrder != null) ? Number(sb.cutOrder) : 100;   // sin orden: lo último
-FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
+FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); if (s.settings && !s.settings.savSplitCap) { s.settings.savingsSplit = 'capacidad'; s.settings.savSplitCap = true; } if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
 
 /* ---------- propuesta de presupuesto ---------- */
 FF.trendBase = (st, subId, asOf, n) => {
@@ -2834,7 +2847,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.19.11';
+const FF_APP_VERSION = '2026.12.19.12';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4043,11 +4056,21 @@ A['val-export'] = el => {
 V.ahorro.after = () => { if (App._focusVal) { const e = document.querySelector('input[data-val-date="' + App._focusVal + '"]'); App._focusVal = null; if (e) { e.focus(); e.select(); } } };
 
 /* ===== quién pone el ahorro: cada uno es dueño de lo que pone ===== */
+function savFitHTML(st, R) {   // el ahorro previsto frente a lo que cabe, mes a mes, y cuánto pondría cada uno
+  const ad = FF.adults(st); const cap = st.settings.savingsSplit === 'capacidad'; const rows = (R || []).filter(r => !r.current && !FF.isClosed(st, r.ym)); if (!rows.length) return '';
+  const fitOf = r => { let c = r.cabe; if (cap && ad.length === 2) { const pc = FF.personCapacity(st, r.ym); c = Math.min(c, U.sum(Object.values(pc))); } return Math.max(0, Math.floor(c / 10) * 10); };
+  const any = rows.some(r => Math.abs(fitOf(r) - r.ahorro) >= 10);
+  const body = rows.map(r => { const f = fitOf(r); const d = f - r.ahorro; const sh = cap ? (() => { const pc = FF.personCapacity(st, r.ym); const t = U.sum(Object.values(pc)); return ad.map(a => eur(t > 0 ? f * (pc[a.id] || 0) / t : f / 2, 0)).join(' / '); })() : '';
+    return '<tr><td>' + esc(U.monthLabel(r.ym)) + '</td><td class="r num">' + eur(r.ahorro, 0) + '</td><td class="r num"><b>' + eur(f, 0) + '</b></td><td class="r num ' + (Math.abs(d) < 10 ? 'dim' : (d > 0 ? 'pos' : 'neg')) + '">' + (Math.abs(d) < 10 ? '—' : (d > 0 ? '+' : '−') + eur(Math.abs(d), 0)) + '</td>' + (cap ? '<td class="r num">' + sh + (() => { const pc = FF.personCapacity(st, r.ym); const short = ad.filter(a => (pc.raw[a.id] || 0) < -0.5); return short.length ? '<div class="hint neg" style="margin:0;white-space:normal">⚠ a ' + short.map(a => esc(a.name) + ' le faltan ' + eur(-pc.raw[a.id], 0)).join(', ') + ' aunque no ahorre</div>' : ''; })() + '</td>' : '') + '</tr>'; }).join('');
+  return '<section class="panel"><h2>Ajustar el ahorro a lo que cabe</h2><p class="sub">Lo que tenemos previsto ahorrar cada mes frente a lo que cabe tras pagar los gastos y la hucha' + (cap ? ', dejando a cada uno al menos ' + eur(Number(st.settings.minLibre) || 0, 0) + ' libres. Cada uno ahorra lo que puede; los gastos siguen a medias' : '') + '.</p>' +
+    moreDetails('savfit', 'Ver mes a mes' + (any ? '' : ' (ya está ajustado)'), '<div class="tscroll"><table class="tbl compact keep"><thead><tr><th>Mes</th><th class="r">Previsto</th><th class="r">Cabe</th><th class="r">Diferencia</th>' + (cap ? '<th class="r">' + ad.map(a => esc(a.name)).join(' / ') + '</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>') +
+    (Role.user() ? '' : '<div class="row" style="margin-top:10px"><button class="btn small ' + (any ? 'primary' : '') + '" data-act="cap-apply">Ajustar el ahorro a lo que cabe</button><button class="btn small" data-act="cap-reset">Volver a lo habitual (' + eur(FF.savingsHabitual(st), 0) + ' al mes)</button></div>') + '<p class="hint">Sube o baja el ahorro de cada mes (redondeado a 10 €). Lo podéis cambiar a mano en cualquier mes. Los meses ya terminados no se tocan.</p></section>';
+}
 function savingsSplitHTML(ym) {
   const st = App.state; const ad = FF.adults(st); if (ad.length !== 2) return ''; const mode = st.settings.savingsSplit || 'mitad'; const sh = FF.savingsShare(st, ym); const p = FF.savingsPlan(st, ym);
   return '<div class="panel" style="margin-top:12px"><h3 style="margin:0 0 6px">De quién es el ahorro</h3><p class="sub">' + esc(ad[1].name) + ' hace las aportaciones desde su cuenta. Cada uno es dueño de su parte, y la de ' + esc(ad[0].name) + ' se le devuelve en la transferencia del mes.</p><div class="fgrid"><label class="field"><span>Reparto</span><select data-chg="sav-split">' + H.options(Object.entries(FF.SAV_SPLITS), mode) + '</select></label>' +
     (mode === 'pct' ? '<label class="field"><span>Parte que pone ' + esc(ad[0].name) + ' (%)</span><input type="text" inputmode="decimal" value="' + String(st.settings.savingsCarlesPct != null ? st.settings.savingsCarlesPct : 50).replace('.', ',') + '" data-chg="sav-pct"></label>' : '') + '</div>' +
-    '<p class="hint">En ' + esc(U.monthName(ym)) + ': de ' + eur(p.total, 0) + ', ' + ad.map(a => 'la parte de ' + esc(a.name) + ' es <b>' + eur(Math.round(p.total * (sh[a.id] || 0)), 0) + '</b> (' + U.pct(sh[a.id] || 0) + ')').join(' y ') + '.' + (mode === 'sueldo' ? ' Se reparte según los ingresos previstos de cada uno ese mes.' : '') + ' Se aplica a lo que aún no esté apuntado.</p></div>';
+    '<p class="hint">En ' + esc(U.monthName(ym)) + ': de ' + eur(p.total, 0) + ', ' + ad.map(a => 'la parte de ' + esc(a.name) + ' es <b>' + eur(Math.round(p.total * (sh[a.id] || 0)), 0) + '</b> (' + U.pct(sh[a.id] || 0) + ')').join(' y ') + '.' + (mode === 'sueldo' ? ' Se reparte según los ingresos previstos de cada uno ese mes.' : '') + (mode === 'capacidad' ? ' Cada uno ahorra según lo que le queda tras su mitad de los gastos y el mínimo libre (' + eur(Number(st.settings.minLibre) || 0, 0) + '): ' + ad.map(a => esc(a.name) + ' puede ' + eur((FF.personCapacity(st, ym)[a.id]) || 0, 0)).join(', ') + '. Los gastos siguen a medias.' : '') + ' Se aplica a lo que aún no esté apuntado.</p></div>';
 }
 A['sav-split'] = el => App.mutate(() => { App.state.settings.savingsSplit = el.value; }, 'Reparto del ahorro cambiado.');
 A['sav-pct'] = el => { const v = U.parseAmount(el.value); if (isNaN(v) || v < 0 || v > 100) { App.toast('Escribe un porcentaje entre 0 y 100.', 'bad'); App.render(); return; } App.mutate(() => { App.state.settings.savingsCarlesPct = U.round2(v); }, 'Reparto del ahorro cambiado.'); };
@@ -4059,7 +4082,7 @@ function savingsPlanCardHTML(extra) {
   const rows = cap.map(r => { const pl = FF.savingsPlan(st, r.ym); const g = r.objetivo; return '<tr><td data-label="Mes">' + esc(U.monthLabel(r.ym)) + (r.closed ? ' <span class="chip">terminado</span>' : '') + '</td><td data-label="Objetivo" class="r num"><b>' + (g != null ? eur(g, 0) : '—') + '</b></td><td data-label="Remunerada" class="r num">' + eur(pl.rem, 0) + '</td><td data-label="Cartera" class="r num">' + eur(pl.car, 0) + '</td><td data-label="Cabe ahorrar" class="r num ' + (g != null ? H.tone(r.capacidad - g) : '') + '">' + eur(r.capacidad, 0) + '</td><td class="r">' + (r.closed ? '' : '<button class="btn small" data-act="sav-edit" data-m="' + r.ym + '">Cambiar</button>') + '</td></tr>'; }).join('');
   return '<section class="panel"><div class="row" style="justify-content:space-between"><div><h2>Presupuesto de ahorro e inversión</h2><p class="sub">Lo que queremos ahorrar cada mes y a dónde va. Puedes cambiarlo a mano cuando quieras: un mes suelto o ese mes y los siguientes.</p></div>' + (closed ? '' : '<button class="btn primary" data-act="sav-edit" data-m="' + ym + '">Cambiar el ahorro de ' + esc(U.monthName(ym)) + '</button>') + '</div>' +
     '<div class="facts"><div><div class="k">Objetivo de ' + esc(U.monthShort(ym)) + '</div><div class="v">' + (goal != null ? eur(goal, 0) : '—') + '</div></div><div><div class="k">A la remunerada</div><div class="v">' + eur(p.rem, 0) + '</div></div><div><div class="k">A la cartera</div><div class="v">' + eur(p.car, 0) + '</div></div><div><div class="k">Aportado este mes</div><div class="v">' + eur(s.ahorro, 0) + '</div></div></div>' +
-    savingsSplitHTML(ym) +
+    savingsSplitHTML(ym) + savFitHTML(st, FF.forecast12(st, { to: U.addMonths(U.today().slice(0, 7), 12) }).rows) +
     '<details class="vmonth" data-valm="sav:table"' + ((App.valOpen['sav:table'] != null ? App.valOpen['sav:table'] : false) ? ' open' : '') + ' style="margin-top:12px"><summary><b>Los próximos 12 meses</b></summary><table class="tbl compact rtable"><thead><tr><th>Mes</th><th class="r">Objetivo</th><th class="r">Remunerada</th><th class="r">Cartera</th><th class="r">Cabe ahorrar</th><th></th></tr></thead><tbody>' + rows + '</tbody></table><p class="hint">«Cabe ahorrar» es lo que sobra tras pagar el presupuesto con los ingresos previstos. Más detalle en Mirar adelante.</p></details>' + (extra || '') + '</section>';
 }
 A['sav-edit'] = el => {
@@ -4259,7 +4282,8 @@ V.previsiones = () => {
     '<div><div class="k">Cabe ahorrar de media</div><div class="v">' + eur(avgCabe, 0) + '</div><div class="d">al mes, frente a ' + eur(U.sum(R, r => r.ahorro) / R.length, 0) + ' previstos</div></div>' +
     '<div><div class="k">Ahorrado en ' + esc(U.monthName(F.end.ym)) + '</div><div class="v">' + eur(F.end.ahorrado, 0) + '</div><div class="d">hoy ' + eur(F.start.rem + F.start.car, 0) + ' · remunerada y cartera, sin el efectivo (en Lo que tenemos sí cuenta)</div></div>' +
     '<div><div class="k">En la hucha en ' + esc(U.monthName(F.end.ym)) + '</div><div class="v ' + (F.end.hucha < -0.5 ? 'neg' : '') + '">' + eur(F.end.hucha, 0) + '</div><div class="d">' + (Math.min(...R.map(r => r.hucha)) < -0.5 ? '<span class="neg">en ' + R.filter(r => r.hucha < -0.5).map(r => esc(U.monthShort(r.ym))).join(', ') + ' no llega para los pagos</span>' : 'nunca baja de cero') + '</div></div></div>';
-  const msg = F.short.length ? '<div class="banner"><b>Con el ahorro previsto no salen las cuentas en ' + F.short.length + (F.short.length === 1 ? ' mes' : ' meses') + '</b> (' + F.short.map(r => esc(U.monthShort(r.ym))).join(', ') + '). Aquí se cuenta que esos meses solo se ahorra lo que cabe. Si queréis que el presupuesto lo refleje, ajustad el ahorro de cada mes a lo que cabe.' + '<div class="row"><button class="btn small primary" data-act="cap-apply">Ajustar el ahorro a lo que cabe</button><button class="btn small" data-act="cap-reset">Volver a lo habitual (' + eur(FF.savingsHabitual(st), 0) + ' al mes)</button></div></div>' : '<p class="hint">Todos los meses cabe el ahorro previsto.</p>';
+  const fit = savFitHTML(st, R);
+  const msg = fit + (F.short.length ? '<div class="banner"><b>Con el ahorro previsto no salen las cuentas en ' + F.short.length + (F.short.length === 1 ? ' mes' : ' meses') + '</b> (' + F.short.map(r => esc(U.monthShort(r.ym))).join(', ') + '). Aquí se cuenta que esos meses solo se ahorra lo que cabe. Si queréis que el presupuesto lo refleje, ajustad el ahorro de cada mes a lo que cabe (abajo).</div>' : '<p class="hint">Todos los meses cabe el ahorro previsto.</p>');
   const chart1 = '<section class="panel"><h2>Lo que cabe ahorrar y lo previsto</h2><p class="sub">Lo que queda después de los gastos y los pagos futuros, frente al ahorro que tenemos puesto.</p>' + Charts.groupedBars(lab, [{ name: 'Cabe ahorrar', color: '#3F8F6C', values: R.map(r => r.cabe) }, { name: 'Ahorro previsto', color: '#C8932A', values: R.map(r => r.ahorro) }], { label: 'Lo que cabe ahorrar', h: 230 }) + '</section>';
   const chart2 = '<section class="panel"><h2>Lo que tendremos</h2><p class="sub">Ahorrado (remunerada y cartera) y dinero en la hucha a final de cada mes.</p>' + Charts.line(lab, [{ name: 'Ahorrado', color: '#0F4C5C', values: R.map(r => r.ahorrado) }, { name: 'En la hucha', color: '#C8932A', values: R.map(r => r.hucha) }], { label: 'Lo que tendremos' }) + '</section>';
   const sg = v => (v < -0.5 ? '−' : '') + eur(Math.abs(v), 0);
@@ -4391,7 +4415,7 @@ A['ei-edit'] = el => {
 };
 A['ei-del'] = el => App.mutate(() => FF.removeExpectedIncome(App.state, el.dataset.id), 'Quitado.');
 
-A['cap-apply'] = () => { const st = App.state, P = App.prev; const rows = FF.forecast12(st, { to: P.to }).rows.filter(r => !r.current).map(r => ({ ym: r.ym, capacidad: r.cabe, closed: FF.isClosed(st, r.ym) })); App.confirm('Ajustar el objetivo de ahorro', 'El objetivo de cada mes del periodo pasará a ser lo que cabe tras pagar el presupuesto (redondeado a 10 €, nunca negativo). Podemos volver a cambiarlo cuando queráis.', () => App.mutate(() => { const n = FF.applySavingGoals(st, rows, 10); App.toast('Objetivo ajustado en ' + n + ' meses.'); }, null), { ok: 'Ajustar' }); };
+A['cap-apply'] = () => { const st = App.state, P = App.prev || {}; const rows = FF.forecast12(st, { to: P.to || U.addMonths(U.today().slice(0, 7), 12) }).rows.filter(r => !r.current).map(r => ({ ym: r.ym, capacidad: r.cabe, closed: FF.isClosed(st, r.ym) })); App.confirm('Ajustar el objetivo de ahorro', 'El objetivo de cada mes del periodo pasará a ser lo que cabe tras pagar el presupuesto (redondeado a 10 €, nunca negativo). Podemos volver a cambiarlo cuando queráis.', () => App.mutate(() => { const n = FF.applySavingGoals(st, rows, 10); App.toast('Objetivo ajustado en ' + n + ' meses.'); }, null), { ok: 'Ajustar' }); };
 A['cap-reset'] = () => { const st = App.state, P = App.prev; App.mutate(() => { FF.forecast12(st, { to: P.to }).rows.map(r => r.ym).forEach(m => { if (!FF.isClosed(st, m)) FF.resetSavingsPlan(st, m, 'solo'); }); }, 'Ahorro vuelto a lo habitual.'); };
 
 /* ===== Importar, ajustes, copias de seguridad ===== */
