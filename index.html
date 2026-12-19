@@ -1344,9 +1344,23 @@ FF.savingCapacity = (st, from, to) => U.monthRange(from, to).map(ym => {   // la
 /* ajusta el ahorro de cada mes a lo que cabe: cambia lo que se programa (no solo el objetivo) */
 FF.applySavingGoals = (st, rows, step) => {
   let n = 0; step = step || 10; const min = (st.settings.rule900 && st.settings.rule900.monthlyMin) || 0;
-  rows.forEach(r => { if (r.closed) return; let cap = r.capacidad; if ((st.settings.savingsSplit || 'mitad') === 'capacidad') { const pc = FF.personCapacity(st, r.ym); cap = Math.min(cap, U.sum(Object.values(pc))); } const total = Math.max(0, Math.floor(cap / step) * step); const car = Math.min(total, min); FF.setSavingsPlan(st, r.ym, { rem: total - car, car }, 'solo'); n++; });
+  rows.forEach(r => { if (r.closed) return; let cap = r.capacidad; if ((st.settings.savingsSplit || 'mitad') === 'capacidad') { const pc = FF.personCapacity(st, r.ym); cap = Math.min(cap, U.sum(Object.values(pc))); } const total = Math.max(0, Math.floor(cap / step) * step); r._auto = true; const car = Math.min(total, min); FF.setSavingsPlan(st, r.ym, { rem: total - car, car }, 'solo'); if (st.savingsByMonth[r.ym]) st.savingsByMonth[r.ym].auto = true; n++; });
   return n;
 };
+
+/* el ahorro que cabe en un mes con lo que entra (lo cobrado, si ya está apuntado), los gastos y la hucha; con «cada uno lo que puede», sin dejar a nadie en negativo */
+FF.fitSavingAmount = (st, ym, step) => { step = step || 10;
+  const entra = FF.incomeExpectedNow(st, ym, U.round2(FF.incomeForecast(st, ym, 'realista') || 0)); const mv = FF.monthBudgetView(st, ym, U.today()); const com = FF.commitments(st, ym, U.today());
+  const reserva = ym < (st.settings.provReservesFrom || '2026-12') ? mv.reservaReal : mv.reservaPlan; let cap = entra - (mv.gastosPlan + com.extraMes) - reserva;
+  if ((st.settings.savingsSplit || 'mitad') === 'capacidad') { const pc = FF.personCapacity(st, ym); cap = Math.min(cap, U.sum(Object.values(pc))); }
+  return Math.max(0, Math.floor(cap / step) * step); };
+FF.savingsContributed = (st, ym) => st.movements.some(m => m.month === ym && m.type === 'aportacion' && m.origen === 'flujo' && (() => { const a = FF.account(st, m.toAccountId); return a && !FF.isHucha(a) && !a.fund && !a.personal; })());
+/* los meses ajustados con «Ajustar el ahorro a lo que cabe» se recalculan solos si cambia lo que entra (o los gastos), mientras no se haya aportado el ahorro */
+FF.refreshAutoSavings = st => { const cur = U.today().slice(0, 7); const out = []; const min = (st.settings.rule900 && st.settings.rule900.monthlyMin) || 0;
+  Object.keys(st.savingsByMonth || {}).sort().forEach(ym => { const b = st.savingsByMonth[ym]; if (!b || !b.auto || ym < cur || FF.isClosed(st, ym) || FF.savingsContributed(st, ym)) return;
+    const prev = U.round2((Number(b.rem) || 0) + (Number(b.car) || 0)); const now = FF.fitSavingAmount(st, ym); if (Math.abs(now - prev) < 0.5) return;
+    const car = Math.min(now, min); st.savingsByMonth[ym] = { rem: U.round2(now - car), car, auto: true, note: { prev, now, at: U.today() } }; st.savingsGoal[ym] = now; out.push({ ym, prev, now }); });
+  return out; };
 
 /* ---------- presupuesto de ahorro e inversión de cada mes (cambiable a mano) ---------- */
 FF.SAV_IDS = ['rec_ahorro_rem_c', 'rec_ahorro_rem', 'rec_ahorro_car_c', 'rec_ahorro_car'];
@@ -2218,7 +2232,7 @@ FF.monthBudgetView = (st, ym, asOf) => {
    «Al empezar» es una foto del plan que la app guarda sola el primer día que se abre el mes. */
 FF.monthPlanNow = (st, ym, asOf) => {
   const mv = FF.monthBudgetView(st, ym, asOf); const com = FF.commitments(st, ym, asOf || U.today());
-  const entra = U.round2(FF.incomeForecast(st, ym, 'realista') || 0), gastos = U.round2(mv.gastosPlan + com.extraMes);
+  const entra = FF.incomeExpectedNow(st, ym, U.round2(FF.incomeForecast(st, ym, 'realista') || 0)), gastos = U.round2(mv.gastosPlan + com.extraMes);   /* si ya se ha cobrado, cuenta lo cobrado */
   const reserva = U.round2(ym < (st.settings.provReservesFrom || '2026-12') ? mv.reservaReal : mv.reservaPlan);   // antes de empezar con la hucha, solo cuenta lo apartado
   const g = FF.savingGoal(st, ym); const ahorro = U.round2(g != null ? g : 0);
   return { entra, gastos, reserva, ahorro, paraDania: 0, libre: U.round2(entra - gastos - reserva - ahorro) };
@@ -2860,7 +2874,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.19.14';
+const FF_APP_VERSION = '2026.12.20.1';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -2989,7 +3003,7 @@ App.monthOptions = function () {
 };
 App.mutate = function (fn, okMsg) {
   const before = JSON.stringify(App.state);
-  try { const r = fn(); App.save(); if (okMsg) App.toast(okMsg); App.render(); return r; }
+  try { const r = fn(); const ch = FF.refreshAutoSavings(App.state); App.save(); if (okMsg) App.toast(okMsg); if (ch.length) App.toast('Ahorro ajustado solo a lo que cabe: ' + ch.map(c => U.monthName(c.ym).replace(/ de \d{4}$/, '') + ' ' + U.eur(c.prev, 0) + ' → ' + U.eur(c.now, 0)).join(', ') + '.'); App.render(); return r; }
   catch (e) { App.state = JSON.parse(before); App.fail(e); App.render(); return null; }
 };
 
@@ -5043,7 +5057,7 @@ function monthStartItems(viewYm) {
     out.push(item('Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (T.lines.some(l => l.k === 'apoyo') ? ', y lo que ' + nm(T.lines.find(l => l.k === 'apoyo').apoyo.from) + ' asume' : '') + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : '')));
   } else if (!s1.done && netO && Math.abs(withPrev) >= 0.5) out.push(item('Transferencia de ' + nm(withPrev >= 0 ? M.b.id : M.a.id) + ' a ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Lo que la hucha debía a ' + nm(O) + ', compensado', Math.abs(withPrev), 'ms-trans', compNote));
   if (!s3.done && DP.XOl >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(DP.XOl, 2) + ' a ' + nm(O), 'Gastos cubiertos con la hucha para compensar a fin de mes. La transferencia entre vosotros ya está hecha, así que este va aparte.', eur(DP.XOl, 2), '<button class="btn small primary" data-act="comp-o" data-o="' + O + '">Hecho</button>'));
-  if (!s2.done && s2.amount >= 0.5) out.push(item(nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0), s2.amount, 'ms-ahorro'));
+  if (!s2.done && s2.amount >= 0.5) { const nb = ((st.savingsByMonth || {})[ym] || {}).note; out.push(item(nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0) + (nb ? ' · ajustado solo a lo que cabe con lo cobrado (antes ' + eur(nb.prev, 0) + ')' : ''), s2.amount, 'ms-ahorro')); }
   if (!s3.done && s3.amount >= 0.5) { const net = U.round2(s3.amount - XD - DP.XOh); const sub = 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : '') + ((XD + DP.XOh) >= 0.005 ? ', menos lo que la hucha os debía (' + eur(XD + DP.XOh, 2) + ')' : '');
     out.push(net >= 0 ? item(nm(D) + ' pasa el dinero a la hucha', sub, net, 'ms-hucha', compNote) : item('La hucha pasa ' + eur(-net, 2) + ' a ' + nm(D), sub + ': esta vez la hucha devuelve más de lo que recibe', -net, 'ms-hucha', compNote)); }
   /* si la aportación a la hucha de este mes ya está hecha, lo cubierto después se compensa el mes que viene (lo dice «Para compensar a fin de mes») */
