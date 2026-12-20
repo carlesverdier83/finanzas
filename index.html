@@ -975,10 +975,21 @@ FF.incomeForecast = (st, ym, scenario, opts) => {
   return t;
 };
 /* lo que entrará este mes: de quien ya ha cobrado cuenta lo cobrado (si fue algo menos, es lo que hay); de quien no, lo previsto */
+/* ingreso de una persona en un mes. Hasta el último día del mes anterior (cuando llegan las nóminas y prestaciones de ese mes) cuenta lo previsto,
+   aunque ya se haya apuntado algún cobro; desde ese día cuenta la suma de todo lo apuntado. Si no hay nada previsto, siempre lo apuntado. */
+FF.incomeCutoff = ym => { const p = U.addMonths(ym, -1); return p + '-' + String(U.daysInMonth(p)).padStart(2, '0'); };
+FF.incomeOf = (st, ym, pid, asOf) => {
+  asOf = asOf || U.today(); const r = st.movements.filter(m => m.type === 'ingreso' && (m.personId || '?') === pid && m.month === ym); const cobrado = U.round2(U.sum(r, m => m.amount));
+  const plan = FF.incomeForecastByMember(st, ym, 'realista')[pid]; const hasPlan = plan != null && st.incomePlan[ym] && st.incomePlan[ym][pid];
+  const real = !hasPlan || FF.isClosed(st, ym) || asOf >= FF.incomeCutoff(ym);
+  if (real) return { amount: r.length || !hasPlan ? cobrado : U.round2(plan || 0), cobrado, previsto: hasPlan ? U.round2(plan || 0) : null, real: true, n: r.length };
+  const extra = U.round2(U.sum(r.filter(m => !['nomina', 'prestacion'].includes(m.incomeKind)), m => m.amount));   /* lo que no es nómina ni prestación cuenta al llegar */
+  return { amount: U.round2((plan || 0) + extra), cobrado, previsto: U.round2(plan || 0), real: false, n: r.length };
+};
 FF.incomeExpectedNow = (st, ym, planTotal) => {
   const mm = st.incomePlan[ym] || {}; const inc = st.movements.filter(m => m.month === ym && m.type === 'ingreso'); const realBy = {}; inc.forEach(m => { const k = m.personId || '?'; realBy[k] = U.round2((realBy[k] || 0) + m.amount); });
   const planBy = FF.incomeForecastByMember(st, ym); let t = 0; const ids = new Set(Object.keys(planBy).concat(Object.keys(realBy)));
-  ids.forEach(id => { t += realBy[id] != null ? realBy[id] : (planBy[id] || 0); });
+  ids.forEach(id => { t += FF.incomeOf(st, ym, id).amount; });
   t += FF.expectedIncomeFor(st, ym, 'realista');
   return Object.keys(mm).length ? U.round2(t) : U.round2(Math.max(U.sum(inc, m => m.amount), planTotal || 0));
 };
@@ -1382,7 +1393,7 @@ FF.personCapacity = (st, ym) => {
   const ad = FF.adults(st); const out = {}; const raw = {}; if (ad.length !== 2) return out; const share = 0.5;
   const familiar = U.sum(st.subs.filter(x => !x.debt && x.liquidable !== false), x => FF.budgetVal(st, ym, x.id, 'current')) + FF.commitments(st, ym).extra;
   const fc = FF.incomeForecastByMember(st, ym, 'realista'); const minL = 0;   /* todo lo que cabe va al ahorro (da intereses): el mínimo libre solo sirve para avisar */
-  ad.forEach(a => { const r = st.movements.filter(m => m.type === 'ingreso' && m.personId === a.id && m.month === ym); const ing = r.length ? U.sum(r, m => m.amount) : (fc[a.id] || 0);
+  ad.forEach(a => { const ing = FF.incomeOf(st, ym, a.id).amount;
     const debt = FF.personalDebtFor(st, ym, a.id);
     const pers = Number((st.settings.personalBudget || {})[a.id]) || 0;
     out[a.id] = U.round2(Math.max(0, ing - familiar * share - debt - pers - minL)); raw[a.id] = U.round2(ing - familiar * share - debt - pers); });
@@ -2140,10 +2151,10 @@ FF.personalLiquidity = (st, ym, sim) => {
   const min = Number(st.settings.minLibre); const minV = isNaN(min) ? 200 : min;
   // lo que el mes se desvía del presupuesto (gastos reales, ingresos, pagos futuros) se reparte como los gastos familiares,
   // para que entre los dos sumen exactamente lo que Inicio dice que quedará libre
-  const base0 = {}; ad.forEach(a => { const r = real(a.id); const ing = r.length ? U.sum(r, m => m.amount) : (fc[a.id] || 0); base0[a.id] = ing - ((familiar - resBudget) * (shares[a.id] || 0) + resCost[a.id]) - burden[a.id] - debt[a.id]; });
+  const base0 = {}; ad.forEach(a => { const ing = FF.incomeOf(st, ym, a.id).amount; base0[a.id] = ing - ((familiar - resBudget) * (shares[a.id] || 0) + resCost[a.id]) - burden[a.id] - debt[a.id]; });
   const famLibre = FF.isLiveMonth(st, ym) ? FF.monthStatus(st, ym, U.today()).can : FF.monthOutlook(st, ym).acabar.libre; const desvio = famLibre - U.sum(Object.values(base0));   /* mes en curso: lo que aún podéis gastar, como en Inicio */
   const persons = ad.map(a => {
-    const r = real(a.id); const ingresos = r.length ? U.sum(r, m => m.amount) : (fc[a.id] || 0);
+    const r = real(a.id); const ingresos = FF.incomeOf(st, ym, a.id).amount;
     const familiarP = (familiar - resBudget) * (shares[a.id] || 0) + resCost[a.id]; const mesVa = desvio * (shares[a.id] || 0); const personales = Number((st.settings.personalBudget || {})[a.id]) || 0;
     const SUP = FF.supportFor(st, ym); const apoyo = SUP ? (SUP.to === a.id ? SUP.amount : (SUP.from === a.id ? -SUP.amount : 0)) : 0;
     let libre = ingresos - familiarP - burden[a.id] - debt[a.id] - personales + mesVa + apoyo;
@@ -2888,7 +2899,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.20.8';
+const FF_APP_VERSION = '2026.12.20.9';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
