@@ -1266,7 +1266,7 @@ FF.recurringAmount = (st, r, ym) => {
 };
 FF.debtOfSub = (st, s) => (s && s.debt) ? ((st.debts || []).find(x => x.id === s.id) || null) : null;
 /* cuota de una deuda personal que sale de la nómina del mes (desde enero de 2027, o si no hay hucha personal para ella): es de su dueño, no gasto familiar */
-FF.debtFromIncomeAt = (st, d, ym) => { const acc = st.accounts.find(a => a.personal && a.forDebt === d.id); return !acc || (!!(st.settings || {}).debtFromIncome && ym >= ((st.settings || {}).debtFromIncomeFrom || '2027-01')); };
+FF.debtFromIncomeAt = (st, d, ym) => { const acc = st.accounts.find(a => a.personal && a.forDebt === d.id); return !acc || (!!(st.settings || {}).debtFromIncome && ym >= ((st.settings || {}).debtFromIncomeFrom || '2026-12')); };
 FF.personalDebtFor = (st, ym, pid) => U.round2(U.sum(st.subs.filter(x => x.debt), x => { const d = FF.debtOfSub(st, x); return d && (!pid || d.ownerId === pid) && FF.debtFromIncomeAt(st, d, ym) ? (FF.budgetVal(st, ym, x.id, 'current') || 0) : 0; }));
 FF.debtAccount = (st, debtId) => (debtId && !(st.settings || {}).debtFromIncome) ? st.accounts.find(a => a.personal && a.forDebt === debtId) : null;   /* con «debtFromIncome» la cuota se paga cada mes con la nómina, no con la hucha personal */
 FF.buildFromRecurring = (st, r, ym, amount) => ({
@@ -1994,7 +1994,7 @@ FF.monthTasks = (st, ym, today) => {
   if (hasRem && !st.movements.some(m => m.type === 'rendimiento' && m.month === ym) && !(timing === 'actual' && day < 12)) needs.push('los intereses de la remunerada');
   if (hasInv || hasRem) add('valor', 'dinero', 'Apuntar el valor de la cartera y los intereses', needs.length ? 'Falta apuntar ' + needs.join(' y ') + '.' : 'Valor e intereses apuntados.', needs.length ? 'pendiente' : 'hecho', 'ahorro');
   // final de mes
-  if (sum.cuadre != null) { const ol = FF.monthOutlook(st, ym, today); if (ol.when === 'actual') { const MS = FF.monthStatus(st, ym, today); add('cuadre', 'final', 'Comprobar que salen las cuentas', MS.can >= -0.5 ? 'Salen: podéis gastar hasta ' + U.eur(Math.max(0, MS.spend), 0) + ' más sin pasaros del presupuesto' + (MS.extra >= 0.5 ? ', y sobrarán ' + U.eur(MS.extra, 0) + ' que entran sin presupuestar' : '') + '.' : 'Lleváis ' + U.eur(-MS.can, 0) + ' de más: si no se recupera, saldrá de la hucha a fin de mes.', MS.can >= -0.5 ? 'hecho' : 'pendiente', 'presupuesto'); }
+  if (sum.cuadre != null) { const ol = FF.monthOutlook(st, ym, today); if (ol.when === 'actual') { const MS = FF.monthStatus(st, ym, today); add('cuadre', 'final', 'Comprobar que salen las cuentas', MS.can >= -0.5 ? 'Salen: podéis gastar hasta ' + U.eur(Math.max(0, MS.spend), 0) + ' más sin pasaros del presupuesto' + (MS.extra >= 5 ? ', y sobrarán ' + U.eur(MS.extra, 0) + ' que entran sin presupuestar' : '') + '.' : 'Lleváis ' + U.eur(-MS.can, 0) + ' de más: si no se recupera, saldrá de la hucha a fin de mes.', MS.can >= -0.5 ? 'hecho' : 'pendiente', 'presupuesto'); }
     else { const lb = ol.when === 'futuro' ? ol.plan.libre : ol.acabar.libre; add('cuadre', 'final', 'Comprobar que salen las cuentas', lb >= -0.005 ? 'Salen: ' + (ol.when === 'pasado' ? 'sobraron ' : 'sobrarán ') + U.eur(lb) + '.' : 'No salen: ' + (ol.when === 'pasado' ? 'faltaron ' : 'faltarán ') + U.eur(-lb) + '.', lb >= -0.005 ? 'hecho' : 'pendiente', 'presupuesto'); } }
   const cc = FF.closeChecks(st, ym); const issues = cc.issues.filter(i => i.level !== 'info').map(i => i.text);
   add('cerrar', 'final', 'Dar el mes por terminado', closed ? 'Mes terminado.' : (timing === 'pasado' ? 'Este mes ya ha pasado: revisadlo y dalo por terminado.' + (issues.length ? ' ' + issues.join(' ') : '') : 'Se cierra a final de mes, cuando esté todo apuntado.'), closed ? 'hecho' : (timing === 'pasado' ? 'pendiente' : 'futuro'), 'presupuesto', closed ? {} : { action: 'close-month', actionLabel: 'Dar el mes por terminado' });
@@ -2260,7 +2260,7 @@ FF.monthOutlook = (st, ym, asOf) => {
   acabar.paraDania = acabar.paraDania || 0; acabar.deudas = when === 'futuro' ? (plan.deudas || 0) : FF.personalDebtFor(st, ym);
   acabar.libre = U.round2(acabar.entra - acabar.gastos - acabar.reserva - acabar.ahorro - acabar.paraDania - acabar.deudas);
   let inicial = (st.monthPlans || {})[ym] || null;
-  if (inicial && inicial.subs && !inicial.noDebt) { const dd = U.round2(U.sum(st.subs.filter(x => x.debt), x => Number(inicial.subs[x.id]) || 0)); if (dd >= 0.005) inicial = Object.assign({}, inicial, { gastos: U.round2(inicial.gastos - dd), libre: U.round2(inicial.libre + dd) }); }   /* planes guardados antes: la cuota de la deuda no es gasto familiar */
+  if (inicial && inicial.subs && !inicial.noDebt) { const dd = U.round2(U.sum(st.subs.filter(x => x.debt), x => Number(inicial.subs[x.id]) || 0)); if (dd >= 0.005) { const fromInc = FF.personalDebtFor(st, ym); inicial = Object.assign({}, inicial, { gastos: U.round2(inicial.gastos - dd), deudas: fromInc, libre: U.round2(inicial.libre + dd - fromInc) }); } }   /* la cuota sale de los gastos familiares; si se paga con la nómina, pasa a «deudas» y lo libre no cambia */   /* planes guardados antes: la cuota de la deuda no es gasto familiar */
   const base = inicial || plan;
   const dif = { entra: U.round2(acabar.entra - base.entra), gastos: U.round2(acabar.gastos - base.gastos), reserva: U.round2(acabar.reserva - base.reserva), ahorro: U.round2(acabar.ahorro - base.ahorro), paraDania: U.round2(acabar.paraDania - (base.paraDania || 0)), libre: U.round2(acabar.libre - base.libre) };
   // qué explica la diferencia: cada línea con su efecto en lo que queda libre
@@ -2879,7 +2879,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.20.4';
+const FF_APP_VERSION = '2026.12.20.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4202,7 +4202,7 @@ function budgetNowHTML(st, ym) {   // mes en curso: previsto, hecho y lo que que
   const q = (prev, done, labelLeft, over) => { const d = U.round2(prev - done); return Math.abs(d) < 0.5 ? '<span class="dim">—</span>' : (d > 0 ? eur(d, 0) + (labelLeft ? ' <small class="dim">' + labelLeft + '</small>' : '') : '<span class="neg">' + eur(-d, 0) + ' ' + (over || 'de más') + '</span>'); };
   const row = (label, prev, done, lq, over, strong) => '<tr' + (strong ? ' class="tot"' : '') + '><td>' + label + '</td><td class="r num">' + eur(prev, 0) + '</td><td class="r num">' + eur(done, 0) + '</td><td class="r num">' + (strong ? '<b>' : '') + q(prev, done, lq, over) + (strong ? '</b>' : '') + '</td></tr>';
   const SM = monthStatusMsg(st, ym, today, MS); const can = MS.can;
-  const sp = MS.spend; const head = sp >= 0.5 ? '<b>Podéis gastar hasta ' + eur(sp, 0) + ' más sin pasaros del presupuesto</b> (quedan ' + eur(MS.queda, 0) + (MS.sure >= 0.5 ? ' − ' + eur(MS.sure, 0) + ' de pagos seguros' : '') + (MS.margin <= -0.5 ? ' − ' + eur(-MS.margin, 0) + ' que faltan entre lo que entra y lo que se aparta' : '') + '). ' + (MS.extra >= 0.5 ? 'Además entran ' + eur(MS.extra, 0) + ' sin presupuestar: irán a la hucha con lo que no gastéis. ' : '') : (can >= -0.5 ? '<b>Os habéis pasado ' + eur(-sp, 0) + ' del presupuesto</b>, pero lo cubre el dinero que entra sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha. ' : '<b>Lleváis ' + eur(-can, 0) + ' más de lo que daba el mes.</b> ');
+  const sp = MS.spend; const head = sp >= 0.5 ? '<b>Podéis gastar hasta ' + eur(sp, 0) + ' más sin pasaros del presupuesto</b> (quedan ' + eur(MS.queda, 0) + (MS.sure >= 0.5 ? ' − ' + eur(MS.sure, 0) + ' de pagos seguros' : '') + (MS.margin <= -0.5 ? ' − ' + eur(-MS.margin, 0) + ' que faltan entre lo que entra y lo que se aparta' : '') + '). ' + (MS.extra >= 5 ? 'Además entran ' + eur(MS.extra, 0) + ' sin presupuestar: irán a la hucha con lo que no gastéis. ' : '') : (can >= -0.5 ? '<b>Os habéis pasado ' + eur(-sp, 0) + ' del presupuesto</b>, pero lo cubre el dinero que entra sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha. ' : '<b>Lleváis ' + eur(-can, 0) + ' más de lo que daba el mes.</b> ');
   const sm0 = FF.monthSummary(st, ym); const notes = [];
   if (MS.pend >= 0.5) notes.push('En «Gastado» no entran ' + eur(MS.pend, 0) + ' pendientes de cubrir con la hucha');
   if (sm0.pagadoDesdeHucha > 0.5) notes.push('cubierto ya por la hucha: ' + eur(sm0.pagadoDesdeHucha, 0));
@@ -4213,7 +4213,7 @@ function budgetNowHTML(st, ym) {   // mes en curso: previsto, hecho y lo que que
     row('<b>Gastos del mes</b>', MS.previsto, MS.gastado, '', 'de más', true) +
     row('A la hucha', B.reserva, v.reservaReal || 0, 'por apartar') +
     row('Ahorro e inversión' + ' <button class="linkbtn" data-act="sav-edit" data-m="' + ym + '">cambiar</button>', B.ahorro, ahorroReal, 'por aportar') +
-    '</tbody></table></div><div class="hline ' + (sp >= 0.5 || can >= -0.5 ? 'ok' : SM.tone) + '">' + head + (sp >= 0.5 || can >= -0.5 ? (sp >= 0.5 && MS.extra < 0.5 ? 'Lo que no gastéis irá a la hucha a fin de mes.' : '') : SM.msg) + '</div>' + (notes.length ? '<p class="hint" style="margin:8px 0 0">' + notes.join(' · ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') + '</section>';
+    '</tbody></table></div><div class="hline ' + (sp >= 0.5 || can >= -0.5 ? 'ok' : SM.tone) + '">' + head + (sp >= 0.5 || can >= -0.5 ? (sp >= 0.5 && MS.extra < 5 ? 'Lo que no gastéis irá a la hucha a fin de mes.' : '') : SM.msg) + '</div>' + (notes.length ? '<p class="hint" style="margin:8px 0 0">' + notes.join(' · ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') + '</section>';
 }
 function budgetAccountHTML(rows, s, ym, closed) {
   { const cur = U.today().slice(0, 7); const lastNight = ym === cur && Number(U.today().slice(8, 10)) === U.daysInMonth(cur); if (ym === cur && !closed && !lastNight) return budgetNowHTML(st0(), ym); }
@@ -5360,7 +5360,7 @@ function heroSimple(st, ym, today, libre, cv) {   // mes en curso: cuánto se pu
   const sp = MS.spend;
   if (sp >= 0.5) {
     head = mName + ': podéis gastar hasta'; big = eur(sp, 0); sub = 'más sin pasaros del presupuesto · unos ' + eur(sp / daysLeft, 0) + ' al día hasta el ' + U.daysInMonth(ym);
-    msg = 'Lo que no gastéis irá a la hucha a fin de mes' + (MS.extra >= 0.5 ? ', junto con ' + eur(MS.extra, 0) + ' que entran este mes sin presupuestar' : '') + '.' + (ref ? ' Como referencia, a vuestro ritmo habitual en ' + esc(ref.name) + ' gastaríais unos ' + eur(ref.pace - ref.norm, 0) + ' más.' : '');
+    msg = 'Lo que no gastéis irá a la hucha a fin de mes' + (MS.extra >= 5 ? ', junto con ' + eur(MS.extra, 0) + ' que entran este mes sin presupuestar' : '') + '.' + (ref ? ' Como referencia, a vuestro ritmo habitual en ' + esc(ref.name) + ' gastaríais unos ' + eur(ref.pace - ref.norm, 0) + ' más.' : '');
   } else if (can >= -0.5) { tone = 'ok'; head = mName + ': os habéis pasado del presupuesto'; big = eur(-sp, 0); sub = 'contando los pagos seguros que faltan'; msg = 'Lo cubre el dinero que entra este mes sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha.'; }
   else { head = mName + ': lleváis más de lo que daba el mes'; big = eur(-can, 0); sub = 'de más' + (sure >= 0.5 ? ', contando los pagos seguros que faltan' : ''); }
   return '<section class="panel hero ' + tone + '"><div class="k">' + head + '</div><div class="herov num">' + big + '</div><div class="d">' + sub + '</div>' +
