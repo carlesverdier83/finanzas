@@ -292,6 +292,14 @@ input[data-chg="mem-name"]{min-width:9em}
 .mobonly{display:none}@media (max-width:520px){.mobonly{display:block}}
 .srow b.warn{color:var(--warn)}
 .compsum{margin:0 0 10px}.compsum .vmonth{margin-top:8px!important}.compsum.warn .vmonth>summary{color:var(--warn)}
+
+/* las notas bajo una cifra sí pueden partir línea (antes se salían por la derecha en el móvil) */
+.num .hint,.sv .hint,.num small,.sv small{white-space:normal;overflow-wrap:anywhere}
+/* «Así va»: las frases de la columna «Queda» parten línea en pantallas estrechas */
+.cuenta td.num span.neg,.cuenta td.num span.pos,.cuenta td.num small{white-space:normal}
+.inccell{text-align:right}.inccell .chip{margin:2px 0}
+/* en pantallas muy estrechas, los movimientos de una cuenta no deben empujar la página */
+@media (max-width:360px){.ccmov{font-size:13px}.ccmov td,.ccmov th{padding-left:4px;padding-right:4px}}
 </style>
 </head>
 <body>
@@ -467,8 +475,11 @@ U.monthName = ym => MONTHS[Number(ym.slice(5, 7)) - 1] + ' de ' + ym.slice(0, 4)
 U.monthLabel = ym => MONTHS[Number(ym.slice(5, 7)) - 1][0].toUpperCase() + MONTHS[Number(ym.slice(5, 7)) - 1].slice(1) + ' ' + ym.slice(0, 4);
 U.monthShort = ym => MSHORT[Number(ym.slice(5, 7)) - 1];
 U.dateEs = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
-const nf = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null;
-const nf0 = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }) : null;
+/* formato español con punto de miles también en las cifras de 4 dígitos (el navegador no los agrupa: «1040» → «1.040») */
+const nfFmt = (dec) => { const f = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: false }) : null;
+  return { format: n => { const t = f ? f.format(n) : Number(n).toFixed(dec).replace('.', ','); const m = t.match(/^(-?)(\d+)(,\d+)?$/); return m ? m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (m[3] || '') : t; } }; };
+const nf = nfFmt(2);
+const nf0 = nfFmt(0);
 U.eur = (n, dec) => {
   if (n == null || isNaN(n)) return '—';
   if (Math.abs(n) < (dec === 0 ? 0.5 : 0.005)) n = 0;
@@ -527,7 +538,9 @@ FF.isClosed = (st, ym) => st.closed.includes(ym);
 FF.isSpend = m => m.type === 'gasto' || m.type === 'cuota_deuda';
 FF.canPay = a => !!a && (a.type === 'corriente' || a.type === 'efectivo' || (!!a.fund && !['inversion', 'remunerada'].includes(a.type)));
 FF.payAccount = (st, m) => FF.account(st, m.accountId) || st.accounts.find(a => a.type === 'corriente' && a.owner === m.personId) || null;
-FF.paidFromSavings = (st, m) => { const a = FF.account(st, m.accountId); return !!(a && FF.isPool(a) && !FF.isHucha(a) && !a.fund); };
+/* efectivo de bolsillo: desde su fecha deja de ser ahorro y se usa como una cuenta corriente (lo pagado con él es gasto del mes) */
+FF.isPocket = (a, date) => !!(a && a.pocketFrom && (date || U.today()) >= a.pocketFrom);
+FF.paidFromSavings = (st, m) => { const a = FF.account(st, m.accountId); return !!(a && FF.isPool(a) && !FF.isHucha(a) && !a.fund && !FF.isPocket(a, m.date)); };
 FF.signedSpend = m => FF.isSpend(m) ? m.amount : (m.type === 'devolucion' ? -m.amount : 0);
 FF.defaultSplit = (st, acc) => (acc && acc.defaultSplit) ? acc.defaultSplit : { carles: 0.5, mariona: 0.5 };
 
@@ -644,7 +657,7 @@ FF.netWorth = (st, asOf) => {
   st.accounts.forEach(a => {
     const P = pools[a.id]; if (!P) return;
     if (a.fund) { funds += P.value; byAccount.push({ id: a.id, name: a.name, value: P.value, fund: true, owners: P.owners }); return; }
-    if (a.includeNetWorth === false) return;
+    if (a.includeNetWorth === false || FF.isPocket(a, asOf)) return;
     financial += P.value;
     byAccount.push({ id: a.id, name: a.name, type: a.type, value: P.value, owners: P.owners, contrib: P.contribTotal, gain: P.gain });
     for (const k in P.owners) byMember[k] = (byMember[k] || 0) + P.owners[k];
@@ -1863,7 +1876,12 @@ FF.migrateDaniaRem = s => {
   const first = (s.movements || []).filter(m => m.toAccountId === a.id).map(m => m.date).sort()[0] || '2026-12-03';
   Object.assign(a, { type: 'remunerada', name: 'Cuenta remunerada de Dània', purpose: 'Dinero de Dània que da intereses (aún no está en una cartera)', rate: 2.5, rateHistory: [{ from: first, tae: 2.5 }] });
 };
-FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); FF.migrateDic20(s); FF.migrateIntereses(s); FF.migrateDaniaRem(s); if (s.settings && !s.settings.debtFromIncomeSet) { s.settings.debtFromIncome = true; s.settings.debtFromIncomeSet = true; } if (s.settings && !s.settings.savSplitCap) { s.settings.savingsSplit = 'capacidad'; s.settings.savSplitCap = true; } if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
+FF.migratePocket = s => {
+  const S = s.settings || {}; if (S.fix2612e) return; S.fix2612e = true;
+  const a = (s.accounts || []).find(x => x.id === 'efectivo' && x.type === 'efectivo' && !x.fund); if (!a) return;
+  Object.assign(a, { name: 'Efectivo de Carles', owner: 'carles', defaultSplit: { carles: 1 }, pocketFrom: '2026-12-22', purpose: 'Dinero de bolsillo de Carles: desde el 22/12/2026 no es ahorro; lo pagado con él es gasto del mes' });
+};
+FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); FF.migrateDic20(s); FF.migrateIntereses(s); FF.migrateDaniaRem(s); FF.migratePocket(s); if (s.settings && !s.settings.debtFromIncomeSet) { s.settings.debtFromIncome = true; s.settings.debtFromIncomeSet = true; } if (s.settings && !s.settings.savSplitCap) { s.settings.savingsSplit = 'capacidad'; s.settings.savSplitCap = true; } if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
 
 /* ---------- propuesta de presupuesto ---------- */
 FF.trendBase = (st, subId, asOf, n) => {
@@ -2441,13 +2459,16 @@ FF.ccMonthEnd = (st, acc, asOf) => {
   /* lo que os debéis entre vosotros no se cuenta: se va compensando con los meses, no se transfiere cada mes */
   return { now: b.value, pending: pend, end: U.round2(b.value + U.sum(pend, x => x.amount)), month: ym };
 };
-FF.accKind = a => !a ? null : (a.fund ? 'dania' : (FF.isHucha(a) ? 'hucha' : (a.type === 'corriente' ? 'personal' : (FF.isPool(a) ? 'ahorro' : 'otro'))));
+FF.accKind = a => !a ? null : (a.fund ? 'dania' : (FF.isHucha(a) ? 'hucha' : (a.type === 'corriente' || FF.isPocket(a) ? 'personal' : (FF.isPool(a) ? 'ahorro' : 'otro'))));
 FF.planMove = (st, o) => {
   const from = FF.account(st, o.from), to = FF.account(st, o.to); const amt = U.round2(Number(o.amount) || 0); const date = o.date || U.today(); const ym = date.slice(0, 7);
   const kf = FF.accKind(from), kt = FF.accKind(to); const nm = id => FF.memberName(st, id); const E = U.eur(amt, 2); const ad = FF.adults(st);
   const res = { ok: false, text: '', warn: '', movs: [] }; if (!from || !to || from.id === to.id) { res.text = 'Elige dos cuentas distintas.'; return res; } if (!(amt > 0)) { res.text = 'Escribe el importe.'; return res; }
   const desc = o.desc && o.desc.trim(); res.ok = true;
-  if (kf === 'personal' && kt === 'personal') {
+  if (kf === 'personal' && kt === 'personal' && from.owner === to.owner) {   /* entre cuentas de la misma persona (p. ej. sacar efectivo del cajero) */
+    res.movs.push({ type: 'transferencia', date, amount: amt, accountId: from.id, toAccountId: to.id, personId: from.owner, desc: desc || (FF.isPocket(to) ? 'Sacar efectivo' : 'De ' + from.name + ' a ' + to.name) });
+    res.text = 'Dinero de ' + nm(from.owner) + ' de una cuenta suya a otra: no es gasto ni ahorro.';
+  } else if (kf === 'personal' && kt === 'personal') {
     res.movs.push({ type: 'liquidacion', date, amount: amt, fromMember: from.owner, toMember: to.owner, personId: from.owner, desc: desc || 'Pago entre nosotros' });
     res.text = nm(from.owner) + ' le pasa ' + E + ' a ' + nm(to.owner) + ': es un pago entre vosotros y baja lo que os debéis.';
   } else if (kf === 'personal' && kt === 'ahorro' && to.personal) {
@@ -2933,7 +2954,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.22.2';
+const FF_APP_VERSION = '2026.12.22.4';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4064,7 +4085,7 @@ A['acc-del'] = el => { const st = App.state; App.closeModal(); App.mutate(() => 
 /* ---------- ahorro e inversión ---------- */
 V.ahorro = () => {
   const st = App.state, today = U.today(), ym = App.ym; const asOf = asOfFor(ym); const nw = FF.netWorth(st, asOf); const r9 = FF.rule900(st, ym, today);
-  const accs = st.accounts.filter(a => ['remunerada', 'inversion', 'ahorro', 'efectivo'].includes(a.type) && !a.fund);
+  const accs = st.accounts.filter(a => ['remunerada', 'inversion', 'ahorro', 'efectivo'].includes(a.type) && !a.fund && !FF.isPocket(a));
   const cards = accs.map(a => {
     const P = nw.pools[a.id]; if (!P) return '';
     const pts = P.series.filter((x, i, arr) => i === arr.length - 1 || x.date !== arr[i + 1].date); const ds = a.type === 'inversion' ? FF.dailySeries(st, a.id, asOf) : [];
@@ -4160,9 +4181,9 @@ function savFitHTML(st, R) {   // el ahorro previsto frente a lo que cabe, mes a
   const fitOf = r => { let c = r.cabe; if (cap && ad.length === 2) { const pc = FF.personCapacity(st, r.ym); c = Math.min(c, U.sum(Object.values(pc))); } return Math.max(0, Math.floor(c / 10) * 10); };
   const any = rows.some(r => Math.abs(fitOf(r) - r.ahorro) >= 10);
   const body = rows.map(r => { const f = fitOf(r); const d = f - r.ahorro; const sh = cap ? (() => { const pc = FF.personCapacity(st, r.ym); const t = U.sum(Object.values(pc)); return ad.map(a => eur(t > 0 ? f * (pc[a.id] || 0) / t : f / 2, 0)).join(' / '); })() : '';
-    return '<tr><td>' + esc(U.monthLabel(r.ym)) + '</td><td class="r num">' + eur(r.ahorro, 0) + '</td><td class="r num"><b>' + eur(f, 0) + '</b></td><td class="r num ' + (Math.abs(d) < 10 ? 'dim' : (d > 0 ? 'pos' : 'neg')) + '">' + (Math.abs(d) < 10 ? '—' : (d > 0 ? '+' : '−') + eur(Math.abs(d), 0)) + '</td>' + (cap ? '<td class="r num">' + sh + (() => { const pc = FF.personCapacity(st, r.ym); const S = pc.support; if (S) return '<div class="hint" style="margin:0;white-space:normal">' + esc(FF.memberName(st, S.from)) + ' asume ' + eur(S.amount, 0) + ' que no le llegan a ' + esc(FF.memberName(st, S.to)) + (S.rest >= 0.5 ? '; <span class="neg">aún faltan ' + eur(S.rest, 0) + '</span>' : '') + '</div>'; const short = ad.filter(a => (pc.raw[a.id] || 0) < -0.5); return short.length ? '<div class="hint neg" style="margin:0;white-space:normal">⚠ a ' + short.map(a => esc(a.name) + ' le faltan ' + eur(-pc.raw[a.id], 0)).join(', ') + '</div>' : ''; })() + '</td>' : '') + '</tr>'; }).join('');
+    return '<tr><td data-label="" style="font-weight:600">' + esc(U.monthLabel(r.ym)) + '</td><td data-label="Previsto" class="r num">' + eur(r.ahorro, 0) + '</td><td data-label="Cabe" class="r num"><b>' + eur(f, 0) + '</b></td><td data-label="Diferencia" class="r num ' + (Math.abs(d) < 10 ? 'dim' : (d > 0 ? 'pos' : 'neg')) + '">' + (Math.abs(d) < 10 ? '—' : (d > 0 ? '+' : '−') + eur(Math.abs(d), 0)) + '</td>' + (cap ? '<td data-label="' + ad.map(a => esc(a.name)).join(' / ') + '" class="r num"><div>' + sh + (() => { const pc = FF.personCapacity(st, r.ym); const S = pc.support; if (S) return '<div class="hint" style="margin:0;white-space:normal">' + esc(FF.memberName(st, S.from)) + ' asume ' + eur(S.amount, 0) + ' que no le llegan a ' + esc(FF.memberName(st, S.to)) + (S.rest >= 0.5 ? '; <span class="neg">aún faltan ' + eur(S.rest, 0) + '</span>' : '') + '</div>'; const short = ad.filter(a => (pc.raw[a.id] || 0) < -0.5); return short.length ? '<div class="hint neg" style="margin:0;white-space:normal">⚠ a ' + short.map(a => esc(a.name) + ' le faltan ' + eur(-pc.raw[a.id], 0)).join(', ') + '</div>' : ''; })() + '</div></td>' : '') + '</tr>'; }).join('');
   return '<section class="panel"><h2>Ajustar el ahorro a lo que cabe</h2><p class="sub">Lo que tenemos previsto ahorrar cada mes frente a lo que cabe tras pagar los gastos y la hucha' + (cap ? '. Cada uno ahorra todo lo que puede (como mucho sobran 10 € entre los dos, por el redondeo); los gastos siguen a medias' : '') + '.</p>' +
-    moreDetails('savfit', 'Ver mes a mes' + (any ? '' : ' (ya está ajustado)'), '<div class="tscroll"><table class="tbl compact keep"><thead><tr><th>Mes</th><th class="r">Previsto</th><th class="r">Cabe</th><th class="r">Diferencia</th>' + (cap ? '<th class="r">' + ad.map(a => esc(a.name)).join(' / ') + '</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>') +
+    moreDetails('savfit', 'Ver mes a mes' + (any ? '' : ' (ya está ajustado)'), '<div class="tscroll"><table class="tbl compact rtable"><thead><tr><th>Mes</th><th class="r">Previsto</th><th class="r">Cabe</th><th class="r">Diferencia</th>' + (cap ? '<th class="r">' + ad.map(a => esc(a.name)).join(' / ') + '</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>') +
     (Role.user() ? '' : '<div class="row" style="margin-top:10px"><button class="btn small ' + (any ? 'primary' : '') + '" data-act="cap-apply">Ajustar el ahorro a lo que cabe</button></div>') + '<p class="hint">Sube o baja el ahorro de cada mes (redondeado a 10 €). Lo podéis cambiar a mano en cualquier mes. Los meses ya terminados no se tocan.</p></section>';
 }
 function savingsSplitHTML(ym) {
@@ -4240,7 +4261,7 @@ V.liquidez = () => {
   const ban = supB + (bad.length ? '<div class="banner bad"><b>' + bad.map(p => esc(p.name)).join(' y ') + (bad.length > 1 ? ' no les llega' : ' no le llega') + ' el dinero en ' + esc(U.monthName(ym)) + '</b> con el reparto actual: ' + bad.map(p => esc(p.name) + ' ' + eur(p.libre, 0)).join(' · ') + '. El reparto 50/50 de los gastos no se toca; lo que sí se puede mover es el ahorro, que se aporta según la capacidad de cada uno' + (() => { const o = base.persons.find(x => !bad.includes(x)); const need = U.round2(-U.sum(bad, x => x.libre)); return o && o.libre >= need ? ': por ejemplo, que ' + esc(o.name) + ' ponga ' + eur(Math.ceil(need / 10) * 10, 0) + ' más de su parte del ahorro (le seguirían quedando ' + eur(o.libre - Math.ceil(need / 10) * 10, 0) + ')' : ''; })() + '. <a href="#liq-sim">Probadlo en el simulador</a>; no cambia nada hasta que lo decidáis.</div>' : (warn.length ? '<div class="banner"><b>' + warn.map(p => esc(p.name)).join(' y ') + '</b> queda por debajo del mínimo de ' + eur(base.min, 0) + ' libres en ' + esc(U.monthName(ym)) + '.</div>' : ''));
   const months = U.monthRange(ym, U.addMonths(ym, 11)).map(m => ({ m, l: FF.personalLiquidity(st, m) })).filter(x => x.l);
   const tone = e => e === 'bad' ? 'neg' : (e === 'warn' ? 'warnt' : 'pos');
-  const tracked = st.accounts.filter(a => a.track); const ccH = tracked.length ? '<section class="panel"><h2>Saldo de las cuentas personales</h2><p class="sub">Tu dinero real: lo que hay hoy en la cuenta y lo que quedará a final de mes después de los pagos que faltan y de tu parte de lo que queda por gastar.' + (st.accounts.some(a => a.personal && a.forDebt && FF.debtAccount(st, a.forDebt)) ? ' Si una hucha personal está reservada para una deuda, sus cuotas salen de ella.' : '') + ' Lo que os debéis entre vosotros no cuenta aquí: se compensa con los meses.</p><div class="facts">' + tracked.map(a => { const e = FF.ccMonthEnd(st, a); return '<div><div class="k">' + esc(a.name) + ' · hoy</div><div class="v">' + eur(e.now, 0) + '</div><div class="d">Disponible a final de ' + esc(U.monthShort(e.month)) + ': <b class="' + (e.end < 0 ? 'neg' : 'pos') + '">' + eur(e.end, 0) + '</b>' + (e.pending.length ? '<br>' + e.pending.map(x => esc(x.desc) + ' ' + (x.amount > 0 ? '+' : '−') + eur(Math.abs(x.amount), 0)).join(' · ') : '') + '</div></div>'; }).join('') + st.accounts.filter(a => a.personal && !a.fund).map(h => { const P = FF.computePools(st)[h.id]; return P ? '<div><div class="k">' + esc(h.name) + '</div><div class="v">' + eur(P.value, 0) + '</div><div class="d">' + (h.forDebt && FF.debtAccount(st, h.forDebt) ? (function () { const d = (st.debts || []).find(x => x.id === h.forDebt); const left = FF.totalDebt(st, U.today()) || 0; return 'reservada para ' + esc(d ? d.name : 'la deuda') + (P.value >= left - 0.5 ? ': la cubre entera' : ': faltan ' + eur(left - P.value, 0)); })() : (h.min ? (P.value >= h.min ? 'mínimo de ' + eur(h.min, 0) + ' cubierto' : 'faltan ' + eur(h.min - P.value, 0) + ' para el mínimo') : 'ahorro personal')) + '</div></div>' : ''; }).join('') + '</div></section>' : '';
+  const tracked = st.accounts.filter(a => a.track); const ccH = tracked.length ? '<section class="panel"><h2>Saldo de las cuentas personales</h2><p class="sub">Tu dinero real: lo que hay hoy en la cuenta y lo que quedará a final de mes después de los pagos que faltan y de tu parte de lo que queda por gastar.' + (st.accounts.some(a => a.personal && a.forDebt && FF.debtAccount(st, a.forDebt)) ? ' Si una hucha personal está reservada para una deuda, sus cuotas salen de ella.' : '') + ' Lo que os debéis entre vosotros no cuenta aquí: se compensa con los meses.</p><div class="facts">' + tracked.map(a => { const e = FF.ccMonthEnd(st, a); return '<div><div class="k">' + esc(a.name) + ' · hoy</div><div class="v">' + eur(e.now, 0) + '</div><div class="d">Disponible a final de ' + esc(U.monthShort(e.month)) + ': <b class="' + (e.end < 0 ? 'neg' : 'pos') + '">' + eur(e.end, 0) + '</b>' + (e.pending.length ? '<br>' + e.pending.map(x => esc(x.desc) + ' ' + (x.amount > 0 ? '+' : '−') + eur(Math.abs(x.amount), 0)).join(' · ') : '') + '</div></div>'; }).join('') + st.accounts.filter(a => FF.isPocket(a)).map(h => { const P = FF.computePools(st)[h.id]; return P ? '<div><div class="k">' + esc(h.name) + ' · hoy</div><div class="v">' + eur(P.value, 0) + '</div><div class="d">para gastar, como la cuenta corriente</div></div>' : ''; }).join('') + st.accounts.filter(a => a.personal && !a.fund).map(h => { const P = FF.computePools(st)[h.id]; return P ? '<div><div class="k">' + esc(h.name) + '</div><div class="v">' + eur(P.value, 0) + '</div><div class="d">' + (h.forDebt && FF.debtAccount(st, h.forDebt) ? (function () { const d = (st.debts || []).find(x => x.id === h.forDebt); const left = FF.totalDebt(st, U.today()) || 0; return 'reservada para ' + esc(d ? d.name : 'la deuda') + (P.value >= left - 0.5 ? ': la cubre entera' : ': faltan ' + eur(left - P.value, 0)); })() : (h.min ? (P.value >= h.min ? 'mínimo de ' + eur(h.min, 0) + ' cubierto' : 'faltan ' + eur(h.min - P.value, 0) + ' para el mínimo') : 'ahorro personal')) + '</div></div>' : ''; }).join('') + '</div></section>' : '';
   const expl = tracked.length ? '<p class="hint" style="margin:-4px 0 14px">Lo de abajo es otra cosa: compara <b>solo los ingresos de ' + esc(U.monthName(ym)) + '</b> con la parte de cada uno de los gastos, el ahorro y las deudas del mes. Si sale en negativo, la nómina del mes no cubre todo y se tira de lo que ya había en la cuenta.</p>' : '';
   return H.pageHead('Lo que le queda a cada uno', 'Cuánto dinero le queda libre a cada uno en <b>' + esc(U.monthName(ym)) + '</b>, sin tocar el reparto 50/50 de los gastos familiares. Sirve para decidir juntos.') + ccH + expl + ban +
     '<section class="panel"><h2>Datos de partida</h2><div class="fgrid"><label class="field"><span>Mínimo libre al mes que queremos tener (€)</span><input type="text" inputmode="decimal" value="' + n(base.min) + '" data-chg="set-minlibre"><small>Por debajo salta un aviso.</small></label>' +
@@ -4380,7 +4401,7 @@ V.previsiones = () => {
   const shortTot = U.round2(U.sum(F.short, r => -r.libre)); const avgCabe = U.round2(U.sum(R, r => Math.max(0, r.cabe)) / R.length);
   const head = '<div class="stmt"><div><div class="k">Meses en que no cabe el ahorro previsto</div><div class="v ' + (F.short.length ? 'neg' : 'pos') + '">' + F.short.length + ' de ' + R.length + '</div><div class="d">' + (F.short.length ? 'faltan ' + eur(shortTot, 0) + ' en total' : 'todos salen') + '</div></div>' +
     '<div><div class="k">Cabe ahorrar de media</div><div class="v">' + eur(avgCabe, 0) + '</div><div class="d">al mes, frente a ' + eur(U.sum(R, r => r.ahorro) / R.length, 0) + ' previstos</div></div>' +
-    '<div><div class="k">Ahorrado en ' + esc(U.monthName(F.end.ym)) + '</div><div class="v">' + eur(F.end.ahorrado, 0) + '</div><div class="d">hoy ' + eur(F.start.rem + F.start.car, 0) + ' · remunerada y cartera, sin el efectivo (en Lo que tenemos sí cuenta)</div></div>' +
+    '<div><div class="k">Ahorrado en ' + esc(U.monthName(F.end.ym)) + '</div><div class="v">' + eur(F.end.ahorrado, 0) + '</div><div class="d">hoy ' + eur(F.start.rem + F.start.car, 0) + ' · remunerada y cartera' + (st.accounts.some(a => a.type === 'efectivo' && !a.fund && !FF.isPocket(a) && a.includeNetWorth !== false) ? ', sin el efectivo (en Lo que tenemos sí cuenta)' : '') + '</div></div>' +
     '<div><div class="k">En la hucha en ' + esc(U.monthName(F.end.ym)) + '</div><div class="v ' + (F.end.hucha < -0.5 ? 'neg' : '') + '">' + eur(F.end.hucha, 0) + '</div><div class="d">' + (Math.min(...R.map(r => r.hucha)) < -0.5 ? '<span class="neg">en ' + R.filter(r => r.hucha < -0.5).map(r => esc(U.monthShort(r.ym))).join(', ') + ' no llega para los pagos</span>' : 'nunca baja de cero') + '</div></div></div>';
   const fit = savFitHTML(st, R);
   const msg = fit + (F.short.length ? '<div class="banner"><b>Con el ahorro previsto no salen las cuentas en ' + F.short.length + (F.short.length === 1 ? ' mes' : ' meses') + '</b> (' + F.short.map(r => esc(U.monthShort(r.ym))).join(', ') + '). Aquí se cuenta que esos meses solo se ahorra lo que cabe. Si queréis que el presupuesto lo refleje, ajustad el ahorro de cada mes a lo que cabe (abajo).</div>' : '<p class="hint">Todos los meses cabe el ahorro previsto.</p>');
@@ -4422,7 +4443,7 @@ function incomeCalendarHTML() {
   const months = U.monthRange(first < '2026-10' ? '2026-10' : first, Object.keys(st.incomePlan).sort().slice(-1)[0] || U.addMonths(first, 11));
   const ad = FF.adults(st);
   const cell = (ym, pid) => { const e = st.incomePlan[ym] && st.incomePlan[ym][pid]; const closed = FF.isClosed(st, ym); const c = e ? CERT[e.certainty] || CERT.estimado : null;
-    return '<td class="r" style="min-width:104px">' + (e ? '<div class="num">' + eur(FF.planAmount(e, ym), 0) + '</div>' + (e.perDay ? '<div class="dim" style="font-size:12px">' + String(e.perDay).replace('.', ',') + ' €/día</div>' : '') + '<span class="chip ' + c[1] + '" style="font-size:11.5px" title="' + esc(e.note || '') + '">' + c[0] + '</span>' : '<span class="dim">—</span>') + '<div>' + (closed ? '' : '<button class="linkbtn" data-act="inc-edit" data-ym="' + ym + '" data-p="' + pid + '">' + (e ? 'Editar' : 'Añadir') + '</button>') + '</div></td>'; };
+    return '<td class="r" style="min-width:104px"><div class="inccell">' + (e ? '<div class="num">' + eur(FF.planAmount(e, ym), 0) + '</div>' + (e.perDay ? '<div class="dim" style="font-size:12px">' + String(e.perDay).replace('.', ',') + ' €/día</div>' : '') + '<span class="chip ' + c[1] + '" style="font-size:11.5px" title="' + esc(e.note || '') + '">' + c[0] + '</span>' : '<span class="dim">—</span>') + '<div>' + (closed ? '' : '<button class="linkbtn" data-act="inc-edit" data-ym="' + ym + '" data-p="' + pid + '">' + (e ? 'Editar' : 'Añadir') + '</button>') + '</div></div></td>'; };
   const cellL = (ym, pid, lab) => cell(ym, pid).replace('<td class="r" style="min-width:104px">', '<td data-label="' + esc(lab) + '" class="r">');
   return '<section class="panel"><p class="lead">Un ingreso <b>pendiente</b> aún no está confirmado: en el caso prudente se cuenta con su importe prudente. Las nóminas cuentan en el mes que financian.</p><table class="tbl compact rtable"><thead><tr><th>Mes</th>' + ad.map(a => '<th class="r">' + esc(a.name) + '</th>').join('') + '<th class="r">Previsto</th><th class="r">Prudente</th><th class="r">Real</th></tr></thead><tbody>' +
     months.map(m => '<tr><td data-label="Mes"><b>' + esc(U.monthLabel(m)) + '</b></td>' + ad.map(a => cellL(m, a.id, a.name)).join('') + '<td data-label="Previsto" class="r num"><b>' + eur(FF.incomeForecast(st, m, 'realista'), 0) + '</b></td><td data-label="Prudente" class="r num dim">' + eur(FF.incomeForecast(st, m, 'conservador'), 0) + '</td><td data-label="Real" class="r num">' + (m > today.slice(0, 7) ? '<span class="dim">—</span>' : eur(FF.monthSummary(st, m).ingresos, 0)) + '</td></tr>').join('') + '</tbody></table>' +
@@ -5062,10 +5083,10 @@ V.cuentas = () => {
   };
   // agrupar por para qué es el dinero: ahorro de verdad, con destino, para el mes y Dània
   const ad = FF.adults(st);
-  const sav = st.accounts.filter(a => !a.fund && !a.personal && a.type !== 'corriente' && !FF.isHucha(a));
+  const sav = st.accounts.filter(a => !a.fund && !a.personal && a.type !== 'corriente' && !FF.isHucha(a) && !FF.isPocket(a)); const savTxt = (() => { const t = [...new Set(sav.map(a => ({ remunerada: 'remunerada', inversion: 'cartera', efectivo: 'efectivo' })[a.type] || a.name.toLowerCase()))]; const x = t.length > 1 ? t.slice(0, -1).join(', ') + ' y ' + t[t.length - 1] : (t[0] || ''); return x.replace(/^./, c => c.toUpperCase()); })();
   const savVal = U.round2(U.sum(sav, a => (pools[a.id] || {}).value || 0)); const savBy = {}; sav.forEach(a => { const P = pools[a.id]; if (P) Object.keys(P.owners).forEach(k => { savBy[k] = U.round2((savBy[k] || 0) + P.owners[k]); }); });
   const dest = st.accounts.filter(a => !a.fund && (FF.isHucha(a) || a.personal)); const destVal = U.round2(U.sum(dest, a => (pools[a.id] || {}).value || 0));
-  const ccs = st.accounts.filter(a => a.type === 'corriente');
+  const ccs = st.accounts.filter(a => a.type === 'corriente' || FF.isPocket(a));
   const debtLeft = d => FF.debtStatus(st, d, asOf).balance || 0;
   const debtCard = d => { const left = debtLeft(d); const acc = FF.debtAccount(st, d.id); const cov = acc && pools[acc.id] ? pools[acc.id].value : 0; const covered = acc && cov >= left - 0.5;
     return '<div class="acard"><h3><span>' + esc(d.name) + '<div class="hint" style="margin:0">Deuda de ' + esc(FF.memberName(st, d.ownerId)) + '</div></span><span><span class="chip ' + (covered ? 'good">Cubierta' : 'warn">Por pagar') + '</span></span></h3><div class="facts"><div><div class="k">Queda por pagar</div><div class="v">' + eur(left, 0) + '</div></div><div><div class="k">Cuota</div><div class="v">' + eur(d.fee || 0, 0) + '</div><div class="d">al mes' + (d.endMonth ? ', hasta ' + esc(U.monthName(d.endMonth)) : '') + '</div></div></div><p class="hint">' + (acc ? 'Se paga con «' + esc(acc.name) + '»' + (covered ? ', que la cubre entera.' : ': faltan ' + eur(left - cov, 0) + '.') : 'Las cuotas salen de la cuenta corriente.') + '</p></div>'; };
@@ -5075,9 +5096,9 @@ V.cuentas = () => {
   const sections =
     head('Ahorro de verdad', 'Lo que tenéis ahorrado. Cada parte es de quien la puso.', 'var(--primary)', eur(savVal, 0) + ' · ' + byTxt(savBy)) + '<div class="two" style="margin-bottom:8px">' + sav.map(cardFn).join('') + '</div>' +
     head('Dinero con destino', 'No es ahorro: está en la hucha para pagar algo que llegará pronto (pagos futuros, recibos, deudas).', '#C8932A', eur(destVal, 0)) + '<div class="two" style="margin-bottom:8px">' + dest.map(cardFn).join('') + (st.debts || []).map(debtCard).join('') + addSav + '</div>' +
-    head('Dinero para el mes', 'Las cuentas corrientes de cada uno: para pasar el mes. Se ve su saldo, pero no cuenta como ahorro.', '#8E7D69', '') + '<div class="two" style="margin-bottom:8px">' + ccs.map(cardFn).join('') + '</div>';
+    head('Dinero para el mes', 'Las cuentas corrientes de cada uno' + (st.accounts.some(a => FF.isPocket(a)) ? ' y el efectivo' : '') + ': para pasar el mes. Se ve su saldo, pero no cuenta como ahorro.', '#8E7D69', '') + '<div class="two" style="margin-bottom:8px">' + ccs.map(cardFn).join('') + '</div>';
   const debtNot = id => U.round2(U.sum((st.debts || []).filter(d => d.ownerId === id), d => { const acc = FF.debtAccount(st, d.id); const cov = acc && pools[acc.id] ? pools[acc.id].value : 0; return Math.max(0, debtLeft(d) - cov); }));
-  const summary = '<div class="stmt"><div><div class="k">Ahorro de la familia</div><div class="v">' + eur(savVal, 0) + '</div><div class="d">Remunerada, cartera y efectivo</div></div>' + ad.map(a => '<div><div class="k">De ' + esc(a.name) + '</div><div class="v">' + eur(savBy[a.id] || 0, 0) + '</div><div class="d">su parte del ahorro' + (debtNot(a.id) ? ' · aparte, debe ' + eur(debtNot(a.id), 0) + ' sin cubrir' : '') + '</div></div>').join('') + '<div><div class="k">Con destino</div><div class="v">' + eur(destVal, 0) + '</div><div class="d">Hucha de pagos futuros y huchas personales</div></div></div>';
+  const summary = '<div class="stmt"><div><div class="k">Ahorro de la familia</div><div class="v">' + eur(savVal, 0) + '</div><div class="d">' + esc(savTxt) + '</div></div>' + ad.map(a => '<div><div class="k">De ' + esc(a.name) + '</div><div class="v">' + eur(savBy[a.id] || 0, 0) + '</div><div class="d">su parte del ahorro' + (debtNot(a.id) ? ' · aparte, debe ' + eur(debtNot(a.id), 0) + ' sin cubrir' : '') + '</div></div>').join('') + '<div><div class="k">Con destino</div><div class="v">' + eur(destVal, 0) + '</div><div class="d">Hucha de pagos futuros y huchas personales</div></div></div>';
   const donut = sav.filter(a => pools[a.id] && pools[a.id].value > 0).map((a, i) => ({ label: a.name, value: pools[a.id].value, color: ['#0F4C5C', '#2B7A58', '#8E7D69', '#6B8E23'][i % 4] }));
   return H.pageHead('Lo que tenemos', 'Datos a ' + esc(U.dateEs(asOf)) + '. El dinero según para qué es, y de quién es cada parte.', '<button class="btn" data-act="move-open">Mover dinero</button><button class="btn primary" data-act="acc-edit" data-id="">Nueva cuenta</button>') +
     summary + '<div class="split"><section class="panel"><h2>De quién es el ahorro</h2>' + ownerBar(savBy, savVal) + '</section><section class="panel"><h2>Dónde está el ahorro</h2>' + Charts.donut(donut, { center: 'Ahorro', label: 'Dónde está el ahorro' }) + '</section></div>' +
