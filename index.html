@@ -525,7 +525,7 @@ FF.isPool = a => !!a && ['remunerada', 'inversion', 'hucha', 'efectivo', 'fondo'
 FF.isHucha = a => !!a && a.type === 'hucha';
 FF.isClosed = (st, ym) => st.closed.includes(ym);
 FF.isSpend = m => m.type === 'gasto' || m.type === 'cuota_deuda';
-FF.canPay = a => !!a && (a.type === 'corriente' || a.type === 'efectivo' || (!!a.fund && a.type !== 'inversion'));
+FF.canPay = a => !!a && (a.type === 'corriente' || a.type === 'efectivo' || (!!a.fund && !['inversion', 'remunerada'].includes(a.type)));
 FF.payAccount = (st, m) => FF.account(st, m.accountId) || st.accounts.find(a => a.type === 'corriente' && a.owner === m.personId) || null;
 FF.paidFromSavings = (st, m) => { const a = FF.account(st, m.accountId); return !!(a && FF.isPool(a) && !FF.isHucha(a) && !a.fund); };
 FF.signedSpend = m => FF.isSpend(m) ? m.amount : (m.type === 'devolucion' ? -m.amount : 0);
@@ -1250,7 +1250,7 @@ FF.rule900 = (st, ym, asOf) => {
   const shortfall = Math.max(0, U.round2(cfg.monthlyMin - contrib));
   const day = Number(asOf.slice(8, 10)), cur = asOf.slice(0, 7);
   const urgent = ym < cur || (ym === cur && day >= 20);
-  const from = st.accounts.find(a => a.type === 'remunerada');
+  const from = st.accounts.find(a => a.type === 'remunerada' && !a.fund);
   const to = st.accounts.find(a => cfg.accountIds.includes(a.id));
   let daysToRateEnd = null;
   if (cfg.rateEnd) daysToRateEnd = Math.round((Date.parse(cfg.rateEnd) - Date.parse(asOf)) / 864e5);
@@ -1419,6 +1419,8 @@ FF.migrateDania = s => {
   if (!s.accounts.some(a => a.id === 'cartera_dania')) s.accounts.push({ id: 'cartera_dania', name: 'Cartera de Dània', entity: 'MyInvestor', owner: f.owner || 'dania', type: 'inversion', fund: true, includeNetWorth: false, purpose: 'Inversión de Dània', defaultSplit: { [f.owner || 'dania']: 1 } });
 };
 FF.daniaAccounts = st => st.accounts.filter(a => a.fund);
+FF.daniaCash = st => { const l = FF.daniaAccounts(st); return l.find(a => a.type === 'efectivo') || l.find(a => !['inversion', 'remunerada'].includes(a.type)) || l[0]; };
+FF.daniaSave = st => { const l = FF.daniaAccounts(st); return l.find(a => a.type === 'inversion') || l.find(a => a.type === 'remunerada') || null; };
 FF.isPadres = (st, m) => { const to = FF.account(st, m.toAccountId); return m.type === 'aportacion' && m.origen === 'padres' && to && to.fund; };
 FF.migrateSavingsV3 = s => {
   // lo aporta todo Mariona desde su cuenta; es de cada uno según el reparto, y la parte del otro se devuelve en la transferencia
@@ -1818,7 +1820,7 @@ FF.cutOrderOf = sb => (sb && sb.cutOrder != null) ? Number(sb.cutOrder) : 100;  
 FF.migrateDic20 = s => {
   const st = s.settings || {}; if (st.fix2612b) return; st.fix2612b = true;
   const has = id => (s.accounts || []).some(a => a.id === id);
-  const rule = st.rule900 || {}; const to = (rule.accountIds || [])[0] || ((s.accounts || []).find(a => a.type === 'inversion') || {}).id; const from = ((s.accounts || []).find(a => a.type === 'remunerada') || {}).id;
+  const rule = st.rule900 || {}; const to = (rule.accountIds || [])[0] || ((s.accounts || []).find(a => a.type === 'inversion' && !a.fund) || {}).id; const from = ((s.accounts || []).find(a => a.type === 'remunerada' && !a.fund) || {}).id;
   if (from && to && has(from) && has(to) && !(s.recurring || []).some(r => r.amountFrom === 'r900Top')) s.recurring.push({ id: 'rec_r900', name: 'Completar los ' + (rule.monthlyMin || 900) + ' € de la cartera desde la remunerada', type: 'transferencia', accountId: from, toAccountId: to, amountFrom: 'r900Top', day: 1, from: '2027-01', to: null, active: true });
   if (rule && to && !(rule.accountIds || []).length) rule.accountIds = [to];
   const R = s.proposalRules || {};
@@ -1831,7 +1833,7 @@ FF.migrateDic20 = s => {
 };
 FF.migrateIntereses = s => {
   const S = s.settings || {}; if (S.fix2612c) return; S.fix2612c = true;
-  const a = (s.accounts || []).find(x => x.type === 'remunerada'); if (!a) return;
+  const a = (s.accounts || []).find(x => x.type === 'remunerada' && !x.fund); if (!a) return;
   if (!a.rateHistory) a.rateHistory = [{ from: '2026-07-01', tae: 2.5 }, { from: '2026-12-23', tae: 2.75 }];
   a.rate = a.rateHistory[a.rateHistory.length - 1].tae;
   if (S.rule900) S.rule900.rateEnd = null;   /* el 2,75 % sigue mientras se aporten 900 € al mes a la cartera */
@@ -1855,7 +1857,13 @@ FF.interestExpected = (st, a, payDate, retPct) => {
   const gross = U.round2(g), ret = U.round2(gross * retPct / 100);
   return { from: addD(start, 1), to: payDate, days: n, avg: U.round2(sum / n), gross, ret, net: U.round2(gross - ret), rates };
 };
-FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); FF.migrateDic20(s); FF.migrateIntereses(s); if (s.settings && !s.settings.debtFromIncomeSet) { s.settings.debtFromIncome = true; s.settings.debtFromIncomeSet = true; } if (s.settings && !s.settings.savSplitCap) { s.settings.savingsSplit = 'capacidad'; s.settings.savSplitCap = true; } if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
+FF.migrateDaniaRem = s => {
+  const S = s.settings || {}; if (S.fix2612d) return; S.fix2612d = true;
+  const a = (s.accounts || []).find(x => x.id === 'cartera_dania'); if (!a || a.type !== 'inversion' || (s.valuations || []).some(v => v.accountId === a.id)) return;
+  const first = (s.movements || []).filter(m => m.toAccountId === a.id).map(m => m.date).sort()[0] || '2026-12-03';
+  Object.assign(a, { type: 'remunerada', name: 'Cuenta remunerada de Dània', purpose: 'Dinero de Dània que da intereses (aún no está en una cartera)', rate: 2.5, rateHistory: [{ from: first, tae: 2.5 }] });
+};
+FF.migrate = o => { const s = U.clone(o); s.monthPlans = s.monthPlans || {}; FF.migrateRecibos(s); FF.migrateSavings(s); FF.migrateSavingsV3(s); FF.migrateDania(s); FF.migrateImpCirc(s); FF.migrateEfectivo(s); FF.migrateEfectivoOwner(s); FF.migratePayFrom(s); FF.migrateFreeze(s); FF.migrateHuchaEarly(s); FF.migrateClasif(s); FF.migrateCutOrder(s); FF.migrateDic20(s); FF.migrateIntereses(s); FF.migrateDaniaRem(s); if (s.settings && !s.settings.debtFromIncomeSet) { s.settings.debtFromIncome = true; s.settings.debtFromIncomeSet = true; } if (s.settings && !s.settings.savSplitCap) { s.settings.savingsSplit = 'capacidad'; s.settings.savSplitCap = true; } if (s.settings && !s.settings.reserveWhoSet) { s.settings.reserveWho = 'mariona'; s.settings.reserveWhoSet = true; } s.proposalRules = s.proposalRules || {}; s.upcoming = s.upcoming || []; s.expectedIncome = s.expectedIncome || []; s.checklist = s.checklist || {}; s.importLog = s.importLog || []; s.scenarios = s.scenarios || { hypotheses: {} }; s.version = FF.SCHEMA_VERSION; return s; };
 
 /* ---------- propuesta de presupuesto ---------- */
 FF.trendBase = (st, subId, asOf, n) => {
@@ -2035,7 +2043,7 @@ FF.monthTasks = (st, ym, today) => {
   if (sum.objetivoAhorro != null) add('ahorro', 'dinero', 'Aportar al ahorro y a la inversión', 'Aportado ' + U.eur(sum.ahorro) + ' de ' + U.eur(sum.objetivoAhorro) + '.', sum.ahorro >= sum.objetivoAhorro - 0.5 ? 'hecho' : 'pendiente', 'ahorro');
   const r9 = FF.rule900(st, ym, today);
   if (r9) add('r900', 'dinero', 'Cumplir el mínimo de inversión del mes', r9.ok ? 'Cumplido: ' + U.eur(r9.contrib) + ' aportados.' : 'Faltan ' + U.eur(r9.shortfall) + ' para llegar a ' + U.eur(r9.monthlyMin, 0) + '.', r9.ok ? 'hecho' : 'pendiente', 'ahorro');
-  const needs = []; const hasInv = st.accounts.some(a => a.type === 'inversion'), hasRem = st.accounts.some(a => a.type === 'remunerada');
+  const needs = []; const hasInv = st.accounts.some(a => a.type === 'inversion'), hasRem = st.accounts.some(a => a.type === 'remunerada' && !a.fund);
   if (hasInv && !st.valuations.some(v => v.date.slice(0, 7) === ym)) needs.push('el valor de la cartera');
   if (hasRem && !st.movements.some(m => m.type === 'rendimiento' && m.month === ym) && !(timing === 'actual' && day < 12)) needs.push('los intereses de la remunerada');
   if (hasInv || hasRem) add('valor', 'dinero', 'Apuntar el valor de la cartera y los intereses', needs.length ? 'Falta apuntar ' + needs.join(' y ') + '.' : 'Valor e intereses apuntados.', needs.length ? 'pendiente' : 'hecho', 'ahorro');
@@ -2341,7 +2349,7 @@ FF.forecast12 = (st, o) => {
   o = o || {}; const h = Object.assign({}, FF.FORECAST_DEFAULTS, o.hyp || {}); const asOf = o.asOf || U.today(); const cur = asOf.slice(0, 7);
   const from = cur, to = o.to && o.to >= cur ? o.to : U.addMonths(from, 11);   // siempre desde el mes en curso, con lo que hay hoy
   const cfg = st.settings.rule900 || {}; const rateEnd = (cfg.rateEnd || '9999-12').slice(0, 7);
-  const remAcc = st.accounts.find(a => a.type === 'remunerada'); const carAcc = st.accounts.find(a => cfg.accountIds && cfg.accountIds.includes(a.id)); const hAcc = st.accounts.find(FF.isHucha);
+  const remAcc = st.accounts.find(a => a.type === 'remunerada' && !a.fund); const carAcc = st.accounts.find(a => cfg.accountIds && cfg.accountIds.includes(a.id)); const hAcc = st.accounts.find(FF.isHucha);
   const start = asOf; const nw = FF.netWorth(st, start); const val = id => { const x = nw.byAccount.find(a => a.id === id); return x ? x.value : 0; };
   let rem = remAcc ? val(remAcc.id) : 0, car = carAcc ? val(carAcc.id) : 0, hucha = hAcc ? val(hAcc.id) : 0;
   const other = U.round2(nw.financial - rem - car - hucha);
@@ -2496,7 +2504,7 @@ FF.planIncome = (st, o) => {
     if (!o.subId) { res.ok = false; res.text = 'Elige de qué tipo de gasto es la devolución.'; return res; }
     res.movs.push({ type: 'devolucion', date, amount: amt, subId: o.subId, personId: pid, accountId: cc(pid), desc: desc || 'Devolución' }); res.text = 'Resta ' + U.eur(amt, 2) + ' del gasto de «' + (FF.sub(st, o.subId) || {}).name + '» del mes.'; return res;
   }
-  if (who === 'dania') { const ef = FF.daniaAccounts(st).find(a => a.type !== 'inversion') || FF.daniaAccounts(st)[0]; if (!ef) { res.ok = false; res.text = 'No hay cuenta de Dània.'; return res; }
+  if (who === 'dania') { const ef = FF.daniaCash(st); if (!ef) { res.ok = false; res.text = 'No hay cuenta de Dània.'; return res; }
     res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: ef.id, origen: o.what === 'donacion' ? 'regalo' : 'regalo', split: { [ef.owner || 'dania']: 1 }, desc: desc || 'Regalo para Dània' }); res.text = 'Es dinero de Dània: va a su efectivo y no cuenta como ingreso vuestro.'; return res; }
   const label = desc || (FF.INCOME_WHAT[o.what] || 'Ingreso') + (who === 'ambos' ? '' : ' de ' + nm(pid));
   const regular = o.what === 'nomina' || o.what === 'prestacion'; const use = regular ? 'mes' : (o.use || 'aparta-hucha');
@@ -2504,7 +2512,7 @@ FF.planIncome = (st, o) => {
     res.movs.push({ type: 'ingreso', date, amount: amt, personId: pid, incomeKind: o.what === 'devolucion' ? 'otros' : o.what, accountId: cc(pid), desc: label });
     const m = FF.defaultMonth(st, { type: 'ingreso', incomeKind: o.what, date }) || ym; res.text = 'Ingreso de ' + U.monthName(m) + (m !== ym ? ' (lo cobrado a final de mes cuenta en el siguiente)' : '') + '.';
   } else {
-    const h = st.accounts.find(FF.isHucha), rem = st.accounts.find(a => a.type === 'remunerada'); const dest = use === 'aparta-hucha' ? h : rem; if (!dest) { res.ok = false; res.text = 'No hay cuenta de destino.'; return res; }
+    const h = st.accounts.find(FF.isHucha), rem = st.accounts.find(a => a.type === 'remunerada' && !a.fund); const dest = use === 'aparta-hucha' ? h : rem; if (!dest) { res.ok = false; res.text = 'No hay cuenta de destino.'; return res; }
     const eq = {}; ad.forEach(a => { eq[a.id] = 1 / ad.length; }); const split = use === 'aparta-hucha' || who === 'ambos' ? eq : { [pid]: 1 };
     res.movs.push({ type: 'aportacion', date, amount: amt, toAccountId: dest.id, personId: pid, origen: 'extra', incomeKind: o.what, split, compensar: false, desc: label + ' → ' + dest.name });
     res.text = 'No cuenta en el dinero de ' + U.monthName(ym) + ': ' + (use === 'aparta-hucha' ? 'se aparta en la hucha y pasa a ser de los dos para pagos futuros.' : 'va a la remunerada y es ' + (who === 'ambos' ? 'de los dos a medias.' : 'de ' + nm(pid) + '.'));
@@ -2925,7 +2933,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.22.1';
+const FF_APP_VERSION = '2026.12.22.2';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3848,11 +3856,11 @@ A['move-open'] = el => {
 };
 /* intereses de la remunerada y valor de las carteras */
 A['int-open'] = el => {
-  const st = App.state; const a = FF.account(st, el.dataset.id) || st.accounts.find(x => x.type === 'remunerada'); const n = v => String(v).replace('.', ',');
+  const st = App.state; const a = FF.account(st, el.dataset.id) || st.accounts.find(x => x.type === 'remunerada' && !x.fund); const n = v => String(v).replace('.', ',');
   const today = U.today(); const tae = FF.taeAt(a, today); const cur = (a.rateHistory || []).filter(r => r.from <= today).slice(-1)[0];
   const ex = FF.interestExpected(st, a, today, FF.irpfRet(st));
-  App.modal({ title: 'Intereses de la ' + a.name.toLowerCase(), wide: true, body: '<p class="lead">Apunta lo que ha llegado a la cuenta, ya descontada la retención: es lo que enseña ' + esc(a.entity || 'el banco') + '. Viene relleno con lo que debería llegar.</p>' +
-    '<div class="fgrid"><label class="field"><span>Lo que ha llegado (neto, €)</span><input name="net" inputmode="decimal" value="' + (ex ? n(ex.net) : '') + '" data-inp="int-upd" autofocus></label>' +
+  App.modal({ title: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()), wide: true, body: '<p class="lead">Apunta lo que ha llegado a la cuenta, ya descontada la retención: es lo que enseña ' + esc(a.entity || 'el banco') + '. Viene relleno con lo que debería llegar.</p>' +
+    '<input type="hidden" name="acc" value="' + a.id + '"><div class="fgrid"><label class="field"><span>Lo que ha llegado (neto, €)</span><input name="net" inputmode="decimal" value="' + (ex ? n(ex.net) : '') + '" data-inp="int-upd" autofocus></label>' +
     '<label class="field"><span>Fecha del pago</span><input type="date" name="d" value="' + today + '" data-chg="int-upd"></label>' +
     '<label class="field"><span>Retención de IRPF (%)</span><input name="ret" inputmode="decimal" value="' + n(FF.irpfRet(st)) + '" data-inp="int-upd"></label>' +
     '<label class="field"><span>Tipo (TAE %)</span><input name="tae" inputmode="decimal" value="' + n(tae) + '" data-inp="int-upd"><small>' + (cur ? 'Desde el ' + esc(cur.from.split('-').reverse().join('/')) + '. ' : '') + 'Si cambia, pon desde cuándo:</small></label>' +
@@ -3862,7 +3870,7 @@ A['int-open'] = el => {
     onSubmit: E => { const net = U.parseAmount(E.net.value), rp = U.parseAmount(E.ret.value), t = U.parseAmount(E.tae.value);
       if (isNaN(net) || net <= 0 || isNaN(rp) || rp < 0 || rp >= 100 || isNaN(t) || t < 0 || !U.isDate(E.d.value) || !U.isDate(E.tfrom.value)) { App.toast('Revisa el importe, la fecha, el tipo y la retención.', 'bad'); return; }
       const ex2 = FF.interestExpected(st, a, E.d.value, rp); const g = ex2 && Math.abs(net - ex2.net) < 0.005 ? ex2.gross : U.round2(net / (1 - rp / 100)), ret = U.round2(g - net); App.closeModal(); let id;
-      App.mutate(() => { intSaveRate(a, t, E.tfrom.value); st.settings.irpfRetencion = rp; id = FF.addMovement(st, { type: 'rendimiento', interest: true, date: E.d.value, amount: U.round2(net), toAccountId: a.id, gross: g, retencion: ret, desc: 'Intereses de la ' + a.name.toLowerCase() + ' (' + U.eur(g, 2) + ' brutos − ' + U.eur(ret, 2) + ' de IRPF)' }, { allowDuplicate: true }).id; }, null);
+      App.mutate(() => { intSaveRate(a, t, E.tfrom.value); st.settings.irpfRetencion = rp; id = FF.addMovement(st, { type: 'rendimiento', interest: true, date: E.d.value, amount: U.round2(net), toAccountId: a.id, gross: g, retencion: ret, desc: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()) + ' (' + U.eur(g, 2) + ' brutos − ' + U.eur(ret, 2) + ' de IRPF)' }, { allowDuplicate: true }).id; }, null);
       App.undoToast('Intereses apuntados: ' + U.eur(net, 2) + ' netos.', [id]); } });
   intUpdate($('#modal-root form'), a);
 };
@@ -3876,7 +3884,7 @@ function intUpdate(f, a) { if (!f) return; const st = App.state; const E = f.ele
   else h += 'Es el primer pago de intereses: no hay con qué comparar.';
   if (!isNaN(net) && net > 0 && rp < 100) { const g = ex && Math.abs(net - ex.net) < 0.005 ? ex.gross : U.round2(net / (1 - rp / 100)); h += '<br>Se apunta: ' + eur(net, 2) + ' netos = ' + eur(g, 2) + ' brutos − ' + eur(U.round2(g - net), 2) + ' de retención.'; }
   f.querySelector('[data-w=intprev]').innerHTML = h; }
-A['int-upd'] = el => { const st = App.state; const a = st.accounts.find(x => x.type === 'remunerada'); intUpdate(el.closest('form'), a); };
+A['int-upd'] = el => { const st = App.state; const f = el.closest('form'); const a = FF.account(st, f.elements.acc.value); intUpdate(f, a); };
 A['val-open'] = el => {
   const st = App.state; const a = FF.account(st, el.dataset.id); const P = FF.computePools(st)[a.id];
   App.modal({ title: 'Valor de ' + a.name, body: '<div class="fgrid"><label class="field"><span>Valor hoy (€)</span><input name="v" inputmode="decimal" value="' + String(P ? U.round2(P.value) : '').replace('.', ',') + '" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">Lo ganado o perdido se calcula solo con lo aportado.</p>',
@@ -4924,17 +4932,17 @@ const futureHint = (id, now) => { const P = FF.computePools(App.state)[id]; retu
 /* ===== el dinero de Dània: su efectivo y su cartera, de dónde viene y lo que ha ganado ===== */
 function daniaCardHTML(asOf) {
   const st = App.state; const accs = FF.daniaAccounts(st); if (!accs.length) return ''; const pools = FF.computePools(st, asOf);
-  const total = U.sum(accs, a => (pools[a.id] || {}).value || 0); const ef = accs.find(a => a.type !== 'inversion'), ca = accs.find(a => a.type === 'inversion'); const P = ca ? pools[ca.id] : null;
+  const total = U.sum(accs, a => (pools[a.id] || {}).value || 0); const ef = FF.daniaCash(st), ca = FF.daniaSave(st); const P = ca ? pools[ca.id] : null; const isRem = ca && ca.type === 'remunerada';
   const ids = accs.map(a => a.id); const deps = st.movements.filter(m => m.type === 'aportacion' && ids.includes(m.toAccountId) && (!asOf || m.date <= asOf));
   const from = { padres: 0, regalo: 0, ella: 0, otros: 0 }; deps.forEach(m => { const k = from[m.origen] != null ? m.origen : 'otros'; from[k] += m.amount; });
   const spent = U.sum(st.movements.filter(m => (m.type === 'retirada' || FF.isSpend(m)) && ids.includes(m.accountId) && (!asOf || m.date <= asOf)), m => m.amount);
   const who = FF.memberName(st, (ef || accs[0]).owner) || 'Dània';
-  const gain = P && P.contribTotal > 0 ? '<div><div class="k">Ganado o perdido en la cartera</div><div class="v ' + H.tone(P.gain) + '">' + (P.gain >= 0 ? '+' : '−') + eur(Math.abs(P.gain), 0) + '</div><div class="d">' + (P.gain >= 0 ? '+' : '−') + U.pct(Math.abs(P.gain) / P.contribTotal, 1) + ' sobre lo aportado (' + eur(P.contribTotal, 0) + ')</div></div>' : '';
+  const gain = P && P.contribTotal > 0 ? '<div><div class="k">' + (isRem ? 'Intereses ganados' : 'Ganado o perdido en la cartera') + '</div><div class="v ' + H.tone(P.gain) + '">' + (P.gain >= 0 ? '+' : '−') + eur(Math.abs(P.gain), 0) + '</div><div class="d">' + (P.gain >= 0 ? '+' : '−') + U.pct(Math.abs(P.gain) / P.contribTotal, 1) + ' sobre lo aportado (' + eur(P.contribTotal, 0) + ')</div></div>' : '';
   return '<section class="panel"><div class="row" style="justify-content:space-between"><div><h2>El dinero de ' + esc(who) + '</h2><p class="sub">Es suyo: no cuenta en lo que tenemos ni en el presupuesto. Lo que le aportamos nosotros sí sale de nuestro dinero del mes.</p></div><span class="chip">Fondo aparte</span></div>' +
     '<div class="facts"><div><div class="k">Total</div><div class="v">' + eur(total, 0) + '</div></div>' + accs.map(a => '<div><div class="k">' + esc(a.name) + '</div><div class="v">' + eur((pools[a.id] || {}).value || 0, 0) + '</div></div>').join('') + gain + '</div>' +
     '<p class="hint">De dónde ha salido: ' + [['regalo', 'regalos'], ['padres', 'de nosotros'], ['ella', 'ahorrado por ' + who], ['otros', 'otros']].filter(([k]) => from[k] > 0.5).map(([k, l]) => l + ' <b>' + eur(from[k], 0) + '</b>').join(' · ') + (spent > 0.5 ? ' · gastado <b>' + eur(spent, 0) + '</b>' : '') + '.</p>' +
     daniaLogHTML(ids, ca) +
-    '<div class="row"><button class="btn small" data-act="dania-move">Pasar dinero entre sus cuentas</button><button class="btn small" data-act="dania-in" data-o="padres">Le aportamos nosotros</button><button class="btn small" data-act="dania-in" data-o="regalo">Le han regalado dinero</button><button class="btn small" data-act="dania-in" data-o="ella">Lo aparta ' + esc(who) + '</button>' + (ca ? '<button class="btn small" data-act="dania-val">Actualizar el valor de su cartera</button>' : '') + '</div></section>';
+    '<div class="row"><button class="btn small" data-act="dania-move">Pasar dinero entre sus cuentas</button><button class="btn small" data-act="dania-in" data-o="padres">Le aportamos nosotros</button><button class="btn small" data-act="dania-in" data-o="regalo">Le han regalado dinero</button><button class="btn small" data-act="dania-in" data-o="ella">Lo aparta ' + esc(who) + '</button>' + (ca ? (isRem ? '<button class="btn small" data-act="int-open" data-id="' + ca.id + '">Apuntar intereses</button>' : '<button class="btn small" data-act="dania-val">Actualizar el valor de su cartera</button>') : '') + '</div></section>';
 }
 function daniaLogHTML(ids, ca) {
   const st = App.state; const mv = st.movements.filter(m => ids.includes(m.toAccountId) || ids.includes(m.accountId)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 6);
@@ -4948,13 +4956,13 @@ function daniaLogHTML(ids, ca) {
 A['month-reopen'] = el => { const st = App.state; const m = el.dataset.m; App.confirm('Reabrir ' + U.monthName(m), 'Se podrá volver a apuntar y cambiar cosas de ' + U.monthName(m) + '. Cuando esté todo, vuelve a darlo por terminado.', () => App.mutate(() => FF.reopenMonth(st, m), U.monthName(m).replace(/^./, c => c.toUpperCase()) + ' reabierto.')); };
 A['val-del'] = el => { const st = App.state; const v = st.valuations.find(x => x.id === el.dataset.id); if (!v) return; const copy = Object.assign({}, v); App.mutate(() => { st.valuations = st.valuations.filter(x => x.id !== v.id); }, null); App.toast('Valor quitado.', 'ok', { undo: () => { st.valuations.push(copy); App.save(); App.render(); } }); };
 A['dania-move'] = () => {
-  const st = App.state; const accs = FF.daniaAccounts(st); if (accs.length < 2) return; const ef = accs.find(a => a.type !== 'inversion') || accs[0], ca = accs.find(a => a.type === 'inversion') || accs[1];
+  const st = App.state; const accs = FF.daniaAccounts(st); if (accs.length < 2) return; const ef = FF.daniaCash(st), ca = FF.daniaSave(st) || accs.find(a => a !== ef);
   App.modal({ title: 'Pasar dinero entre sus cuentas', body: '<div class="fgrid"><label class="field"><span>Desde</span><select name="f">' + H.options(accs.map(a => [a.id, a.name]), ef.id) + '</select></label><label class="field"><span>A</span><select name="t">' + H.options(accs.map(a => [a.id, a.name]), ca.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">No es gasto ni ingreso de nadie.</p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Apuntar', primary: true, submit: true }],
     onSubmit: E => { const a = U.parseAmount(E.a.value); if (isNaN(a) || a <= 0 || E.f.value === E.t.value) { App.toast('Revisa el importe y las cuentas.', 'bad'); return; } App.closeModal(); const r = FF.planMove(st, { from: E.f.value, to: E.t.value, amount: a, date: E.d.value, desc: 'Dinero de Dània: de ' + FF.account(st, E.f.value).name + ' a ' + FF.account(st, E.t.value).name }); let ids = []; App.mutate(() => { ids = r.movs.map(m => FF.addMovement(st, m, { allowDuplicate: true }).id); }, null); App.undoToast(r.movs.length > 1 ? 'Apuntado, con la retención de IRPF.' : 'Apuntado.', ids); } });
 };
 A['dania-in'] = el => {
-  const st = App.state; const o = el.dataset.o; const accs = FF.daniaAccounts(st); const ad = FF.adults(st); const ef = accs.find(a => a.type !== 'inversion') || accs[0], ca = accs.find(a => a.type === 'inversion') || ef; const owner = (ef || {}).owner || 'dania';
+  const st = App.state; const o = el.dataset.o; const accs = FF.daniaAccounts(st); const ad = FF.adults(st); const ef = FF.daniaCash(st), ca = FF.daniaSave(st) || ef; const owner = (ef || {}).owner || 'dania';
   const title = o === 'padres' ? 'Le aportamos nosotros' : (o === 'regalo' ? 'Le han regalado dinero' : 'Lo aparta de su dinero');
   App.modal({ title, body: '<div class="fgrid">' + (o === 'padres' ? '<label class="field"><span>Quién lo pone</span><select name="p">' + H.options(ad.map(a => [a.id, a.name]), (ad[1] || ad[0]).id) + '</select></label>' : '<label class="field"><span>' + (o === 'regalo' ? '¿Quién se lo regala?' : 'Concepto') + '</span><input name="w" placeholder="' + (o === 'regalo' ? 'Los abuelos, por su cumpleaños…' : 'De su hucha…') + '"></label>') +
       '<label class="field"><span>A qué cuenta</span><select name="t">' + H.options(accs.map(a => [a.id, a.name]), o === 'regalo' ? ef.id : ca.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div>' +
