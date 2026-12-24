@@ -310,6 +310,62 @@ input[data-chg="mem-name"]{min-width:9em}
 /* Lo apuntado en el móvil: los botones de cada apunte aparecen al tocarlo */
 @media (max-width:700px){.ledgerlist .lrow{cursor:pointer}.ledgerlist .lrow .lact{display:none}.ledgerlist .lrow.sel{background:var(--surface2,#F3F6F5)}.ledgerlist .lrow.sel .lact{display:flex}}
 @media (max-width:600px){.pf{gap:4px 16px}}
+/* ===== Apuntar en el móvil e Inicio (24/12/2026) ===== */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.qm,#toplink{display:none}.navlink small,.brandsub{display:none}.navlink{padding:11px 12px}.brand{padding-bottom:18px}
+.top .monthbox select{border-color:transparent;background-color:transparent}.top .monthbox select:hover{border-color:var(--line)}#monthstate.open{display:none}
+.hero2{position:relative}.hero2>.k{padding-right:98px}.hero2 .herov{font-family:var(--serif);font-size:56px}
+.why>summary{position:absolute;top:20px;right:22px;color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;list-style:none;font-size:14px}.why>summary::-webkit-details-marker{display:none}
+.why ul{margin:12px 0 0;padding:12px 0 0 18px;border-top:1px solid var(--line2);color:var(--ink2);font-size:14.5px}.why li{margin-bottom:5px}
+.rbar{height:16px;border-radius:99px;background:var(--line2);position:relative;margin:32px 0 8px}.rbar b{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--good)}.rbar.warn b{background:#D49A1E}.rbar.bad b{background:var(--bad)}
+.rbar u{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--ink);border-radius:2px}.rbar em{position:absolute;top:-27px;transform:translateX(-50%);font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap}
+.rbar em.l{transform:none}.rbar em.r{transform:translateX(-100%)}
+.rleg{display:flex;justify-content:space-between;color:var(--muted);font-size:14px}.rtone{margin:8px 0 0;font-size:14px;color:var(--muted)}.rtone b.ok{color:var(--good)}.rtone b.warn{color:var(--warn)}
+.tiles4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.tile4{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px 14px;color:inherit;text-decoration:none}.tile4:hover{border-color:var(--c)}
+.tile4 .k{display:flex;gap:7px;align-items:center;font-weight:600;color:var(--ink2);font-size:14px}.tile4 .k i{width:10px;height:10px;border-radius:3px;background:var(--c)}.tile4 .v{font-family:var(--serif);font-size:26px;font-weight:600;line-height:1.25;white-space:nowrap}.tile4 .d{color:var(--muted);font-size:13.5px}
+.tile4 .mini{height:6px;border-radius:9px;background:var(--line2);margin-top:7px;overflow:hidden}.tile4 .mini b{display:block;height:100%;background:var(--c)}
+.todoh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;min-height:38px}
+.tline{border-top:1px solid var(--line2)}.tline>summary{display:flex;align-items:center;gap:12px;padding:11px 0;cursor:pointer;list-style:none}.tline>summary::-webkit-details-marker{display:none}
+.tline .tt{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.tline .ta{font-weight:700;white-space:nowrap}.tline .go{color:var(--muted);transition:transform .15s;font-size:18px;line-height:1}.tline[open] .go{transform:rotate(90deg)}
+.tcirc{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #98A6AC;background:none;padding:0;display:grid;place-items:center;color:transparent;font:700 14px var(--sans);position:relative}button.tcirc{cursor:pointer}button.tcirc::after{content:'';position:absolute;inset:-11px}button.tcirc:hover{border-color:var(--good);color:var(--good)}
+.tcirc.warn{border-color:transparent;background:var(--warn2);color:var(--warn)}
+.tline .tb{padding:0 0 14px 38px;color:var(--ink2);font-size:14px}.tline .tb .tact{justify-content:flex-start;margin-top:10px}.tline .tb .tdet{margin-top:8px}
+@media (max-width:1100px){.tiles4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media (max-width:700px){
+  .hero2.panel{padding:15px 17px}.hero2 .herov{font-size:46px}.why>summary{top:14px;right:16px}
+  body[data-route=inicio] #view{padding-top:12px}body[data-route=inicio] .panel{margin-bottom:11px;border-radius:14px}.tiles4{margin-bottom:11px}.tile4{padding:11px 14px}
+  .tline .tb{padding-left:0}
+  .top .monthbox select{appearance:none;-webkit-appearance:none;font-size:16.500px;font-weight:700;padding:8px 2px;width:auto;min-width:0;max-width:44vw;field-sizing:content;text-align:center}.top .monthbox{min-width:0;gap:0}.top .monthbox .iconbtn{font-size:22px;color:var(--ink);line-height:1}
+  /* Apuntar */
+  body[data-route=registro] #toplink{display:inline;font-size:14px;font-weight:700;margin-right:6px;white-space:nowrap}
+  body[data-route=registro] .sectabs,body[data-route=registro] .pagehead{display:none}body[data-route=registro] #view{padding-top:12px}
+  body[data-route=registro] .tabs{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:0;background:#E2E9E6;border:0;border-radius:12px;padding:3px;margin-bottom:11px}
+  body[data-route=registro] .tab{padding:8px 4px;margin:0;border:0;border-radius:10px}body[data-route=registro] .tab.active{background:#fff}
+  .qm{display:revert}.qd{display:none !important}
+  .panel.qpanel{background:none;border:0;padding:0;margin:0}.qpanel>h2{display:none}
+  .quick{display:flex;flex-direction:column;gap:11px}.quick>*{order:9}.quick .field{margin:0}
+  .quick .qtop{order:1;grid-template-columns:minmax(0,1fr);gap:11px;margin:0}.quick .qtop .field>span,.quick .bigamount>span,.quick .qpend>span,.quick .qfreq>span,.quick .qgrp>span,.quick .qdesc>span{display:none}
+  .quick .bigamount>div{justify-content:center;border-radius:14px}.quick .bigamount input{width:auto;min-width:1.2ch;max-width:75%;field-sizing:content;text-align:center;font-size:42px;min-height:66px;padding:0 6px}.quick .bigamount input:placeholder-shown{min-width:4.4ch}
+  .quick .qtop .chips{flex-wrap:nowrap}.quick .qtop input[type=date]{min-width:0;flex:0 1 auto}
+  .quick .qtop .chips .qm{margin-left:auto;font-size:14px;text-align:right;white-space:nowrap}
+  .quick .more{order:2;margin:0;padding:0;border:0}.quick .more:not([open]),.quick .more>summary{display:none}
+  .quick .qcard{order:3}.quick .qwho{order:4;flex-direction:row;align-items:center;gap:10px}.quick .qpend{order:5}.quick .qfreq{order:6}.quick .qdesc{order:7}.quick #qsuggest{order:8;margin:0}
+  .quick .qgrp{order:9}.quick #subbox{order:10}.quick #debtbox{order:11}.quick #movhint{order:12}
+  .quick .qfreq .chips{max-height:82px;overflow:hidden}.quick .qpend~.qfreq .chips{max-height:37px}#movhint:empty,#qleft:empty{display:none !important}
+  .quick .qtop input[type=date].short{width:46px !important;height:38px;min-height:0;flex:none;padding:0;border-radius:99px;color:transparent;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%231D2A31' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E") center no-repeat}
+  .quick .qtop input[type=date].short::-webkit-datetime-edit{opacity:0;width:0;padding:0}.quick .qtop input[type=date].short::-webkit-calendar-picker-indicator{opacity:0;width:44px;height:36px;margin:0;padding:0}
+  .quick .catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.quick .catbtn{flex-direction:column;justify-content:center;gap:3px;text-align:center;font-size:13.5px;padding:8px 4px 7px;border-radius:13px;min-height:66px;overflow-wrap:anywhere}.quick .catbtn>i{display:none}.quick .catbtn svg{color:var(--c)}
+  .quick .qcard[hidden]{display:none}.quick .qcard{display:flex;gap:13px;align-items:center;background:#fff;border:2px solid var(--c,var(--primary));border-radius:14px;padding:12px 14px}.qcard svg{flex:none;color:var(--c)}.qcard .qct{flex:1;min-width:0}.qcard .qct b{display:block;font-size:17px;overflow-wrap:anywhere}.qcard .qct span{color:var(--muted);font-size:14px;display:block}.qcard .linkbtn{padding:6px 0}.qcard .qct .linkbtn{font-size:14px;padding:5px 0 0}
+  .quick.picked .qwho,.quick.picked .qpend,.quick.picked .qfreq,.quick.picked .qgrp,.quick.picked #subbox,.quick.picked #qsuggest,.quick.picked:not(.det) .qdesc{display:none}
+  .quick .qsave{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--surface);border-top:1px solid var(--line);padding:9px 16px 13px;margin:0 !important}.quick .qsave .btn{width:100%;border-radius:13px;font-size:17px;padding:14px}.quick .qsave.off .btn{opacity:.5}
+  body.kbd .quick .qsave{bottom:var(--kb);padding-bottom:9px;z-index:55}
+  main#view:has(.qsave){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+  body:has(.qsave) #toasts,body:has(.qsave) #pwa-update{bottom:calc(146px + env(safe-area-inset-bottom,0px)) !important}body.kbd:has(.qsave) #toasts{bottom:calc(var(--kb) + 82px) !important}
+  .quick input,.quick select{scroll-margin-bottom:100px}
+  .qrecent:has(p.muted){display:none}.qrecent{margin-top:16px}
+}
+@media (max-width:380px){.top .monthbox select{font-size:15px}.top .monthbox .iconbtn{padding:6px 5px}body[data-route=registro] #toplink{font-size:13px;margin-right:0}header.top{padding-left:6px;padding-right:8px}.quick .chipbtn{padding:8px 11px}}
 </style>
 </head>
 <body>
@@ -328,6 +384,7 @@ input[data-chg="mem-name"]{min-width:9em}
       </div>
       <span id="monthstate" class="chip"></span>
       <span class="spacer"></span>
+      <a id="toplink" href="#/movimientos">Lo apuntado</a>
       <span id="savechip" class="chip"></span>
       <a class="btn primary" href="#/registro">Apuntar</a>
     </header>
@@ -3141,7 +3198,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.24.3';
+const FF_APP_VERSION = '2026.12.24.4';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3294,7 +3351,7 @@ App.navHidden = (() => { try { return localStorage.getItem('ff.navHidden') === '
 App.saveNav = () => { try { localStorage.setItem('ff.navHidden', App.navHidden ? '1' : '0'); } catch (e) { } };
 App.renderNav = () => {
   const nav = $('#nav'); if (!nav) return; const shell = $('.shell'); if (shell) shell.classList.toggle('navhidden', !!App.navHidden);
-  nav.innerHTML = App.SECTIONS.map(sec => { const on = sec.tabs.some(App.tabOn); return '<a href="#/' + sec.tabs[0].r + '" class="navlink ' + (on ? 'active' : '') + '" ' + (on ? 'aria-current="page"' : '') + '><span>' + esc(sec.label) + '</span><small>' + esc(sec.desc) + '</small></a>'; }).join('');
+  nav.innerHTML = App.SECTIONS.map(sec => { const on = sec.tabs.some(App.tabOn); return '<a href="#/' + sec.tabs[0].r + '" class="navlink ' + (on ? 'active' : '') + '" ' + (on ? 'aria-current="page"' : '') + ' title="' + esc(sec.desc) + '"><span>' + esc(sec.label) + '</span><small>' + esc(sec.desc) + '</small></a>'; }).join('');
 };
 function sectionTabsHTML() {
   const sec = App.SECTIONS.find(x => x.tabs.some(App.tabOn)); if (!sec) return ''; const act = sec.tabs.find(App.tabOn);
@@ -3317,7 +3374,7 @@ App.render = function () { try { bnavInit(); } catch (e) { } setTimeout(() => { 
 App.__render = function () {
   const st = App.state; if (!st || !App.ym) return;
   try {
-    App.renderNav();
+    App.renderNav(); document.body.dataset.route = App.route;
     const sel = $('#monthsel'); const opts = App.monthOptions();
     sel.innerHTML = opts.map(m => '<option value="' + m + '"' + (m === App.ym ? ' selected' : '') + '>' + esc(U.monthLabel(m)) + (FF.isClosed(st, m) ? ' · terminado' : '') + '</option>').join('');
     const closed = FF.isClosed(st, App.ym);
@@ -3677,6 +3734,7 @@ function saveMovementFromForm(f, again) {
 }
 A['form-mov'] = (f, ev) => {
   const again = (ev.submitter ? ev.submitter.dataset.again === '1' : false) || f.dataset.again === '1'; f.dataset.again = '';
+  if (f.classList.contains('quick')) f.elements.desc.value = f.elements.desc.value.replace(/\s+-\s*$/, '');
   saveMovementFromForm(f, again);
 };
 
@@ -3837,6 +3895,39 @@ function defaultPayer() {
   if (!FF.currentUser()) return ''; const w = Sync.who() || {}; const n = (w.name || w.username || '').toLowerCase();
   const hit = FF.adults(App.state).find(a => n && n.split(/[\s@._]+/).includes(a.name.toLowerCase())); return hit ? hit.id : (Role.user() ? (Role.member() || '') : '');
 }
+/* un dibujo por grupo: se elige por el nombre; si no se reconoce, una etiqueta */
+const CAT_ICONS = [
+  [/dania|hij|nin[oa]|bebe/, '<circle cx="12" cy="12" r="8.500"/><path d="M9 14.500c1.600 2 4.400 2 6 0M9 10v.500M15 10v.500M12 3.500c-2 1-1 3 .500 2.600"/>'],
+  [/mascot|bobby|perr|gat[oa]\b|veterin/, '<ellipse cx="12" cy="16" rx="4.200" ry="3.400"/><circle cx="6" cy="11.500" r="1.700"/><circle cx="9.600" cy="7.200" r="1.800"/><circle cx="14.400" cy="7.200" r="1.800"/><circle cx="18" cy="11.500" r="1.700"/>'],
+  [/viviend|casa|hogar|suministr|alquil/, '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>'],
+  [/aliment|super|comida|compra/, '<path d="M2 4h3l2.500 11h10L20 7H6"/><circle cx="9" cy="19" r="1.500"/><circle cx="16" cy="19" r="1.500"/>'],
+  [/transport|coche|moto|vehic|gasolin/, '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="8" cy="17" r="1.800"/><circle cx="16" cy="17" r="1.800"/>'],
+  [/salud|cuidad|farmac|medic/, '<path d="M12 20S4 15 4 9.200A4.200 4.200 0 0112 7a4.200 4.200 0 018 2.200C20 15 12 20 12 20zM12 10v5M9.500 12.500h5"/>'],
+  [/ocio|restaur|bares/, '<path d="M7 3v18M4.500 3v5a2.500 2.500 0 005 0V3M17 21V3c-3 1.500-3.500 6-3 10h3"/>'],
+  [/segur|impuest|compromis|deud|hisend|haciend/, '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2.200 2.200L15.500 10"/>'],
+  [/regal/, '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 5.500 8.200 4 9.500 2.600 12 5 12 7c0-2 2.500-4.400 3.800-3C17 5.500 15 7 12 7z"/>'],
+  [/viaj|vacacion/, '<path d="M21 3L3 10l6 3 3 8zM9 13l5-4"/>'],
+  [/personal/, '<circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/>']
+];
+function catIcon(c, size, cls) {
+  const n = c ? U.norm(c.name) : '', d = c ? U.norm(c.id) : ''; const hit = CAT_ICONS.find(x => x[0].test(n)) || CAT_ICONS.find(x => x[0].test(d));
+  return '<svg class="' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (hit ? hit[1] : '<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.200"/>') + '</svg>';
+}
+/* en el móvil, al elegir con un toque, grupos y atajos se recogen en una tarjeta; solo cambia lo que se ve: los datos siguen en el formulario */
+function quickCard(f, info) {
+  const card = f.querySelector('.qcard'); if (!card) return; const st = App.state, E = f.elements; const s = FF.sub(st, E.subId.value); const amt = U.parseAmount(E.amount.value);
+  const on = f.dataset.pick === '1' && !!s && !!E.personId.value; f.classList.toggle('picked', on); f.classList.toggle('det', f.dataset.det === '1'); card.hidden = !on;
+  if (on) { const c = FF.cat(st, s.catId) || {}; card.style.setProperty('--c', c.color || ''); const d = f.dataset.det === '1' ? FF.estab(E.desc.value) || '' : E.desc.value.trim();
+    card.innerHTML = catIcon(c, 34) + '<div class="qct"><b>' + esc(d || s.name) + '</b><span>' + (d ? esc(s.name) + ' · ' : '') + 'paga ' + esc(FF.memberName(st, E.personId.value)) + '</span>' + (f.dataset.det === '1' ? '' : '<button type="button" class="linkbtn" data-act="q-det">Añadir detalle</button>') + '</div><button type="button" class="linkbtn" data-act="q-change">Cambiar</button>'; }
+  E.date.classList.toggle('short', [U.today(), todayShift(-1)].includes(E.date.value));
+  const ok = !isNaN(amt) && amt > 0; f.querySelector('.qamt').textContent = ok ? ' ' + U.eur(amt, 2) : ''; f.querySelector('.qsave').classList.toggle('off', !(ok && s && E.personId.value));
+  const q = f.querySelector('#qleft'); if (q) q.textContent = info || '';
+}
+A['q-change'] = el => { const f = el.closest('form'); f.dataset.pick = ''; f.dataset.det = ''; quickApply(f); };
+A['q-det'] = el => { const f = el.closest('form'); const d = f.elements.desc; f.dataset.det = '1'; if (d.value.trim() && !/ - /.test(d.value)) d.value = d.value.trim() + ' - '; quickApply(f); d.focus(); try { d.setSelectionRange(d.value.length, d.value.length); } catch (e) { } };
+A['q-more'] = el => { const m = el.closest('form').querySelector('details.more'); m.open = !m.open; };
+/* el botón «Guardar» se queda justo encima del teclado del móvil */
+(() => { const vv = window.visualViewport; if (!vv) return; const upd = () => { const kb = Math.round(window.innerHeight - vv.height - vv.offsetTop); const on = vv.scale < 1.05 && window.innerHeight - vv.height > 120; document.body.classList.toggle('kbd', on); document.body.style.setProperty('--kb', Math.max(0, kb) + 'px'); }; vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd); })();
 function quickFormHTML() {
   const st = App.state, keep = App.quickKeep || {}; App.quickKeep = null; const date = keep.date || U.today();
   if (!keep.personId) keep.personId = defaultPayer();
@@ -3847,26 +3938,26 @@ function quickFormHTML() {
   const h = st.accounts.find(FF.isHucha);
   return '<form data-form="mov" class="movform quick" novalidate autocomplete="off">' +
     '<input type="hidden" name="type" value="gasto"><input type="hidden" name="subId" value=""><input type="hidden" name="personId" value="' + esc(keep.personId || '') + '"><input type="hidden" name="upcomingId" value=""><input type="hidden" name="debtId" value="">' +
-    (pendUp.length ? '<div class="field"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
+    (pendUp.length ? '<div class="field qpend"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
     '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
-    '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"></div></div></div>' +
-    (freq.length ? '<div class="field"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '">' + esc(f.desc) + '</button>').join('') + '</div></div>' : '') +
-    '<label class="field"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
-    '<div class="field"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + c.color + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + esc(c.name) + '</button>').join('') + '</div></div>' +
+    '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"><button type="button" class="linkbtn qm" data-act="q-more">Más opciones</button></div></div></div><div class="qcard qm" hidden></div>' +
+    (freq.length ? '<div class="field qfreq"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '">' + esc(f.desc) + '</button>').join('') + '</div></div>' : '') +
+    '<label class="field qdesc"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
+    '<div class="field qgrp"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + c.color + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + catIcon(c, 29, 'qm') + esc(c.name) + '</button>').join('') + '</div></div>' +
     '<div class="field" id="subbox" hidden><span>Tipo de gasto</span><div class="chips" id="subchips"></div></div>' +
     '<div id="debtbox" hidden><p class="hint" id="debtinfo" style="margin:0 0 6px"></p><label class="row" id="debthp" style="gap:8px" hidden><input type="checkbox" name="fromDebtHucha"> <span id="debthptxt"></span></label></div>' +
-    '<div class="field"><span>Quién paga</span><div class="chips" id="personchips">' + payers().map(p => '<button type="button" class="chipbtn person ' + (keep.personId === p.id ? 'on' : '') + '" data-act="q-person" data-p="' + p.id + '" style="--c:' + p.color + '"><i></i>' + esc(p.name) + '</button>').join('') + '</div></div>' +
+    '<div class="field qwho"><span>Quién paga</span><div class="chips" id="personchips">' + payers().map(p => '<button type="button" class="chipbtn person ' + (keep.personId === p.id ? 'on' : '') + '" data-act="q-person" data-p="' + p.id + '" style="--c:' + p.color + '"><i></i>' + esc(p.name) + '</button>').join('') + '</div></div>' +
     '<details class="more"><summary>Más opciones</summary><div class="fgrid" style="margin-top:10px">' +
     '<label class="field"><span>Pagado con</span><select name="accountId">' + H.options(st.accounts.filter(FF.canPay).map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]), keep.personId ? ccOf(keep.personId) : '', 'La cuenta de quien paga') + '</select></label>' +
     '<label class="field"><span>¿Estaba previsto o es un imprevisto?</span><select name="planned">' + H.options([['previsto', 'Previsto'], ['extraordinario', 'Imprevisto']], 'previsto') + '</select></label>' +
     '<label class="field" data-prov hidden><span>Pago futuro</span><select name="provisionId">' + H.options(st.provisions.map(p => [p.id, p.name]), '', 'Fondo general') + '</select></label>' +
     '<label class="field"><span>Contar en otro mes</span><input type="month" name="month" data-chg="q-date-change"></label>' +
-    '<label class="row wide" style="grid-column:1/-1"><input type="checkbox" name="compensado"> No se reparte: lo paga quien lo paga <small class="dim">(un regalo de uno, algo solo para él o ella, o algo que ya os habéis devuelto)</small></label><label class="field wide"><span>Observaciones</span><input name="notes"></label></div></details>' +
-    '<div class="hint" id="movhint"></div>' +
-    '<div class="row end" style="margin-top:12px"><button type="button" class="btn" data-act="q-clear">Limpiar</button><button type="submit" class="btn" data-again="0">Guardar</button><button type="submit" class="btn primary big" data-again="1" title="Ctrl + Intro">Guardar y añadir otro</button></div></form>';
+    '<label class="row wide" style="grid-column:1/-1"><input type="checkbox" name="compensado"> No se reparte: lo paga quien lo paga <small class="dim">(un regalo de uno, algo solo para él o ella, o algo que ya os habéis devuelto)</small></label><label class="field wide"><span>Observaciones</span><input name="notes"></label></div><button type="button" class="linkbtn qm" data-act="q-clear">Borrar lo escrito y empezar otra vez</button></details>' +
+    '<div class="hint" id="movhint"></div><div class="hint qm" id="qleft" style="order:13"></div>' +
+    '<div class="row end qsave off" style="margin-top:12px"><button type="button" class="btn qd" data-act="q-clear">Limpiar</button><button type="submit" class="btn qd" data-again="0">Guardar</button><button type="submit" class="btn primary big" data-again="1" title="Ctrl + Intro"><span class="qd">Guardar y añadir otro</span><span class="qm">Guardar<span class="qamt"></span></span></button></div></form>';
 }
 function quickApply(f) {
-  const st = App.state; const date = f.elements.date.value; const mo = f.elements.month.value; const msgs = [];
+  const st = App.state; let info = ''; const date = f.elements.date.value; const mo = f.elements.month.value; const msgs = [];
   const sub = FF.sub(st, f.elements.subId.value);
   const auto = U.isDate(date) ? FF.defaultMonth(st, { date, type: 'gasto', subId: f.elements.subId.value }) : null; const eff = mo || auto;
   if (eff && FF.isClosed(st, eff)) msgs.push('<span class="hint warn">' + esc(U.monthLabel(eff)) + ' está terminado: no se puede guardar ahí. Cambia la fecha o imputa a un mes abierto.</span>');
@@ -3878,11 +3969,12 @@ function quickApply(f) {
   if (sub && !isNaN(amt) && amt > 0) {
     if (acc && FF.isHucha(acc)) { if (amt > hv + 0.005) msgs.push('<span class="hint warn">En la hucha hay ' + eur(hv, 0) + ' y este gasto es de ' + eur(amt, 0) + ': faltan ' + eur(amt - hv, 0) + '. Aparta ese dinero antes o paga con el dinero del mes.</span>'); }
     else if (sub.nature !== 'provisionable' && !sub.debt) { const ym = eff || (date || '').slice(0, 7); const row = U.isYm(ym) ? FF.budgetRows(st, ym, U.today()).find(x => x.subId === sub.id) : null; const left = row ? Math.max(0, row.current - row.norm - (row.upcoming || 0)) : null;
+      if (row && f.dataset.cover !== '1' && !f.elements.upcomingId.value && amt <= left + 0.005) info = 'En ' + sub.name.toLowerCase() + ' nos quedarán ' + U.eur(left - amt, 0) + ' este mes.';
       const cvr = f.dataset.cover === '1' && f.elements.personId.value ? quickCover(f) : null;
       if (f.dataset.cover === '1') msgs.push('<span class="hint">' + (!f.elements.personId.value ? 'Elige quién paga: la hucha se lo compensará.' : (cvr && cvr.max >= 0.01 ? 'Lo paga ' + esc(FF.memberName(st, f.elements.personId.value)) + ' y, al guardar, la hucha cubre <b>' + eur(cvr.max, 2) + '</b>' + (cvr.want < amt - 0.005 ? ' (lo que pasa del presupuesto)' : '') + (cvr.max < cvr.want - 0.005 ? '. No llega a los ' + eur(cvr.want, 2) : '') + '. Se compensa a fin de mes, sin mover dinero ahora.' : 'La hucha no tiene dinero libre para cubrirlo: se guardará como un gasto normal.')) + ' <button type="button" class="linkbtn" data-act="q-hucha">Mejor no: con el dinero del mes</button></span>');
       else if (row && amt > left + 0.005 && hAcc) msgs.push('<span class="hint warn">Este gasto supera lo que queda del presupuesto de «' + esc(sub.name) + '» (' + eur(left, 0) + ').' + (Role.user() ? '' : ' Si es un imprevisto, lo puede cubrir la hucha, que hoy tiene ' + eur(hv, 0) + '. <button type="button" class="linkbtn" data-act="q-hucha">Que lo cubra la hucha (imprevisto)</button>') + '</span>'); }
   }
-  f.querySelector('#movhint').innerHTML = msgs.join('<br>');
+  f.querySelector('#movhint').innerHTML = msgs.join('<br>'); quickCard(f, info);
 }
 A['q-hucha'] = el => { const f = el.closest('form'); const on = f.dataset.cover !== '1'; f.dataset.cover = on ? '1' : ''; f.elements.planned.value = on ? 'extraordinario' : 'previsto'; quickApply(f); };
 /* lo que cubriría la hucha de un gasto que aún no está guardado */
@@ -3921,16 +4013,16 @@ function pickPerson(f, pid) {
   const s = FF.sub(App.state, f.elements.subId.value); if (!(s && s.nature === 'provisionable')) f.elements.accountId.value = ccOf(pid);
   quickApply(f);
 }
-A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; selectCat(f, el.dataset.cat); };
+A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; selectCat(f, el.dataset.cat); };
 A['q-amount'] = el => quickApply(el.closest('form'));
-A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; pickSub(f, el.dataset.sub); };
+A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; pickSub(f, el.dataset.sub); };
 A['q-person'] = el => pickPerson(el.closest('form'), el.dataset.p);
 A['q-date'] = el => { const f = el.closest('form'); f.elements.date.value = todayShift(Number(el.dataset.d)); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', b === el)); quickApply(f); };
 A['q-date-change'] = el => { const f = el.closest('form'); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', f.elements.date.value === todayShift(Number(b.dataset.d)))); quickApply(f); };
 A['q-clear'] = el => { App.quickKeep = { date: el.closest('form').elements.date.value, personId: el.closest('form').elements.personId.value }; App.render(); const q = $('form.quick [name=amount]'); if (q) q.focus(); };
 A['q-freq'] = el => {
   const f = el.closest('form'); const it = App._freq[Number(el.dataset.i)]; if (!it) return; const s = FF.sub(App.state, it.subId);
-  const d = f.elements.desc; d.value = it.desc; if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
+  f.dataset.pick = '1'; const d = f.elements.desc; d.value = it.desc; if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
   f.dataset.autoSub = '';
   const a = f.elements.amount; a.focus(); try { a.select(); } catch (e) { }
   const box = f.querySelector('#qsuggest'); if (box) { box.hidden = false; box.innerHTML = 'Escribe el importe y pulsa <b>Intro</b> para guardar. Si quieres, añade el detalle aquí: <i>' + esc(it.desc) + ' - …</i>'; }
@@ -4051,8 +4143,8 @@ V.registro = () => {
   const tabs = '<div class="tabs">' + [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['mover', 'Mover dinero']].map(t => '<button class="tab ' + (t[0] === 'lote' ? 'deskonly ' : '') + (tab2 === t[0] ? 'active' : '') + '" data-act="reg-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
   let body;
   if (tab2 === 'lote') body = batchHTML();
-  else body = '<div class="split"><section class="panel">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub deskonly">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
-    '<section class="panel"><h2>Lo último que has apuntado</h2><p class="sub">En esta sesión.</p><div id="recentlist">' + recentHTML() + '</div></section></div>';
+  else body = '<div class="split"><section class="panel' + (tab2 === 'gasto' ? ' qpanel' : '') + '">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub deskonly">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
+    '<section class="panel qrecent"><h2>Lo último que has apuntado</h2><p class="sub">En esta sesión.</p><div id="recentlist">' + recentHTML() + '</div></section></div>';
   return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '') +
  tabs + body;
 };
@@ -5398,7 +5490,7 @@ function transferDetailHTML(T) {
 /* ===== el dinero del día 1: lo que hay que mover a principio de mes ===== */
 /* los pasos de principio de mes, como cosas por hacer en Inicio (solo las que faltan) */
 function monthStartItems(viewYm) {
-  const st = App.state; const cur = U.today().slice(0, 7); const ym = FF.prepMonth(); if (viewYm !== cur && viewYm !== ym) return []; App._msYm = ym; const M = FF.monthStart(st, ym); if (!M) return [];
+  const st = App.state; App._msSteps = []; const cur = U.today().slice(0, 7); const ym = FF.prepMonth(); if (viewYm !== cur && viewYm !== ym) return []; App._msYm = ym; const M = FF.monthStart(st, ym); if (!M) return [];
   const nm = id => esc(FF.memberName(st, id)); const [s1, s2, s3] = M.steps; const T = M.T; const out = [];
   const when = ym !== cur ? ' · cuenta en ' + esc(U.monthName(ym)) : '';
   const DP = FF.deferredPlan(st, M); const D = DP.D, O = DP.O, XD = DP.XD, XO = DP.XOt; App._dp = DP;
@@ -5407,26 +5499,24 @@ function monthStartItems(viewYm) {
   const withPrev = U.round2(tr0 + (netO ? (O === M.a.id ? XO : -XO) : 0));
   const compNote = (XD + Math.max(XO, DP.XOh)) >= 0.5 ? '<p class="hint" style="margin:4px 0 0">Ya compensado lo que la hucha os debía: ' + [[D, XD], [O, Math.max(XO, DP.XOh)]].filter(x => x[1] >= 0.005).map(x => nm(x[0]) + ' ' + eur(x[1], 2)).join(' · ') + '. Así no hace falta mover dinero de la hucha a las cuentas y luego devolverlo.</p>' : '';
   const steps = []; const item = (title, sub, amount, act, detail) => { steps.push({ title, sub, amount, act, detail, short: { 'ms-trans': 'la transferencia entre vosotros', 'ms-ahorro': 'el ahorro', 'ms-hucha': 'lo de la hucha' }[act] }); return null; };
-  const itemHTML = ({ title, sub, amount, act, detail }) => todoItemHTML(title, sub + when, eur(amount, 2), Role.user() ? '' : '<button class="btn small primary" data-act="' + act + '">Hecho</button>', detail);
   const sobL = T && !s1.done ? (T.lines.find(l => l.k === 'sobrante') || null) : null;
-  if (sobL && sobL.total >= 1 && !Role.user()) out.push(todoItemHTML('Sobrante de ' + esc(U.monthName(M.sp.ym)) + ': va a la hucha', 'Entra en la transferencia y en lo que se pasa a la hucha. Si no queréis apartarlo, pulsad «No apartarlo» y la transferencia se recalcula.', eur(sobL.total, 2), '<button class="btn small" data-act="sob-skip" data-m="' + M.sp.ym + '" data-a="' + M.sp.amount + '">No apartarlo</button>'));
+  const sobIn = !s3.done && s3.amount >= 0.5;   // el sobrante se explica dentro de lo que se pasa a la hucha
+  const sobBtn = sobL ? '<button class="btn small" data-act="sob-skip" data-m="' + M.sp.ym + '" data-a="' + M.sp.amount + '">No apartarlo</button>' : '';
+  if (sobL && sobL.total >= 1 && !sobIn && !Role.user()) out.push(todoItemHTML('Sobrante de ' + esc(U.monthName(M.sp.ym)) + ': va a la hucha', 'Entra en la transferencia y en lo que se pasa a la hucha. Si no queréis apartarlo, pulsad «No apartarlo» y la transferencia se recalcula.', eur(sobL.total, 2), sobBtn));
   if (!s1.done && T && Math.abs(withPrev) >= 0.5) {
     const tw = withPrev >= 0 ? [T.b.id, T.a.id] : [T.a.id, T.b.id];
-    const d1 = '<details><summary class="linkbtn" style="display:inline-block">Por qué son ' + eur(Math.abs(withPrev), 2) + '</summary>' + transferDetailHTML(T) +
-      (Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Sumar lo pendiente de antes (compras, bares…): ' + eur(Math.abs(T.prevNet), 2) + ' (' + (T.prevNet > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + '). Si no, se queda acumulado.</label>' : '') + '</details>' +
+    const d1 = '<b>Por qué son ' + eur(Math.abs(withPrev), 2) + '</b>' + transferDetailHTML(T) +
+      (Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Sumar lo pendiente de antes (compras, bares…): ' + eur(Math.abs(T.prevNet), 2) + ' (' + (T.prevNet > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + '). Si no, se queda acumulado.</label>' : '') +
       (T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre vosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '');
-    (item('Transferencia de ' + nm(tw[0]) + ' a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (T.lines.some(l => l.k === 'apoyo') ? ', y lo que ' + nm(T.lines.find(l => l.k === 'apoyo').apoyo.from) + ' asume' : '') + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : '')));
-  } else if (!s1.done && netO && Math.abs(withPrev) >= 0.5) (item('Transferencia de ' + nm(withPrev >= 0 ? M.b.id : M.a.id) + ' a ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Lo que la hucha debía a ' + nm(O) + ', compensado', Math.abs(withPrev), 'ms-trans', compNote));
+    (item(nm(tw[0]) + ' pasa a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (T.lines.some(l => l.k === 'apoyo') ? ', y lo que ' + nm(T.lines.find(l => l.k === 'apoyo').apoyo.from) + ' asume' : '') + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : '')));
+  } else if (!s1.done && netO && Math.abs(withPrev) >= 0.5) (item(nm(withPrev >= 0 ? M.b.id : M.a.id) + ' pasa a ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Lo que la hucha debía a ' + nm(O) + ', compensado', Math.abs(withPrev), 'ms-trans', compNote));
   if (!s3.done && DP.XOl >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(DP.XOl, 2) + ' a ' + nm(O), 'Gastos cubiertos con la hucha para compensar a fin de mes. La transferencia entre vosotros ya está hecha, así que este va aparte.', eur(DP.XOl, 2), '<button class="btn small primary" data-act="comp-o" data-o="' + O + '">Hecho</button>'));
-  if (!s2.done && s2.amount >= 0.5) { const nb = ((st.savingsByMonth || {})[ym] || {}).note; (item(nm(s2.who || M.b.id) + ' pasa el ahorro a MyInvestor', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0) + (nb ? ' · ajustado solo a lo que cabe con lo cobrado (antes ' + eur(nb.prev, 0) + ')' : ''), s2.amount, 'ms-ahorro')); }
+  if (!s2.done && s2.amount >= 0.5) { const nb = ((st.savingsByMonth || {})[ym] || {}).note; (item(nm(s2.who || M.b.id) + ' pasa al ahorro', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0) + (nb ? ' · ajustado solo a lo que cabe con lo cobrado (antes ' + eur(nb.prev, 0) + ')' : ''), s2.amount, 'ms-ahorro')); }
   if (!s3.done && s3.amount >= 0.5) { const net = U.round2(s3.amount - XD - DP.XOh); const sub = 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : '') + ((XD + DP.XOh) >= 0.005 ? ', menos lo que la hucha os debía (' + eur(XD + DP.XOh, 2) + ')' : '');
-    (net >= 0 ? item(nm(D) + ' pasa el dinero a la hucha', sub, net, 'ms-hucha', compNote) : item('La hucha pasa ' + eur(-net, 2) + ' a ' + nm(D), sub + ': esta vez la hucha devuelve más de lo que recibe', -net, 'ms-hucha', compNote)); }
-  /* dos o más movimientos: una sola tarjeta con «Hecho todo»; cada uno se puede seguir marcando por separado, en el orden que sea */
-  App._msSteps = steps; if (steps.length >= 2) {
-    const btn = (a, l, c) => Role.user() ? '' : '<button class="btn small' + (c || '') + '" data-act="' + a + '">' + l + '</button>';
-    out.push(todoItemHTML('Movimientos de fin de mes', 'Cuando los hayáis hecho en el banco, «Hecho todo» los apunta con fecha de hoy' + when + '.', '', btn('ms-all', 'Hecho todo', ' primary'),
-      steps.slice().sort((x, y) => (x.act === 'ms-trans' ? 0 : 1) - (y.act === 'ms-trans' ? 0 : 1)).map(x => '<div class="msrow"><div><b>' + x.title + '</b><span>' + x.sub + '</span></div><b class="num">' + eur(x.amount, 2) + '</b>' + btn(x.act, 'Hecho') + (x.detail ? '<div class="msdet">' + x.detail + '</div>' : '') + '</div>').join('')));
-  } else steps.forEach(x => out.push(itemHTML(x)));
+    const sobD = sobL && sobL.total >= 1 && !Role.user() ? '<p class="hint">Incluye <b>' + eur(sobL.total, 2) + '</b> que sobraron en ' + esc(U.monthName(M.sp.ym)) + ', que también entran en la transferencia. Si no queréis apartarlos, se recalcula todo. ' + sobBtn + '</p>' : '';
+    (net >= 0 ? item(nm(D) + ' pasa a la hucha', sub, net, 'ms-hucha', compNote + sobD) : item('La hucha pasa ' + eur(-net, 2) + ' a ' + nm(D), sub + ': esta vez la hucha devuelve más de lo que recibe', -net, 'ms-hucha', compNote + sobD)); }
+  /* una línea por movimiento; con dos o más, «Hecho todo» sale en la cabecera. Cada uno se puede marcar por separado, en el orden que sea */
+  App._msSteps = steps; steps.slice().sort((x, y) => (x.act === 'ms-trans' ? 0 : 1) - (y.act === 'ms-trans' ? 0 : 1)).forEach(x => out.push('<div data-ms>' + todoItemHTML(x.title, x.sub + when + '.' + (Role.user() ? '' : ' Cuando esté hecho en el banco, «Hecho» lo apunta con fecha de hoy.'), eur(x.amount, 2), Role.user() ? '' : '<button class="btn small primary" data-act="' + x.act + '">Hecho</button>', x.detail, Role.user() ? '' : 'data-act="' + x.act + '"') + '</div>'));
   /* si la aportación a la hucha de este mes ya está hecha, lo cubierto después se compensa el mes que viene (lo dice «Para compensar a fin de mes») */
   if (M.sobExtra && M.sobExtra.amount >= 1) out.push(sobExtraItem(M.sobExtra));
   return out;
@@ -5450,9 +5540,18 @@ A['short-skip'] = el => { const st = App.state; App.mutate(() => { st.settings.s
 A['short-do'] = el => { const st = App.state; const SP = FF.shortfallPlan(st, el.dataset.m, U.today()); if (!SP) return; const acc = shortfallPayer(st, SP.ym); let out = []; App.mutate(() => { out = FF.applyShortfall(st, SP, U.today(), acc.id, { defer: true }); }, null); App.undoToast('Apuntado: ' + out.map(m => U.eur(m.amount, 2) + ' de ' + (FF.account(st, m.accountId) || {}).name).join(' y ') + ' para ' + FF.memberName(st, acc.owner) + '. Lo de la hucha se descuenta de lo que se le aporta este mes.', out.map(m => m.id)); };
 A['rev-skip'] = el => App.mutate(() => { const st = App.state; st.settings.reviewSkip = st.settings.reviewSkip || {}; st.settings.reviewSkip[el.dataset.k] = U.today(); });
 A['rev-raise'] = el => { const st = App.state; const v = Number(el.dataset.v); const sub = el.dataset.sub; const from = U.addMonths(U.today().slice(0, 7), 1); App.mutate(() => { Object.keys(st.budget.current).filter(ym => ym >= from).forEach(ym => { if (!FF.isClosed(st, ym)) FF.setBudget(st, ym, sub, v, 'Revisión: se pasaba varios meses seguidos'); }); }); App.toast('Presupuesto de ' + (FF.sub(st, sub) || {}).name + ': ' + U.eur(v, 0) + ' desde ' + U.monthName(from) + '.'); };
-function todoItemHTML(title, sub, amountHTML, actions, detail) {
-  return '<div class="todo"><div class="tmain"><b>' + title + '</b><span>' + sub + '</span>' + (detail ? '<div class="tdet">' + detail + '</div>' : '') + '</div>' + (amountHTML ? '<div class="tamt num">' + amountHTML + '</div>' : '') + '<div class="tact">' + (actions || '') + '</div></div>';
+/* una tarea de Inicio en una línea; al tocarla se abre la explicación y los botones. «check»: el círculo la marca como hecha */
+function todoItemHTML(title, sub, amountHTML, actions, detail, check) {
+  const key = 'td:' + U.norm(title.replace(/<[^>]+>|&\w+;/g, ' ').replace(/[\d.,]+/g, ''));
+  const circ = check ? '<button type="button" class="tcirc" ' + check + ' title="Marcar como hecho" aria-label="Marcar como hecho">✓</button>' : '<span class="tcirc' + (actions ? ' warn' : '') + '" aria-hidden="true">' + (actions ? '!' : '') + '</span>';
+  return '<details class="tline" data-valm="' + key + '"' + (App.valOpen[key] ? ' open' : '') + '><summary>' + circ + '<span class="tt">' + title + '</span>' + (amountHTML ? '<span class="ta num">' + amountHTML + '</span>' : '') + '<span class="go" aria-hidden="true">›</span></summary><div class="tb">' + sub + (detail ? '<div class="tdet">' + detail + '</div>' : '') + (actions ? '<div class="tact">' + actions + '</div>' : '') + '</div></details>';
 }
+const TASK_SHORT = { ingresos: 'Comprobar nóminas y alquiler' };
+function taskItemHTML(t, ym) {
+  const d = 'data-key="' + t.key + '" data-ym="' + ym + '"';
+  return todoItemHTML(esc(TASK_SHORT[t.key] || t.title), esc(t.detail), '', (t.manual ? '<button class="btn small primary" data-act="task-do" ' + d + '>Hecho</button>' : (t.action ? '<button class="btn small primary" data-act="task-act" data-a="' + t.action + '">' + esc(t.actionLabel || 'Hacer') + '</button>' : '')) + '<button class="btn small" data-act="task-go" data-r="' + t.route + '">Ir</button>', '', t.manual ? 'data-act="task-do" ' + d : '');
+}
+A['task-do'] = el => { const ds = { key: el.dataset.key, ym: el.dataset.ym }; A['task-check']({ dataset: ds, checked: true }); App.toast('Marcado como hecho.', 'ok', { undo: () => A['task-check']({ dataset: ds, checked: false }) }); };
 A['comp-o'] = el => { const st = App.state; const ym = FF.prepMonth(); const M = FF.monthStart(st, ym); App.mutate(() => { if (M) { const DP = FF.deferredPlan(st, M); (el.dataset.o === DP.O ? DP.oLoose : DP.dItems).forEach(m => { m.compensado = ym; m.updatedAt = new Date().toISOString(); }); } else FF.markCompensated(st, ym, el.dataset.o); }, 'Apuntado: la hucha ya os lo ha devuelto.'); };
 function msRun(ks, text) {
   const st = App.state; const ym = App._msYm || FF.prepMonth(); let ids = null;
@@ -5676,7 +5775,7 @@ A['up-paid'] = el => { const u = App.state.upcoming.find(x => x.id === el.datase
 function applyPrefill(f, u) {
   if (!u) return; const st = App.state; const s = FF.sub(st, u.subId);
   f.elements.desc.value = u.desc; f.elements.amount.value = String(u.amount).replace('.', ',');
-  if (s) selectCat(f, s.catId, s.id); if (u.personId) pickPerson(f, u.personId);
+  f.dataset.pick = '1'; if (s) selectCat(f, s.catId, s.id); if (u.personId) pickPerson(f, u.personId);
   if (f.elements.upcomingId) f.elements.upcomingId.value = u.id;
   const h = st.accounts.find(FF.isHucha); const fund = FF.upcomingFunding(st, U.today()).find(x => x.id === u.id);
   if (false && h && FF.upcomingSource(u) === 'hucha') { f.elements.accountId.value = h.id; if (fund && fund.partida && f.elements.provisionId) f.elements.provisionId.value = fund.partida; if (f.elements.planned && fund && fund.partida === 'p_imprevistos') f.elements.planned.value = 'extraordinario'; quickApply(f); }
@@ -5721,19 +5820,32 @@ function heroSimple(st, ym, today, libre, cv) {   // mes en curso: cuánto se pu
   const dia = R.filter(r => r.nature !== 'provisionable' && r.kind === 'diario'); const risk = dia.filter(r => r.status === 'riesgo' || r.status === 'exceso');
   const ref = dia.filter(r => r.pace != null && r.pace - r.norm >= 1).sort((a, b) => b.current - a.current)[0];
   const notes = []; if (sure >= 0.5) notes.push('ya descontados los pagos seguros (' + sureRows.map(r => esc(r.name) + ' ' + eur(r.forecast - r.norm, 0)).join(', ') + ')'); if (CI && CI.total >= 0.5) notes.push((notes.length ? 'y ' : 'ya descontados ') + 'los imprevistos (' + eur(CI.total, 0) + ')');
-  const mName = esc(U.monthName(ym).replace(/^./, c => c.toUpperCase()).replace(/ de \d{4}$/, ''));
-  const SM = monthStatusMsg(st, ym, today, MS); let tone = SM.tone, head, big, sub, msg = SM.msg;
-  const sp = MS.spend;
-  if (sp >= 0.5) {
-    head = mName + ': podéis gastar hasta'; big = eur(sp, 0); sub = 'más sin pasaros del presupuesto · unos ' + eur(sp / daysLeft, 0) + ' al día hasta el ' + U.daysInMonth(ym);
-    msg = 'Lo que no gastéis irá a la hucha a fin de mes' + (MS.extra >= 5 ? ', junto con ' + eur(MS.extra, 0) + ' que entran este mes sin presupuestar' : '') + '.' + (ref ? ' Como referencia, a vuestro ritmo habitual en ' + esc(ref.name) + ' gastaríais unos ' + eur(ref.pace - ref.norm, 0) + ' más.' : '');
-  } else if (can >= -0.5) { tone = 'ok'; head = mName + ': os habéis pasado del presupuesto'; big = eur(-sp, 0); sub = 'contando los pagos seguros que faltan'; msg = 'Lo cubre el dinero que entra este mes sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha.'; }
-  else { head = mName + ': lleváis más de lo que daba el mes'; big = eur(-can, 0); sub = 'de más' + (sure >= 0.5 ? ', contando los pagos seguros que faltan' : ''); }
-  return '<section class="panel hero ' + tone + '"><div class="k">' + head + '</div><div class="herov num">' + big + '</div><div class="d">' + sub + '</div>' +
-    (notes.length && MS.spend >= 0.5 ? '<details class="d" style="margin-top:2px"><summary class="linkbtn" style="display:inline-block">Ver por qué</summary>' + notes.join(' ').replace(/^./, c => c.toUpperCase()) + '.</details>' : '') +
-    (risk.length ? '<div class="d neg">' + risk.map(r => esc(r.name) + (r.pace != null ? ' puede acabar en ~' + eur(r.pace, 0) + ' de ' + eur(r.current, 0) : ' ya se ha pasado')).join(' · ') + '</div>' : '') +
-    '<div class="hline ' + tone + '">' + msg + ' <a href="#/presupuesto">Ver</a></div>' +
-    '<p class="row" style="margin-top:14px"><a class="btn primary" href="#/registro">Apuntar un gasto</a><a class="btn" href="#/presupuesto">Ver el presupuesto</a></p></section>';
+  const SM = monthStatusMsg(st, ym, today, MS); const sp = MS.spend, nDays = U.daysInMonth(ym); let tone = SM.tone, head, big, sub, msg = '';
+  // la barra: lo gastado en el día a día y ocasionales (sin cosas fijas) frente a lo que da de sí el mes, con el día en que estamos
+  const variable = U.round2(Math.max(0, U.sum(R.filter(r => r.nature !== 'provisionable' && r.kind !== 'fijo' && !(FF.sub(st, r.subId) || {}).debt), r => r.norm))); const total = U.round2(Math.max(0, variable + sp));
+  const pct = total > 0 ? Math.min(100, variable / total * 100) : (sp < -0.5 ? 100 : 0), dp = day / nDays * 100; const fast = pct > dp + 8; let bt = 'ok', rt = '';
+  if (sp >= 0.5) { head = 'Podemos gastar hasta'; big = eur(sp, 0); sub = 'unos ' + eur(sp / daysLeft, 0) + ' al día hasta el ' + nDays; bt = fast ? 'warn' : 'ok'; rt = fast ? 'Vamos más deprisa que el mes' : pct < dp - 8 ? 'Vamos por debajo del ritmo del mes' : 'Vamos al ritmo del mes'; if (can < 0.5) msg = SM.msg; }
+  else if (can >= -0.5) { tone = 'ok'; bt = 'warn'; head = 'Nos hemos pasado del presupuesto'; big = eur(-sp, 0); sub = 'contando los pagos seguros que faltan'; msg = 'Lo cubre el dinero que entra este mes sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha.'; }
+  else { bt = 'bad'; head = 'Llevamos más de lo que daba el mes'; big = eur(-can, 0); sub = 'de más' + (sure >= 0.5 ? ', contando los pagos seguros que faltan' : ''); msg = SM.msg; }
+  const why = []; if (sp >= 0.5) why.push('Es lo que queda del presupuesto' + (notes.length ? ', ' + notes.join(' ') : '') + '.');
+  why.push('La barra cuenta los gastos del día a día y los ocasionales, sin alquiler, recibos ni otras cosas fijas.');
+  if (risk.length) why.push('<span class="neg">' + risk.map(r => esc(r.name) + (r.pace != null ? ' puede acabar en ~' + eur(r.pace, 0) + ' de ' + eur(r.current, 0) : ' ya se ha pasado')).join(' · ') + '.</span>');
+  if (sp >= 0.5) why.push('Lo que no gastemos irá a la hucha a fin de mes' + (MS.extra >= 5 ? ', junto con ' + eur(MS.extra, 0) + ' que entran este mes sin presupuestar' : '') + '.');
+  if (sp >= 0.5 && ref) why.push('Como referencia, a nuestro ritmo habitual en ' + esc(ref.name) + ' gastaríamos unos ' + eur(ref.pace - ref.norm, 0) + ' más.');
+  return '<section class="panel hero hero2 ' + tone + '"><div class="k">' + head + '</div><div class="herov num">' + big + '</div><div class="d">' + sub + '</div>' +
+    '<div class="rbar ' + bt + '" role="img" aria-label="Gastado ' + esc(U.eur(variable, 0)) + ' de ' + esc(U.eur(total, 0)) + '; hoy es día ' + day + ' de ' + nDays + '"><b style="width:' + pct.toFixed(1) + '%"></b><u style="left:' + dp.toFixed(1) + '%"></u><em class="' + (dp < 14 ? 'l' : dp > 86 ? 'r' : '') + '" style="left:' + (dp < 14 ? 0 : dp > 86 ? 100 : dp).toFixed(1) + '%">hoy, día ' + day + '</em></div>' +
+    '<div class="rleg"><span>Gastado <b>' + eur(variable, 0) + '</b></span><span>de ' + eur(Math.max(0, Math.round(variable) + Math.round(sp)), 0) + '</span></div>' +
+    (rt ? '<p class="rtone"><span class="deskonly">Sin contar alquiler, recibos ni otras cosas fijas. </span><b class="' + bt + '">' + rt + '</b></p>' : '') + (msg ? '<div class="hline ' + tone + '">' + msg + '</div>' : '') +
+    '<details class="why" data-valm="home:why"' + (App.valOpen['home:why'] ? ' open' : '') + '><summary>Ver por qué</summary><ul>' + why.map(x => '<li>' + x + '</li>').join('') + '<li><a href="#/presupuesto">Ver el presupuesto</a></li></ul></details></section>';
+}
+/* las cuatro cifras de Inicio: las mismas que en Presupuesto, Ahorro y Pagos futuros */
+function homeTilesHTML(st, ym, today, s, OL, v, gastado) {
+  const cur = today.slice(0, 7); const goal = FF.savingGoal(st, ym); const entra = OL.when === 'pasado' ? s.ingresos : (OL.when === 'futuro' ? OL.plan.entra : OL.acabar.entra); const hv = FF.provisionStatus(st, ym, asOfFor(ym)).hucha;
+  const T = [['Ingresos', '#0F4C5C', s.ingresos, s.ingresos >= entra - 0.5 ? (s.ingresos > 0 ? (ym < cur ? 'en el mes' : 'ya han entrado') : 'aún nada') : 'de ' + U.eur(entra, 0), entra > 0 ? s.ingresos / entra : 0, 'presupuesto'],
+    ['Gastos', '#8E7D69', gastado, 'de ' + U.eur(v.gastosPlan, 0), v.gastosPlan > 0 ? gastado / v.gastosPlan : 0, 'presupuesto'],
+    ['Ahorro', '#3F8F6C', s.ahorro, goal != null && s.ahorro < goal - 0.5 ? 'de ' + U.eur(goal, 0) : (s.ahorro > 0 ? (ym < cur ? 'en el mes' : 'hecho este mes') : 'este mes'), goal > 0 ? s.ahorro / goal : (s.ahorro > 0 ? 1 : 0), 'ahorro'],
+    ['Pagos futuros', '#C8932A', hv, ym < cur ? 'en la hucha a fin de mes' : 'en la hucha', null, 'provisiones']];
+  return '<div class="tiles4">' + T.map(x => '<a class="tile4" style="--c:' + x[1] + '" href="#/' + x[5] + '"><div class="k"><i></i>' + x[0] + '</div><div class="v num">' + eur(x[2], 0) + '</div><div class="d">' + x[3] + '</div>' + (x[4] == null ? '' : '<div class="mini"><b style="width:' + Math.max(0, Math.min(100, x[4] * 100)).toFixed(0) + '%"></b></div>') + '</a>').join('') + '</div>';
 }
 /* apuntes que han llegado del otro aparato a un mes ya terminado, o que parecen repetidos */
 function lateItems(st) {
@@ -5774,16 +5886,17 @@ V.inicio = () => {
   { const di = ym === cur && !Role.user() ? deferredItem(st, today) : null; if (di) items.push(di); }   // en el mes en curso, cubrir y el cuadre ya están arriba
   alerts.filter(a => a.level === 'critico' && !(simple && /no sal(en|ieron) las cuentas|lleváis .* de más/.test(a.title))).forEach(a => items.push(todoItemHTML(esc(a.title), esc(a.text), '', a.link ? '<a class="btn small" href="#/' + a.link + '">Ver</a>' : '')));
   const SKIP = ['trans', 'prog', 'alertas', 'cerrar', 'cuadre', 'anotar'];
-  T.tasks.filter(t => t.status === 'pendiente' && !SKIP.includes(t.key)).forEach(t => items.push(taskHTML(t, ym)));
+  T.tasks.filter(t => t.status === 'pendiente' && !SKIP.includes(t.key)).forEach(t => items.push(taskItemHTML(t, ym)));
+  const nTop = Math.max(3, items.reduce((n, x, i) => x.startsWith('<div data-ms>') ? i + 1 : n, 0));   // los movimientos de dinero siempre a la vista
   const HIDE = /supera el presupuesto$| no tiene presupuesto$|ya no queda margen este mes$|sube respecto al mes anterior$|^Pagos anuales concentrados|^Este mes lleváis /;   /* en Inicio solo lo que importa este mes: lo demás está en Presupuesto o en Mirar adelante */
   const rest = alerts.filter(a => a.level !== 'critico' && !(ym === cur && HIDE.test(a.title))).slice(0, 3);
-  const more = items.slice(3).join('') + (rest.length ? '<h3 style="margin:12px 0 4px">Avisos</h3>' + alertListHTML(rest, 50) : '') +
+  const more = items.slice(nTop).join('') + (rest.length ? '<h3 style="margin:12px 0 4px">Avisos</h3>' + alertListHTML(rest, 50) : '') +
     '<h3 style="margin:12px 0 4px">Pasos del mes</h3>' + (T.note ? '<p class="muted">' + esc(T.note) + '</p>' : (() => { const pend = T.tasks.filter(t => t.status !== 'hecho'), done = T.tasks.filter(t => t.status === 'hecho');
       return pend.map(t => taskHTML(t, ym)).join('') + (done.length ? '<details style="margin-top:6px"><summary class="linkbtn" style="display:inline-block">' + done.length + (done.length === 1 ? ' paso hecho' : ' pasos hechos') + '</summary>' + done.map(t => taskHTML(t, ym)).join('') + '</details>' : ''); })());
-  const nMore = Math.max(0, items.length - 3) + rest.length;
-  const todo = '<section class="panel"><h2>Qué toca ahora</h2>' + (items.length ? items.slice(0, 3).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'Nada pendiente ahora mismo.') + '</p>') +
+  const nMore = Math.max(0, items.length - nTop) + rest.length;
+  const todo = '<section class="panel"><div class="todoh"><h2>Qué toca ahora</h2>' + (!Role.user() && (App._msSteps || []).length >= 2 ? '<button class="btn primary" data-act="ms-all">Hecho todo</button>' : '') + '</div>' + (items.length ? items.slice(0, nTop).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'Nada pendiente ahora mismo.') + '</p>') +
     moreDetails('home:more', nMore ? 'Ver ' + nMore + (nMore === 1 ? ' cosa más' : ' cosas más') + ' y todos los pasos del mes' : 'Ver todos los pasos del mes', more) + '</section>';
-  return H.pageHead('Inicio', '') + hero + todo;
+  return '<h1 class="vh">Inicio</h1>' + hero + homeTilesHTML(st, ym, today, s, OL, v, gastado) + todo;
 };
 A['bud-view'] = el => { App.budView = el.dataset.v; try { localStorage.setItem('ff.budView', el.dataset.v); } catch (e) { } App.render(); };
 A['bud-scroll'] = el => { if (App.budView === 'cat' || (!App.budView && (() => { try { return localStorage.getItem('ff.budView') === 'cat'; } catch (e) { return false; } })())) { App.budView = 'clase'; App.render(); } const e = document.getElementById('bg-' + el.dataset.k); if (e) { const d = e.querySelector('details'); if (d) d.open = true; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
