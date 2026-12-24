@@ -2147,7 +2147,7 @@ FF.monthTransfer = (st, ym, asOf) => {
   FF.pendingRecurring(st, ym).forEach(m => c.movements.push(FF.prepareMovement(c, m)));
   const sp = FF.sobrantePendiente(st, ym, asOf); const h = st.accounts.find(FF.isHucha);
   const trDone = st.movements.some(m => m.type === 'liquidacion' && m.cubre === ym);
-  if (sp.amount >= 1 && h && !trDone) FF.reserveParts(st, sp.amount).forEach(pt => c.movements.push(FF.prepareMovement(c, { id: U.uid('tmp'), type: 'aportacion', date: ym + '-01', month: ym, amount: pt.amount, toAccountId: h.id, personId: pt.personId, origen: 'sobrante', sobranteDe: sp.ym, split: pt.split, compensar: pt.compensar, desc: 'Sobrante' })));
+  if (sp.amount >= 1 && h && (!trDone || FF.sobInTransfer(st, ym) >= 1)) FF.reserveParts(st, sp.amount).forEach(pt => c.movements.push(FF.prepareMovement(c, { id: U.uid('tmp'), type: 'aportacion', date: ym + '-01', month: ym, amount: pt.amount, toAccountId: h.id, personId: pt.personId, origen: 'sobrante', sobranteDe: sp.ym, split: pt.split, compensar: pt.compensar, desc: 'Sobrante' })));
   const L = FF.liquidation(c, ym); const lines = [];
   const group = (k, label, test) => { const it = L.items.filter(test); if (!it.length) return; const net = U.round2(U.sum(it, i => (i.personId === a.id ? i.amount : 0) - i.amount * (i.m.split && i.m.type === 'aportacion' && i.kind !== 'dania' ? (i.m.split[a.id] || 0) : 0.5))); const paidBy = {}; it.forEach(i => { paidBy[i.personId] = (paidBy[i.personId] || 0) + i.amount; }); lines.push({ k, label, total: U.round2(U.sum(it, i => i.amount)), net, paidBy }); };
   group('alquiler', 'Alquiler y gastos que se pagan antes', i => i.kind === 'fijo');
@@ -2161,15 +2161,18 @@ FF.monthTransfer = (st, ym, asOf) => {
   const done = st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym);
   const loose = done.length ? [] : st.movements.filter(m => m.type === 'liquidacion' && !m.cubre && (m.month === ym || (m.date >= U.addMonths(ym, -1) + '-25' && m.date < ym + '-01')));
   const doneNet = U.round2(U.sum(done, m => m.fromMember === b.id ? m.amount : -m.amount));
-  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, sobExtra: trDone && sp.amount >= 1 ? sp : null, loose };
+  return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, sobExtra: trDone && sp.amount >= 1 && FF.sobInTransfer(st, ym) < 1 ? sp : null, loose };
 };
+/* sobrante que ya iba dentro de la transferencia del mes: aunque se marque antes que la hucha, el paso de la hucha lo sigue esperando */
+FF.sobInTransfer = (st, ym) => U.round2(U.sum(st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym && m.sobIncl), m => m.sobIncl.amount));
 FF.registerTransfer = (st, ym, includePrev, date) => {
   const T = FF.monthTransfer(st, ym, date); if (!T) return []; const out = [];
   const add = (net, extra) => { if (Math.abs(net) < 0.5) return; const from = net > 0 ? T.b.id : T.a.id, to = net > 0 ? T.a.id : T.b.id; out.push(FF.addMovement(st, Object.assign({ type: 'liquidacion', date, month: ym, amount: U.round2(Math.abs(net)), fromMember: from, toMember: to, personId: from, desc: 'Pago entre nosotros' }, extra), { allowDuplicate: true })); };
   const AP = T.lines.find(l => l.k === 'apoyo');
   if (AP) { const S = AP.apoyo; const fa = st.accounts.find(x => x.type === 'corriente' && x.owner === S.from), ta = st.accounts.find(x => x.type === 'corriente' && x.owner === S.to);
     out.push(FF.addMovement(st, { type: 'transferencia', date, month: ym, amount: S.amount, accountId: fa ? fa.id : null, toAccountId: ta ? ta.id : null, personId: S.from, apoyo: ym, desc: FF.memberName(st, S.from) + ' asume lo que no le llega a ' + FF.memberName(st, S.to) + ' en ' + U.monthName(ym) }, { allowDuplicate: true })); }
-  add(U.round2(T.pending - (AP ? AP.net : 0)), { cubre: ym, notes: 'Transferencia de ' + U.monthName(ym) + ': alquiler, inversión y pagos futuros.' });
+  const SL = T.lines.find(l => l.k === 'sobrante' && T.sobrante.amount >= 1);
+  add(U.round2(T.pending - (AP ? AP.net : 0)), Object.assign({ cubre: ym, notes: 'Transferencia de ' + U.monthName(ym) + ': alquiler, inversión y pagos futuros.' }, SL ? { sobIncl: { ym: T.sobrante.ym, amount: SL.total } } : {}));
   if (includePrev) add(T.prevNet, { notes: 'Lo que quedaba pendiente de antes de ' + U.monthName(ym) + '.' });
   return out;
 };
@@ -2570,7 +2573,7 @@ FF.monthStart = (st, ym, asOf) => {
   asOf = asOf || U.today(); const ad = FF.adults(st); if (ad.length !== 2 || FF.isClosed(st, ym)) return null; const [a, b] = ad;
   const T = FF.monthTransfer(st, ym, asOf); const pend = FF.pendingRecurring(st, ym);
   const sav = pend.filter(m => m.type === 'aportacion' && FF.SAV_IDS.includes(m.recurringId)); const res = pend.filter(m => m.recurringId === 'rec_reservas');
-  const sp0 = FF.sobrantePendiente(st, ym, asOf); const h = st.accounts.find(FF.isHucha); const sp = (T && T.done.length) ? Object.assign({}, sp0, { amount: 0 }) : sp0;
+  const sp0 = FF.sobrantePendiente(st, ym, asOf); const h = st.accounts.find(FF.isHucha); const sp = (T && T.done.length && FF.sobInTransfer(st, ym) < 1) ? Object.assign({}, sp0, { amount: 0 }) : sp0;
   const savPlan = FF.savingsPlan(st, ym); const savDone = sav.length === 0;
   const resPlan = U.round2(U.sum(st.provisions, p => (p.active !== false || FF.frozenCuotas(st, ym)) ? FF.provCuotaAt(st, p, ym) : 0));
   const out = { ym, a, b, T, sp, sobExtra: T && T.sobExtra, steps: [] };
@@ -2755,6 +2758,19 @@ const Store = (function () {
       if (mode === 'localstorage') { localStorage.removeItem('ff:' + key); return Promise.resolve(true); }
       return Promise.resolve(false);
     },
+    /* lee varias claves, llama a fn con lo leído y guarda lo que devuelva, todo de una vez (otra ventana no puede colarse en medio); null borra la clave */
+    update(keys, fn) {
+      if (mode === 'indexeddb') return new Promise((res, rej) => {
+        const tx = db.transaction(ST, 'readwrite'), os = tx.objectStore(ST); const vals = {}; let left = keys.length, err = null;
+        tx.oncomplete = () => res(vals); tx.onerror = () => rej(err || tx.error); tx.onabort = () => rej(err || tx.error || new Error('Escritura cancelada'));
+        keys.forEach(k => { const q = os.get(k); q.onsuccess = () => {
+          vals[k] = q.result === undefined ? null : q.result; if (--left) return;
+          try { const out = fn(vals) || {}; Object.keys(out).forEach(x => { if (out[x] == null) os.delete(x); else os.put(out[x], x); }); } catch (e) { err = e; tx.abort(); }
+        }; });
+      });
+      if (mode === 'localstorage') { try { const vals = {}; keys.forEach(k => { const v = localStorage.getItem('ff:' + k); vals[k] = v ? JSON.parse(v) : null; }); const out = fn(vals) || {}; Object.keys(out).forEach(x => { if (out[x] == null) localStorage.removeItem('ff:' + x); else localStorage.setItem('ff:' + x, JSON.stringify(out[x])); }); return Promise.resolve(vals); } catch (e) { return Promise.reject(e); } }
+      return Promise.reject(new Error('No hay almacenamiento disponible en este navegador'));
+    },
     keys() {
       if (mode === 'indexeddb') return new Promise((res, rej) => { const q = db.transaction(ST).objectStore(ST).getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
       if (mode === 'localstorage') { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ff:')) out.push(k.slice(3)); } return Promise.resolve(out); }
@@ -2792,13 +2808,38 @@ App.ROUTES.push(['anual', 'Todo el año', 'Presupuesto', ''], ['deudas', 'Deudas
 App.ROUTE_ALIAS = { panel: 'inicio' };
 
 /* ---------- guardado ---------- */
+/* pone en «dst» el contenido de «src» sin cambiar de objeto: las ventanas abiertas que ya lo usaban siguen viendo los datos buenos */
+App.adopt = function (dst, src) {
+  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x); const withId = x => isObj(x) && x.id != null;
+  if (isObj(dst) && isObj(src)) { const old = Object.assign({}, dst); Object.keys(dst).forEach(k => { delete dst[k]; }); Object.keys(src).forEach(k => { dst[k] = App.adopt(old[k], src[k]); }); return dst; }   // en el orden de src
+  if (Array.isArray(dst) && Array.isArray(src)) { const by = new Map(dst.filter(withId).map(e => [e.id, e])); const out = src.map(e => withId(e) && by.has(e.id) ? App.adopt(by.get(e.id), e) : e); dst.length = 0; out.forEach(e => dst.push(e)); return dst; }
+  return src;
+};
+/* guarda los datos en el dispositivo junto con la última copia común con OneDrive. Si otra ventana ha guardado algo mientras tanto, se junta en vez de pisarlo */
+App._disk = null; App._pq = Promise.resolve(); App._rev = 0;
+App.SKEYS = ['state', 'sync:base', 'sync:etag', 'sync:at'];
+App.persist = function () {
+  const job = async () => {
+    if (!App.state) return; let str = null, joined = false; const rev = App._rev;
+    await Store.update(App.SKEYS, d => {
+      if (d.state && App._disk && JSON.stringify(d.state) !== App._disk) {
+        const m = FF.migrate(U.clone(FF.merge3(JSON.parse(App._disk), App.state, d.state)));
+        if (FF.validateState(m).ok) { if (JSON.stringify(m) !== JSON.stringify(App.state)) { App.adopt(App.state, m); joined = true; } if ((d['sync:at'] || 0) > Sync.baseAt) { Sync.base = d['sync:base']; Sync.eTag = d['sync:etag']; Sync.baseAt = d['sync:at']; } }
+      }
+      str = JSON.stringify(App.state);
+      return { state: JSON.parse(str), 'sync:base': Sync.base, 'sync:etag': Sync.eTag, 'sync:at': Sync.baseAt };
+    });
+    App._disk = str; if (rev === App._rev) App.dirty = false; if (joined) Sync.refresh();
+  };
+  const p = App._pq.then(job); App._pq = p.catch(() => { }); return p;
+};
 App.save = function (immediate) {
-  App.state.meta.updatedAt = new Date().toISOString();
+  App._rev++; App.state.meta.updatedAt = new Date().toISOString();
   App.dirty = true; App.updateSaveChip();
   clearTimeout(App.timer);
   const run = async () => {
     try {
-      await Store.set('state', App.state); App.dirty = false; App.saveError = null; App.lastSaved = new Date(); Sync.later();
+      await App.persist(); App.saveError = null; App.lastSaved = new Date(); Sync.later();
     } catch (e) { App.saveError = e.message || String(e); }
     App.updateSaveChip();
   };
@@ -2806,14 +2847,14 @@ App.save = function (immediate) {
   App.timer = setTimeout(run, 250);
   return Promise.resolve();
 };
-App.flush = async function () { clearTimeout(App.timer); if (App.dirty) { try { await Store.set('state', App.state); App.dirty = false; App.saveError = null; } catch (e) { App.saveError = e.message; } App.updateSaveChip(); } };
+App.flush = async function () { clearTimeout(App.timer); if (App.dirty) { try { await App.persist(); App.saveError = null; } catch (e) { App.saveError = e.message; } App.updateSaveChip(); } };
 
 /* =====================================================================
    OneDrive: los datos se guardan en vuestro OneDrive personal (carpeta de la aplicación) y se juntan entre dispositivos.
    Solo funciona en la versión publicada (https). Sin conexión se sigue guardando en el dispositivo y se sube después.
    ===================================================================== */
 const Sync = {
-  scopes: ['Files.ReadWrite.All', 'Files.ReadWrite.AppFolder'], file: 'datos.json', folderName: 'Finanzas familiares', loc: null, st: 'off', msg: '', pca: null, acc: null, eTag: null, busy: false, again: false, timer: null, lastOk: null,
+  scopes: ['Files.ReadWrite.All', 'Files.ReadWrite.AppFolder'], file: 'datos.json', folderName: 'Finanzas familiares', loc: null, st: 'off', msg: '', pca: null, acc: null, eTag: null, base: null, baseAt: 0, busy: false, again: false, timer: null, lastOk: null,
   cid() { try { return localStorage.getItem('ff.sync.cid') || window.FF_SYNC_CLIENT_ID || ''; } catch (e) { return window.FF_SYNC_CLIENT_ID || ''; } },
   possible() { return !!window.FF_SYNC_MOCK || ((location.protocol === 'https:' || location.hostname === 'localhost') && !!window.msal); },
   on() { return this.st !== 'off' && this.st !== 'signedout' && this.st !== 'nocid'; },
@@ -2832,8 +2873,10 @@ const Sync = {
       this.st = this.acc ? 'idle' : 'signedout'; this.api = this.graph; this.eTag = await Store.get('sync:etag').catch(() => null);
     } catch (e) { this.st = 'error'; this.msg = e.message || String(e); }
   },
+  /* la copia común con OneDrive va siempre emparejada con los datos de esta ventana */
+  async clearBase() { this.base = null; this.eTag = null; this.baseAt = Date.now(); await Store.update(['sync:at'], () => ({ 'sync:base': null, 'sync:etag': null, 'sync:at': this.baseAt })).catch(() => { }); },
   login() { if (!this.pca) return; this.pca.loginRedirect({ scopes: this.scopes, prompt: 'select_account' }); },
-  async logout() { await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; if (this.pca && this.acc) { const a = this.acc; this.acc = null; this.st = 'signedout'; this.pca.logoutRedirect({ account: a, postLogoutRedirectUri: location.origin + location.pathname }); } },
+  async logout() { await this.clearBase(); if (this.pca && this.acc) { const a = this.acc; this.acc = null; this.st = 'signedout'; this.pca.logoutRedirect({ account: a, postLogoutRedirectUri: location.origin + location.pathname }); } },
   async token() {
     if (window.FF_SYNC_GRAPH_TEST) return 'tok-' + window.FF_SYNC_GRAPH_TEST;
     try { const r = await this.pca.acquireTokenSilent({ scopes: this.scopes, account: this.acc }); return r.accessToken; }
@@ -2884,28 +2927,29 @@ const Sync = {
     if (!L) { this.st = 'needloc'; const e = new Error('Falta elegir dónde están los datos.'); e.needloc = true; throw e; }
     this.setLoc(L); return L;
   },
-  async useOwn() { const L = await this.graph.ownFolder(true); this.setLoc(L); await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; this.st = 'idle'; return this.run(); },
+  async useOwn() { const L = await this.graph.ownFolder(true); this.setLoc(L); await this.clearBase(); this.st = 'idle'; return this.run(); },
   async useLink(link) { const L = await this.graph.fromLink(link); const prev = this.loc; this.loc = L;
     const chk = await this.graph.call(this.graph.filePath()).catch(() => null); this.loc = prev;
     if (!chk || chk.status === 404) throw new Error('Esa carpeta no tiene el archivo de datos (datos.json): ¿es la carpeta «' + this.folderName + '»?');
     if (chk.status === 403 || chk.status === 401) throw new Error('No hay permiso para abrir los datos de esa carpeta con tu cuenta. Pide que te la compartan con tu correo y «Puede editar».');
-    this.setLoc(L); await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; this.st = 'idle'; return this.run({ prefer: 'remote' }); },
+    this.setLoc(L); await this.clearBase(); this.st = 'idle'; return this.run({ prefer: 'remote' }); },
   async check() {
     await this.ensureLoc(); const r = await this.graph.call(this.graph.filePath() + '?$select=size,lastModifiedDateTime,lastModifiedBy,eTag'); const L = this.loc;
     const out = { folder: L.name, owner: L.owner, sharedBy: L.sharedBy || '', status: r.status };
     if (r.ok) { const m = await r.json(); out.size = m.size; out.modified = m.lastModifiedDateTime; out.by = m.lastModifiedBy && m.lastModifiedBy.user && m.lastModifiedBy.user.displayName; const d = await this.api.get(null).catch(() => null); out.movs = d && d.data && d.data.movements ? d.data.movements.length : null; }
     out.local = App.state && App.state.movements ? App.state.movements.length : 0; return out;
   },
-  async reloadFromFolder() { await Store.del('sync:base').catch(() => { }); await Store.del('sync:etag').catch(() => { }); this.eTag = null; App.state = null; this.st = 'idle'; const ok = await this.run({ prefer: 'remote' }); return ok; },
+  async reloadFromFolder() { await this.clearBase(); App.state = null; this.st = 'idle'; const ok = await this.run({ prefer: 'remote' }); return ok; },
   later(ms) { if (!this.on() && this.st !== 'idle') return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms == null ? 3000 : ms); },
   // traer lo de OneDrive, juntarlo con lo de aquí y subir el resultado
   async run(opts) {
     opts = opts || {}; if (!this.api || this.st === 'signedout' || this.st === 'off' || this.st === 'nocid') return false; if (this.st === 'needloc' && !this.loc) return false;
     if (this.busy) { this.again = true; return false; } this.busy = true; this.st = 'syncing'; App.updateSaveChip();
     try {
+      await App.persist().catch(() => { });   // antes de nada, juntar lo que haya guardado otra ventana de este dispositivo
       for (let i = 0; i < 4; i++) {
-        const remote = await this.api.get(this.eTag); const base = await Store.get('sync:base').catch(() => null);
-        const local = App.state;
+        const base = this.base; const remote = await this.api.get(base ? this.eTag : null);
+        const local = App.state ? U.clone(App.state) : null;   // foto de lo que hay ahora: lo que se apunte mientras se sube se añade después
         let merged;
         if (!remote.exists && this.loc && this.loc.owner === false) { const e = new Error('En la carpeta compartida no se encuentra el archivo de datos (datos.json). Comprueba que es la carpeta «' + this.folderName + '» y que está compartida con tu cuenta con permiso para editar.'); throw e; }
         if (!remote.exists) merged = local;
@@ -2914,23 +2958,32 @@ const Sync = {
         else if (!base) merged = opts.prefer === 'local' ? local : (opts.prefer === 'remote' ? remote.data : FF.merge3(undefined, local, remote.data));
         else merged = FF.merge3(base, local, remote.data);
         if (!merged) { this.st = 'idle'; return false; }
-        merged = FF.migrate(merged); const v = FF.validateState(merged); if (!v.ok) throw new Error('Los datos juntados no son válidos: ' + v.errors[0]);
-        const J = JSON.stringify; const changedHere = !local || J(merged.movements) !== J(local.movements) || J(merged) !== J(local);
+        merged = FF.migrate(U.clone(merged)); const v = FF.validateState(merged); if (!v.ok) throw new Error('Los datos juntados no son válidos: ' + v.errors[0]);
+        const J = JSON.stringify;
         const remoteData = remote.same ? base : remote.data;
         if (!remote.exists || !remoteData || J(merged) !== J(remoteData)) {
           const w = await this.api.put(merged, remote.exists ? remote.eTag : null); if (w.conflict) continue; this.eTag = w.eTag;
         } else this.eTag = remote.eTag;
-        await Store.set('sync:base', merged); await Store.set('sync:etag', this.eTag);
-        if (changedHere) { App.state = merged; await Store.set('state', merged); this.refresh(); }
+        this.base = U.clone(merged); this.baseAt = Math.max(Date.now(), this.baseAt + 1);
+        if (!App.state) { App.state = merged; await App.persist(); this.refresh(); }
+        else {
+          const late = !local || J(App.state) !== J(local);   // se ha apuntado algo mientras se subía
+          const next = late ? FF.migrate(U.clone(FF.merge3(local || undefined, App.state, merged))) : merged;
+          const changedHere = J(next) !== J(App.state); if (changedHere) App.adopt(App.state, next);
+          await App.persist(); if (changedHere) this.refresh(); if (late) this.again = true;
+        }
         this.st = 'ok'; this.msg = ''; this.lastOk = new Date(); return true;
       }
       throw new Error('OneDrive está cambiando a la vez desde otro dispositivo; se reintentará.');
     } catch (e) { this.st = e.needloc ? 'needloc' : ((typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : (this.st === 'signedout' ? 'signedout' : 'error')); this.msg = e.message || String(e); return false; }
     finally { this.busy = false; App.updateSaveChip(); if (this.again) { this.again = false; this.later(1500); } }
   },
+  editing() {   // hay una ventana abierta, se está escribiendo o hay un formulario a medias
+    const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) return true; if (document.querySelector('#modal-root .modal')) return true;
+    return [...document.querySelectorAll('#view form')].some(f => ['amount', 'desc', 'notes', 'subId'].some(n => { const e = f.elements[n]; return !!(e && typeof e.value === 'string' && e.value.trim()); })) || [...document.querySelectorAll('#bgrid input:not([type=date]):not([type=checkbox])')].some(e => e.value.trim());
+  },
   refresh() {   // no molestar si se está escribiendo
-    const a = document.activeElement; const typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value; const modal = document.querySelector('#modal-root .modal');
-    if (typing || modal) { this.pendingRender = true; return; } if (App.state && App.ym) App.render();
+    if (this.editing()) { this.pendingRender = true; return; } if (App.state && App.ym) App.render();
   },
   chip() {
     if (this.st === 'off') return null;
@@ -2963,7 +3016,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.22.7';
+const FF_APP_VERSION = '2026.12.24.1';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3093,7 +3146,7 @@ App.monthOptions = function () {
 App.mutate = function (fn, okMsg) {
   const before = JSON.stringify(App.state);
   try { const r = fn(); const ch = FF.refreshAutoSavings(App.state); App.save(); if (okMsg) App.toast(okMsg); if (ch.length) App.toast('Ahorro ajustado solo a lo que cabe: ' + ch.map(c => U.monthName(c.ym).replace(/ de \d{4}$/, '') + ' ' + U.eur(c.prev, 0) + ' → ' + U.eur(c.now, 0)).join(', ') + '.'); App.render(); return r; }
-  catch (e) { App.state = JSON.parse(before); App.fail(e); App.render(); return null; }
+  catch (e) { App.adopt(App.state, JSON.parse(before)); App.fail(e); App.render(); return null; }
 };
 
 /* ---------- navegación ---------- */
@@ -3168,7 +3221,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const f = ev.target.closest('form[data-form="mov"]'); if (f) { ev.preventDefault(); f.dataset.again = '1'; f.requestSubmit(); } }
 });
 window.addEventListener('hashchange', () => { App.parseHash(); $('#rail').classList.remove('open'); App.render(); window.scrollTo(0, 0); });
-window.addEventListener('beforeunload', () => { if (App.dirty) { try { Store.set('state', App.state); } catch (e) { } } });
+window.addEventListener('beforeunload', () => { if (App.dirty) { try { App.persist().catch(() => { }); } catch (e) { } } });
 window.addEventListener('error', e => { try { App.toast('Error inesperado: ' + (e.message || ''), 'bad'); } catch (_) { } });
 window.addEventListener('unhandledrejection', e => { try { App.toast('Error inesperado: ' + ((e.reason && e.reason.message) || e.reason || ''), 'bad'); } catch (_) { } });
 A['month-change'] = el => App.setMonth(el.value);
@@ -5602,17 +5655,17 @@ function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
 
 /* ponerse al día al volver a la app y cada minuto */
 function syncTimers() {
-  if (window.__syncT) return; window.__syncT = setInterval(() => { if (Sync.on() && document.visibilityState === 'visible') Sync.run(); }, 60000);
+  if (window.__syncT) return; window.__syncT = setInterval(() => { if (Sync.pendingRender && !Sync.editing()) { Sync.pendingRender = false; App.render(); } if (Sync.on() && document.visibilityState === 'visible') Sync.run(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Sync.on()) Sync.run(); });
   window.addEventListener('online', () => { if (Sync.on() || Sync.st === 'offline') { Sync.st = 'idle'; Sync.run(); } });
-  document.addEventListener('focusout', () => { if (Sync.pendingRender) setTimeout(() => { const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !document.querySelector('#modal-root .modal')) { Sync.pendingRender = false; App.render(); } }, 300); });
+  document.addEventListener('focusout', () => { if (Sync.pendingRender) setTimeout(() => { const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !Sync.editing()) { Sync.pendingRender = false; App.render(); } }, 300); });
 }
 (async function init() {
   try { PWA.init(); } catch (e) { console.warn(e); }
   try {
     const mode = await Store.init(); App.storeMode = mode;
     await Sync.init();
-    let raw = null; try { raw = await Store.get('state'); } catch (e) { raw = null; }
+    let raw = null; try { const d = await Store.update(App.SKEYS, () => null); raw = d.state; App._disk = raw ? JSON.stringify(raw) : null; if (raw) { Sync.base = d['sync:base']; Sync.eTag = d['sync:etag']; Sync.baseAt = d['sync:at'] || 0; } } catch (e) { raw = null; }
     if (!raw && Sync.on()) { const ok = await Sync.run(); if (ok && App.state) { await finishStart(App.state); App.toast('Datos traídos de OneDrive.', 'ok'); syncTimers(); return; } }
     if (!raw) { showWelcome(); if (mode === 'none') App.toast('Este navegador no permite guardar datos: descarga copias a menudo.', 'warn', { ms: 9000 }); App.updateSaveChip(); return; }
     const v = FF.validateState(raw); if (!v.ok) { showRecovery(raw, v.errors); return; }
