@@ -420,6 +420,15 @@ input[data-chg="mem-name"]{min-width:9em}
   .budnow+.tiles4{display:none}.budnow .herov{font-size:38px}.budnow .cts>summary{top:14px;right:15px}
   .ccard.bgrp{padding:0 15px;border-radius:14px}
 }
+/* ===== pantallas resumidas del móvil (26/12/2026) ===== */
+.mxc.panel{display:flex;align-items:center;gap:10px;padding:12px 14px}.mxc>a,.mxc>.l{flex:1;min-width:0;color:inherit;text-decoration:none}.mxc .k{font-size:13.5px;color:var(--ink2);font-weight:600}.mxc .v{font:600 21px/1.25 var(--serif)}.mxc .v small{font-size:15px}.mxc .d{font-size:13px;color:var(--muted)}.mxc .btn{flex:none}
+.mxl{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line2)}.mxl:first-child{border-top:0;padding-top:2px}.mxl:last-child{padding-bottom:2px}.mxl .l{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.mxl .l small{display:block;font-weight:400;color:var(--muted);font-size:13px}.mxl>b{font:600 17px var(--serif);white-space:nowrap}
+.mxbig{font:600 34px/1.2 var(--serif)}.mxfr{font:600 21px/1.35 var(--serif);margin:0 0 6px}.mxside.panel{border-left:6px solid var(--c)}
+.mxall{display:block;width:100%;text-align:center;padding:12px;margin:0 0 11px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--primary);font:600 15px var(--sans);cursor:pointer}.mxall small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}
+.mxback{display:inline-block;padding:9px 0;margin:-4px 0 8px;border:0;background:none;color:var(--primary);font:700 15px var(--sans);cursor:pointer}
+.mxgasta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-4px 2px 6px;font-size:14px;line-height:22px}.mxgasta a{font-weight:700;position:relative;white-space:nowrap}.mxgasta a::after{content:'';position:absolute;inset:-11px -8px}
+.mxval input[name=v]{font:600 32px var(--serif);text-align:center;height:70px}
+.moreh{font-weight:600;font-size:13.5px;color:var(--muted);margin:14px 0 7px}.moremenu.two{grid-template-columns:1fr 1fr}.moremenu.two button{justify-content:center;min-height:48px}.moremenu.two b{font-size:14.5px}
 @media (max-width:370px){.ylrow{grid-template-columns:76px minmax(0,1fr) 82px 8px;gap:5px}body.m2 .stab{font-size:14px;padding:7px 5px 8px}.b12{gap:3px}.b12 b{font-size:10.5px}}
 </style>
 </head>
@@ -3257,14 +3266,15 @@ function bnavInit() {
 function bnavUpdate() { const n = document.getElementById('bnav'); if (!n) return; const g = BNAV_GROUP[App.route] || 'mas'; n.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === g)); }
 A['bnav'] = el => {
   const r = el.dataset.r; if (r !== 'mas') { App.go(r); return; }
-  const items = [['movimientos', 'Lo apuntado', 'Todo lo apuntado, día a día'], ['cuentas', 'Lo que tenemos', 'Cuentas, deudas y Dània'], ['provisiones', 'Pagos futuros', 'La hucha y los recibos'], ['ahorro', 'Ahorro e inversión', 'Remunerada y cartera'], ['previsiones', 'Mirar adelante', 'Los próximos 12 meses y los ingresos previstos'], ['liquidez', 'Lo que le queda a cada uno', 'Dinero de cada uno'], ['informes', 'Historial', 'Meses pasados y todo el año'], ['ajustes', 'Ajustes', 'OneDrive, versión, personas y tipos de gasto']];
-  App.modal({ title: 'Más', body: '<div class="moremenu">' + items.map(([r2, l, d]) => '<button type="button" data-act="more-go" data-r="' + r2 + '"><b>' + l + '</b><span>' + d + '</span></button>').join('') + '</div>', actions: [{ label: 'Cerrar', act: 'modal-close' }] });
+  const B = ([r2, l, d]) => '<button type="button" data-act="more-go" data-r="' + r2 + '"><b>' + l + '</b>' + (d ? '<span>' + d + '</span>' : '') + '</button>';
+  App.modal({ title: 'Más', body: '<div class="moremenu">' + [['movimientos', 'Lo apuntado', 'Todo lo apuntado, día a día'], ['ahorro', 'Ahorro y cartera', 'Cuánto hay y cuánto hemos ganado'], ['provisiones', 'Pagos futuros', 'Lo que viene y si está cubierto'], ['cuentas', 'Lo que tenemos', 'Todas las cuentas']].map(B).join('') + '</div><div class="moreh">Resumido aquí, completo en el ordenador</div><div class="moremenu two">' +
+    [['previsiones', 'Mirar adelante'], ['liquidez', 'Le queda a cada uno'], ['informes', 'Historial'], ['ajustes', 'Ajustes']].map(B).join('') + '</div>', actions: [{ label: 'Cerrar', act: 'modal-close' }] });
 };
 A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.26.4';
+const FF_APP_VERSION = '2026.12.26.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3423,12 +3433,57 @@ App.renderNav = () => {
 const MQ_MOB = window.matchMedia('(max-width:700px)'); const isMob = () => MQ_MOB.matches;
 try { MQ_MOB.addEventListener('change', () => Sync.refresh()); } catch (e) { }
 const nb = s => String(s).replace(/ €/g, ' €');   /* que el € no se quede solo en otra línea */
-const M2 = ['presupuesto', 'informes', 'anual', 'provisiones', 'liquidacion', 'liquidez', 'cuentas', 'ahorro'];
+const M2 = ['presupuesto', 'informes', 'anual', 'provisiones', 'liquidacion', 'liquidez', 'cuentas', 'ahorro', 'previsiones'];
+/* ===== el móvil enseña un resumen de estas pantallas; «Ver todo» abre la completa (la de siempre), y la flecha de atrás vuelve al resumen ===== */
+const MX = {
+  R: { ahorro: 'Cada fondo, el reparto y cambiar el ahorro', provisiones: 'Los recibos, la gráfica del año y la hucha', cuentas: 'Cada cuenta por dentro, deudas y Dània', previsiones: 'Tablas y gráficas mes a mes', liquidez: 'De dónde sale cada cantidad y los próximos meses' },
+  on: r => isMob() && !!MX.R[r] && App.route === r && !App.params.todo,
+  all: r => '<button type="button" class="mxall" data-act="mx-all">Ver todo<small>' + MX.R[r] + '</small></button>',
+  back: () => isMob() && MX.R[App.route] && App.params.todo ? '<button type="button" class="mxback" data-act="mx-back">‹ Volver al resumen</button>' : '',
+  line: (t, sub, v) => '<div class="mxl"><div class="l">' + t + (sub ? '<small>' + sub + '</small>' : '') + '</div><b class="num">' + v + '</b></div>',
+  sg: (v, d) => (v < 0 ? '−' : '+') + eur(Math.abs(v), d || 0),
+  gana: g => Math.abs(g) < 0.5 ? '' : MX.sg(g) + (g < 0 ? ' perdidos' : ' ganados'),
+  dia: d => Number(d.slice(8)) + ' de ' + U.monthName(d.slice(0, 7)).replace(/ de \d{4}$/, '').toLowerCase() + (d.slice(0, 4) === U.today().slice(0, 4) ? '' : ' de ' + d.slice(0, 4)),
+  ult: (st, id, hasta) => st.valuations.filter(v => v.accountId === id && v.date <= hasta).sort((a, b) => a.date < b.date ? 1 : -1)[0] || null
+};
+A['mx-all'] = () => App.go(App.route, { todo: 1 });
+A['mx-back'] = () => App.go(App.route);
+/* la cartera en Inicio, para apuntar su valor con un toque (quien lleva las cuentas) */
+function mxCarteraHTML(st) {
+  if (!isMob() || Role.user()) return ''; const today = U.today(); const nw = FF.netWorth(st, today);
+  return st.accounts.filter(a => a.type === 'inversion' && !a.fund && nw.pools[a.id]).map(a => { const P = nw.pools[a.id], u = MX.ult(st, a.id, today), hoy = u && u.date === today;
+    return '<section class="panel mxc"><a href="#/ahorro"><div class="k">' + esc(a.name) + '</div><div class="v num">' + eur(P.value, 0) + (Math.abs(P.gain) >= 0.5 ? ' <small class="' + H.tone(P.gain) + '">' + MX.sg(P.gain) + '</small>' : '') + '</div><div class="d">' + (hoy ? 'apuntado hoy' : u ? 'apuntado el ' + MX.dia(u.date) : 'sin valor apuntado') + '</div></a><button type="button" class="btn' + (hoy ? '' : ' primary') + '" data-act="val-hoy" data-id="' + a.id + '">' + (hoy ? 'Cambiar valor' : 'Apuntar valor') + '</button></section>'; }).join('');
+}
+A['val-hoy'] = el => {
+  const st = App.state; const a = FF.account(st, el.dataset.id); const today = U.today(); const h = st.valuations.find(v => v.accountId === a.id && v.date === today);
+  App.modal({ title: '¿Cuánto vale hoy?', body: '<div class="mxval"><input type="hidden" name="acc" value="' + a.id + '"><label class="field"><span>Valor de ' + esc(a.name) + ' (€)</span><input name="v" inputmode="decimal" autocomplete="off" value="' + (h ? String(h.value).replace('.', ',') : '') + '" placeholder="0,00" data-inp="val-hoy-upd" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + today + '" max="' + today + '" data-chg="val-hoy-upd"></label><p class="hint" data-w="valdif"></p></div>',
+    actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
+    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0 || !U.isDate(E.d.value) || E.d.value > today) { App.toast('Revisa el valor y la fecha.', 'bad'); return; } if (FF.isClosed(st, E.d.value.slice(0, 7))) { App.toast('Ese mes ya está terminado.', 'warn'); return; }
+      App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, a.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
+  A['val-hoy-upd']($('#modal-root form input[name=v]'));
+};
+A['val-hoy-upd'] = el => {   // cuánto ha cambiado desde el último valor, sin contar como ganado lo que se ha puesto entre medias
+  const f = el.closest('form'), w = f.querySelector('[data-w=valdif]'), st = App.state, id = f.elements.acc.value, d = f.elements.d.value; if (!U.isDate(d)) { w.textContent = ''; return; }
+  const u = MX.ult(st, id, new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10)); if (!u) { w.textContent = 'Es el primer valor que apuntáis.'; return; }
+  const v = U.parseAmount(f.elements.v.value), put = x => (FF.computePools(st, x)[id] || {}).contribTotal || 0; let s = 'La última vez, el ' + MX.dia(u.date) + ': <b>' + eur(u.value) + '</b>.';
+  if (f.elements.v.value.trim() && !isNaN(v)) { const ap = U.round2(put(d) - put(u.date)), g = U.round2(v - u.value - ap);
+    s += ' ' + (Math.abs(ap) >= 0.01 ? (ap > 0 ? 'Desde entonces habéis puesto ' : 'Desde entonces habéis sacado ') + eur(Math.abs(ap)) + '. ' : '') + '<b class="' + H.tone(g) + '">' + (Math.abs(g) < 0.01 ? 'No ha cambiado.' : (g > 0 ? 'Ha ganado ' : 'Ha perdido ') + eur(Math.abs(g)) + '.') + '</b>'; }
+  w.innerHTML = s;
+};
+/* quien solo apunta gastos entra directamente en Apuntar, con lo que se puede gastar escrito arriba */
+function mxGastaHTML(st, ym) {
+  if (!isMob() || !Role.user()) return ''; const today = U.today(); let t = '';
+  if (ym === today.slice(0, 7)) { const MS = FF.monthStatus(st, ym, today); if (MS && MS.spend >= 0.5) t = 'Podemos gastar <b>' + eur(MS.spend, 0) + '</b> hasta el ' + U.daysInMonth(ym); else if (MS) t = 'Este mes ya no queda presupuesto'; }
+  return '<div class="mxgasta"><span>' + t + '</span><a href="#/inicio">Ver Inicio</a></div>';
+}
+App.entrada = () => { if (isMob() && Role.user() && !/^#\/./.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/registro'); };
+{ let t0 = 0; document.addEventListener('visibilitychange', () => {   // el móvil no cierra la app al salir: si vuelve al cabo de un rato, también entra en Apuntar
+  if (document.visibilityState !== 'visible') { t0 = Date.now(); return; } if (t0 && Date.now() - t0 > 9e5 && App.state && isMob() && Role.user() && App.route !== 'registro' && !Sync.editing()) App.go('registro'); }); }
 function sectionTabsHTML() {
   const sec = App.SECTIONS.find(x => x.tabs.some(App.tabOn)); if (!sec) return ''; const act = sec.tabs.find(App.tabOn);
   const main = sec.tabs.length < 2 ? '' : '<nav class="sectabs" aria-label="' + esc(sec.label) + '">' + sec.tabs.map(t => { const on = App.tabOn(t); return '<button type="button" class="stab' + (on ? ' on' : '') + '" data-act="sec-go" data-r="' + t.r + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(isMob() && t.short || t.label) + '</button>'; }).join('') + '</nav>';
   const sub = act && act.sub ? '<div class="segsub">' + act.sub.map(([r, l]) => '<button type="button" class="btn small' + (App.route === r ? ' primary' : '') + '" data-act="sec-go" data-r="' + r + '">' + esc(l) + '</button>').join('') + '</div>' : '';
-  return main + sub;
+  return main + sub + MX.back();
 }
 App.autoClose = async function () {
   const st = App.state; if (!st || !App.ym || App._acBusy || Role.user() || Sync.editing()) return;
@@ -4217,7 +4272,7 @@ V.registro = () => {
   else body = '<div class="split"><section class="panel' + (tab2 === 'gasto' ? ' qpanel' : '') + '">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub deskonly">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
     '<section class="panel qrecent"><h2>Lo último que has apuntado</h2><p class="sub">En esta sesión.</p><div id="recentlist">' + recentHTML() + '</div></section></div>';
   return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '') +
- tabs + body;
+ mxGastaHTML(st, App.ym) + tabs + body;
 };
 A['q-debt-go'] = el => { App.quickPre = { subId: el.dataset.sub }; App.regTab = 'gasto'; location.hash = '#/registro'; App.render(); };
 V.registro.after = () => {
@@ -4548,7 +4603,7 @@ App.fpAt = 0;
 App.fpLoad = async function () {
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && !window.FF_FP_TEST) return; if (Date.now() - App.fpAt < 36e5) return; App.fpAt = Date.now();
   try { const r = await fetch('./fondos-precios.json', { cache: 'no-store' }); if (!r.ok) throw new Error('fondos-precios ' + r.status); const F = await r.json(); if (!FF.fpOk(F)) throw new Error('fondos-precios.json no es válido');
-    const chg = JSON.stringify(F) !== JSON.stringify(App.fp || null); App.fp = F; if (chg) { await Store.set('fondos-precios', F); if (App.route === 'ahorro' && document.getElementById('fx')) fxMount(); } }
+    const chg = JSON.stringify(F) !== JSON.stringify(App.fp || null); App.fp = F; if (chg) { await Store.set('fondos-precios', F); if (App.route === 'ahorro') fxMount(); } }
   catch (e) { App.fpAt = Date.now() - 33e5; console.warn(e); }   // sin conexión: se queda lo último y se reintenta en cinco minutos
 };
 const FX = {
@@ -4579,7 +4634,14 @@ function fxChart(box, pts, o) {
   svg.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) { ev.preventDefault(); at = Math.max(0, Math.min(q, (at == null ? q : at) + d)); draw(); } };
   box._ro = new ResizeObserver(draw); box._ro.observe(box); draw();
 }
+function fxShort() {   // resumen del móvil: solo lo ganado o perdido por fechas
+  const root = document.getElementById('fxs'); if (!root) return; const st = App.state, asOf = asOfFor(App.ym); const F = FF.fpOk(App.fp) ? App.fp : null; const M = FF.fundMovs(st.fundOrders, F).filter(m => m.fecha <= asOf);
+  const P = FF.fundSeries(st, root.dataset.acc, FF.dailySeries(st, root.dataset.acc, asOf), F, M), z = P[P.length - 1]; if (P.length < 2) { root.innerHTML = ''; return; }
+  root.innerHTML = '<div class="fxg" style="margin-top:8px"></div>' + (z.calc ? '<p class="hint" style="margin:6px 0 0">Calculado con los precios del ' + FX.day(z.d) + ': ' + FX.eu(z.v) + ', aproximado.</p>' : '');
+  fxChart(root.firstChild, P.map(p => ({ d: p.d, v: p.v - p.w, calc: p.calc })), { h: 210, color: 'var(--good)', zero: 1, label: 'Lo ganado o perdido por fechas', eje: v => FX.es(v, 0), tip: p => '<b>' + FX.day(p.d) + (p.calc ? ' · calculado' : '') + '</b><br>' + FX.es(p.v) });
+}
 function fxMount() {
+  fxShort();
   const root = document.getElementById('fx'); if (!root) return; const st = App.state, X = App.fx, asOf = asOfFor(App.ym), accId = root.dataset.acc; const F = FF.fpOk(App.fp) ? App.fp : null; const M = FF.fundMovs(st.fundOrders, F).filter(m => m.fecha <= asOf);
   const ds = FF.dailySeries(st, accId, asOf), V = FF.fundSeries(st, accId, ds, F, M), noted = V.filter(x => !x.calc), z = V[V.length - 1], tn = v => H.tone(v); let h = '';
   // toda la cartera
@@ -4639,6 +4701,11 @@ A['fx-file'] = async el => {
 V.ahorro = () => {
   const st = App.state, today = U.today(), ym = App.ym; const asOf = asOfFor(ym); const nw = FF.netWorth(st, asOf); const r9 = FF.rule900(st, ym, today);
   const accs = st.accounts.filter(a => ['remunerada', 'inversion', 'ahorro', 'efectivo'].includes(a.type) && !a.fund && !FF.isPocket(a));
+  if (MX.on('ahorro')) { const s = FF.monthSummary(st, ym), goal = FF.savingGoal(st, ym), L = accs.filter(a => nw.pools[a.id]), inv = L.filter(a => a.type === 'inversion');
+    return '<h1 class="vh">Ahorro e inversión</h1>' + inv.map((a, i) => { const P = nw.pools[a.id], u = MX.ult(st, a.id, asOf);
+      return '<section class="panel"><div class="phead"><span class="muted"><b>' + esc(a.name) + '</b></span><button type="button" class="btn small primary" data-act="val-hoy" data-id="' + a.id + '">Apuntar valor</button></div><div class="mxbig num">' + eur(P.value, 0) + '</div><div>' + (Math.abs(P.gain) >= 0.5 ? '<b class="' + H.tone(P.gain) + '">' + MX.sg(P.gain) + '</b> ' + (P.gain < 0 ? 'perdidos' : 'ganados') : '') + '</div><div class="muted" style="font-size:13.5px">' + (u ? (u.date === U.today() ? 'Apuntado hoy' : 'Apuntado el ' + MX.dia(u.date)) : 'Sin valor apuntado') + '</div>' + (i ? '' : '<div id="fxs" data-acc="' + esc(a.id) + '"></div>') + '</section>'; }).join('') +
+      L.filter(a => a.type !== 'inversion').map(a => { const P = nw.pools[a.id]; return '<section class="panel mxc"><div class="l"><div class="k">' + esc(a.name) + '</div><div class="v num">' + eur(P.value, 0) + (Math.abs(P.gain) >= 0.5 ? ' <small class="' + H.tone(P.gain) + '">' + MX.sg(P.gain) + '</small>' : '') + '</div></div>' + (a.type === 'remunerada' ? '<button type="button" class="btn" data-act="int-open" data-id="' + a.id + '">Apuntar intereses</button>' : '') + '</section>'; }).join('') +
+      '<section class="panel mxc"><div class="l"><div class="k">Ahorro de ' + esc(U.monthName(ym).replace(/ de \d{4}$/, '')) + '</div><div class="v num">' + eur(s.ahorro, 0) + '</div><div class="d">' + (goal != null && s.ahorro < goal - 0.5 ? 'de ' + U.eur(goal, 0) + ' previstos' : s.ahorro > 0 ? 'hecho' : 'todavía nada') + '</div></div></section>' + MX.all('ahorro'); }
   const cards = accs.map(a => {
     const P = nw.pools[a.id]; if (!P) return '';
     const pts = P.series.filter((x, i, arr) => i === arr.length - 1 || x.date !== arr[i + 1].date); const ds = a.type === 'inversion' ? FF.dailySeries(st, a.id, asOf) : [];
@@ -4808,6 +4875,9 @@ V.liquidez = () => {
   if (ad.length !== 2) return H.pageHead('Lo que le queda a cada uno', 'Cuánto le queda libre a cada uno.') + '<div class="banner bad">Esta pantalla necesita exactamente dos adultos en Ajustes.</div>';
   const sim = { carlesSav: App.liqp.simC, transfer: App.liqp.simT }; const base = FF.personalLiquidity(st, ym);
   if (!base) return H.pageHead('Lo que le queda a cada uno', 'Cuánto le queda libre a cada uno en ' + esc(U.monthName(ym)) + '.') + '<div class="banner">Para ' + esc(U.monthName(ym)) + ' todavía no hay ingresos previstos ni apuntados, así que no se puede calcular. Añádelos en Mirar adelante → Calendario de ingresos.</div>'; const alt = base && (sim.carlesSav != null || sim.transfer) ? FF.personalLiquidity(st, ym, sim) : null;
+  if (MX.on('liquidez')) return '<h1 class="vh">Lo que le queda a cada uno</h1>' + (() => { const S = FF.supportFor(st, ym); return S ? '<div class="banner"><b>' + esc(FF.memberName(st, S.from)) + ' asume ' + eur(S.amount, 0) + ' que a ' + esc(FF.memberName(st, S.to)) + ' no le llegan.</b></div>' : ''; })() +
+    base.persons.map(p => '<section class="panel mxside" style="--c:' + p.color + '"><span class="muted"><b>A ' + esc(p.name) + (p.libre < -0.5 ? ' le faltan' : ' le quedan') + '</b></span><div class="mxbig num ' + (p.libre < -0.5 ? 'neg' : '') + '">' + eur(Math.abs(p.libre), 0) + '</div><div class="muted">' + (p.libre < -0.5 ? '' : 'libres ') + 'en ' + esc(U.monthName(ym).replace(/ de \d{4}$/, '')) + ', de ' + nb(eur(p.ingresos, 0)) + (p.real ? ' que ha cobrado' : ' que cobrará') + '</div></section>').join('') +
+    (() => { const T = st.accounts.filter(a => a.track); return T.length ? '<section class="panel">' + T.map(a => { const e = FF.ccMonthEnd(st, a); return MX.line(esc(a.name), 'hoy; a final de ' + esc(U.monthShort(e.month)) + ' quedarán ' + nb(eur(e.end, 0)), eur(e.now, 0)); }).join('') + '</section>' : ''; })() + MX.all('liquidez');
   const show = alt || base; const n = v => String(v).replace('.', ',');
   const bad = base.persons.filter(p => p.libre < -0.5), warn = base.persons.filter(p => p.libre >= -0.5 && p.estado !== 'ok' && !(p.apoyo > 0.5));
   const supB = (() => { const S = FF.supportFor(st, ym); return S ? '<div class="banner"><b>' + esc(FF.memberName(st, S.from)) + ' asume ' + eur(S.amount, 0) + ' que a ' + esc(FF.memberName(st, S.to)) + ' no le llegan para su mitad de los gastos</b> en ' + esc(U.monthName(ym)) + '. No se devuelve: va en la transferencia de inicio de mes, pero no cuenta en lo que os debéis.' + (S.rest >= 0.5 ? ' <span class="neg">Aun así faltan ' + eur(S.rest, 0) + '.</span>' : '') + '</div>' : ''; })();
@@ -4950,8 +5020,20 @@ A['res-pct'] = el => { const v = U.parseAmount(el.value); if (isNaN(v) || v < 0 
 /* ===== Previsiones (escenarios y calendario de ingresos) e informes ===== */
 const CERT = { confirmado: ['Confirmado', 'good'], estimado: ['Estimado', 'warn'], pendiente: ['Pendiente', 'bad'] };
 App.prev = { tab: 'meses', to: null, hyp: U.clone(FF.FORECAST_DEFAULTS) };
+function prevCortoHTML(st) {   // siempre con lo previsto, sin los cambios que se estén probando
+  const F = FF.forecast12(st), R = F.rows, S = F.short, ix = S.map(r => R.indexOf(r)), mes = r => U.monthName(r.ym).replace(/ de \d{4}$/, '').toLowerCase(); const hoyA = F.start.rem + F.start.car;
+  const cuando = S.length ? (S.length > 2 && ix.every((x, k) => !k || x === ix[k - 1] + 1) ? 'De ' + mes(S[0]) + ' a ' + mes(S[S.length - 1]) : 'En ' + S.map(mes).join(', ').replace(/, ([^,]*)$/, ' y $1')) : '';
+  const sin = S.filter(r => r.cabe < -0.5), hN = R.filter(r => r.hucha < -0.5), igual = S.every(r => Math.abs(r.libre - S[0].libre) < 1), tot = U.round2(U.sum(S, r => -r.libre));
+  const N = FF.adults(st).length === 2 ? (L => L.find(x => !x.current) || L[0])(FF.forecastPasses(st, F)) : null;
+  const tone = sin.length || hN.length ? 'var(--bad)' : S.length ? '#C8932A' : 'var(--good)';
+  return '<h1 style="margin:2px 0 12px;font-size:23px">Mirar adelante</h1><section class="panel mxside" style="--c:' + tone + '"><p class="mxfr">' + (S.length ? cuando + ' no cabe todo el ahorro previsto.' : 'Los próximos ' + R.length + ' meses cabe todo el ahorro previsto.') + '</p>' +
+    (S.length ? '<div>' + (igual && S.length > 1 ? 'Faltan <b>' + eur(-S[0].libre, 0) + ' al mes</b>.' : 'Faltan <b>' + eur(tot, 0) + '</b>' + (S.length > 1 ? ' en total' : '') + '.') + (S.length < R.length && !hN.length ? ' El resto de los meses llegáis bien.' : '') + '</div>' : '') +
+    (sin.length ? '<div class="neg" style="margin-top:6px"><b>En ' + sin.map(mes).join(', ') + ' falta dinero incluso sin ahorrar.</b></div>' : '') + (hN.length ? '<div class="neg" style="margin-top:6px"><b>En ' + hN.map(mes).join(', ') + ' la hucha no llega para los pagos.</b></div>' : '') + '</section>' +
+    '<section class="panel">' + MX.line('Ahorrado en ' + esc(U.monthName(F.end.ym)), 'hoy, ' + eur(hoyA, 0), eur(F.end.ahorrado, 0)) + MX.line('En la hucha en ' + esc(U.monthName(F.end.ym)), hN.length ? '' : 'nunca baja de cero', (F.end.hucha < -0.5 ? '−' : '') + eur(Math.abs(F.end.hucha), 0)) +
+    (N ? MX.line('Transferencia de ' + esc(U.monthName(N.ym).replace(/ de \d{4}$/, '')), N.amount ? 'de ' + esc(FF.memberName(st, N.from)) + ' a ' + esc(FF.memberName(st, N.to)) + ', sin las compras ni el sobrante' : 'no hace falta pasar nada', eur(N.amount, 0)) : '') + '</section>' + MX.all('previsiones');
+}
 V.previsiones = () => {
-  const st = App.state, P = App.prev; P.tab = 'meses';
+  const st = App.state, P = App.prev; P.tab = 'meses'; if (MX.on('previsiones')) return prevCortoHTML(st);
   const F = FF.forecast12(st, { to: P.to, hyp: P.hyp }); const R = F.rows; const h = F.hyp; const cur = U.today().slice(0, 7);
   const lab = R.map(r => U.monthShort(r.ym) + ' ' + r.ym.slice(2, 4));
   const tried = JSON.stringify(Object.assign({}, h)) !== JSON.stringify(Object.assign({}, FF.FORECAST_DEFAULTS));
@@ -5517,7 +5599,7 @@ function provCardHTML(x, compact) {
     '<details class="pdet" style="grid-column:1/-1"><summary class="linkbtn" style="display:inline-block">Ver detalle</summary><div class="pf">' + (x.general >= 0.5 ? '<span>' + eur(x.tagged) + ' de su cuota y ' + eur(x.general) + ' del dinero sin destino (sobrantes)</span>' : '') + (x.due ? '<span title="Para llegar justo a la fecha con lo que hay hoy en la hucha">Para llegar a tiempo <b>' + eur(x.cuotaNeeded) + '</b>/mes</span>' : '') + (x.p.cap ? '<span>Tope <b>' + eur(x.p.cap, 0) + '</b>: ' + (x.reserved >= x.p.cap - 0.005 ? 'alcanzado, ya no va más a la hucha' : 'va a la hucha hasta llegar') + '</span>' : '') + '<span>' + (x.p.indexPct != null ? U.pct(x.p.indexPct / 100, 1) : U.pct(st.settings.inflationPct / 100, 1)) + ' de actualización</span>' + (compact ? '' : '<button class="btn small" data-act="prov-edit" data-id="' + x.id + '" style="margin-left:auto">Editar</button>') + '</div>' + (!compact && x.p.note ? '<div class="hint" style="margin:4px 0 0">' + esc(x.p.note) + '</div>' : '') + '</details></div>';
 }
 /* en el móvil: lo que hay, los próximos 12 meses y cada pago en una línea (al tocarlo se abre su ficha de siempre) */
-function pagosMovilHTML(ps, rows, base, asOf, hv, year, minDot) {
+function pagosMovilHTML(ps, rows, base, asOf, hv, year, minDot, corto) {
   const st = App.state; const cur = U.today().slice(0, 7); const ids = FF.huchaAccounts(st).map(a => a.id); const sh = m => U.monthShort(m);
   const puesto = (p, m) => st.movements.some(x => x.month === m && x.type === 'aportacion' && ids.includes(x.toAccountId) && x.origen === 'flujo' && x.date <= asOf && FF.provShare(x, p.id) > 0.005);
   const falta = x => {   /* lo que faltará en su fecha si solo se mete lo de cada mes */
@@ -5529,7 +5611,19 @@ function pagosMovilHTML(ps, rows, base, asOf, hv, year, minDot) {
   const line = (key, m, title, sub, amt, body) => '<details class="tline pay" data-valm="' + key + '"' + (App.valOpen[key] ? ' open' : '') + '><summary>' + (m == null ? '' : '<span class="pm">' + m + '</span>') + '<span class="tt">' + title + sub + '</span><span class="ta num">' + amt + '</span><span class="go" aria-hidden="true">›</span></summary><div class="tb">' + body + '</div></details>';
   const pay = x => line('pay:' + x.id, sh(x.due) + (x.due > ms[11] ? ' ' + x.due.slice(2, 4) : ''), esc(x.name), estado(x), eur(x.amount, 0), provCardHTML(x, false));
   const fz = FF.frozenCuotas(st, App.ym); const mes = fz ? U.round2(U.sum(Object.values(fz), v => Number(v) || 0)) : null; const dif = mes != null && Math.abs(mes - ps.cuotaStdTotal) >= 1; const hayFalta = ms.some(m => bad[m]);
-  return '<h1 class="vh">Pagos futuros</h1><section class="panel"><div class="phead"><span class="muted"><b>En la hucha</b></span><button class="btn small primary" data-act="dot-register" data-v="' + (Math.ceil(minDot / 10) * 10 || '') + '" data-y="' + year + '">Apartar dinero</button></div><div class="herov num" style="font-family:var(--serif)">' + eur(hv, 0) + '</div><div class="muted">' + (dif ? 'En ' + esc(U.monthName(App.ym).replace(/ de \d{4}$/, '')) + ' metemos ' + eur(mes, 0) + '; después, ' + nb(eur(ps.cuotaStdTotal, 0)) + ' cada mes.' : 'Cada mes metemos ' + eur(ps.cuotaStdTotal, 0) + '.') + '</div></section>' +
+  const cab = '<h1 class="vh">Pagos futuros</h1><section class="panel"><div class="phead"><span class="muted"><b>En la hucha</b></span><button class="btn small primary" data-act="dot-register" data-v="' + (Math.ceil(minDot / 10) * 10 || '') + '" data-y="' + year + '">Apartar dinero</button></div><div class="herov num" style="font-family:var(--serif)">' + eur(hv, 0) + '</div><div class="muted">' + (dif ? 'En ' + esc(U.monthName(App.ym).replace(/ de \d{4}$/, '')) + ' metemos ' + eur(mes, 0) + '; después, ' + nb(eur(ps.cuotaStdTotal, 0)) + ' cada mes.' : 'Cada mes metemos ' + eur(ps.cuotaStdTotal, 0) + '.') + '</div></section>';
+  if (corto) {   /* lo próximo, por fecha: los pagos y los gastos que ya sabemos que vienen, en una sola lista */
+    const F = FF.upcomingFunding(st, U.today()); const BR = {}; const rowsOf = m => BR[m] || (BR[m] = FF.budgetRows(st, m, U.today()));
+    const up = (st.upcoming || []).filter(u => !u.done).map(u => { let e; const f = F.find(x => x.id === u.id);
+      if (u.date < U.today()) e = '<small class="ocre">Pendiente de apuntar</small>';
+      else if (FF.upcomingSource(u) === 'hucha') e = f && f.falta > 0.5 ? '<small class="ocre">Faltan ' + nb(eur(f.falta, 0)) + ' en la hucha</small>' : '<small class="pos">Lo paga la hucha</small>';
+      else { const b = u.subId ? rowsOf(u.date.slice(0, 7)).find(x => x.subId === u.subId) : null; e = b && u.amount > b.current - b.norm + 0.005 ? '<small class="ocre">Pasa del presupuesto del mes</small>' : '<small class="muted">Con el dinero del mes</small>'; }
+      return { d: u.date, bad: /ocre/.test(e), h: line('up:' + u.id, Number(u.date.slice(8)) + ' ' + sh(u.date.slice(0, 7)), esc(u.desc), e, '~' + eur(u.amount, 0), '<div class="uprow">' + upcomingRowHTML(st, u) + '</div>') }; });
+    const L = up.concat(dated.filter(x => x.p.kind !== 'recibo' || falta(x) >= 0.5).map(x => ({ d: x.due + '-15', bad: falta(x) >= 0.5, h: pay(x) }))).sort((a, b) => a.d < b.d ? -1 : 1);
+    const V6 = L.filter((x, i) => i < 6 || x.bad), más = L.length - V6.length;
+    return cab + '<section class="panel"><h2 style="margin-bottom:6px">Lo próximo</h2>' + (V6.length ? V6.map(x => x.h).join('') : '<p class="muted">No hay pagos con fecha.</p>') + (más ? '<p class="hint">Hay ' + más + ' más, ya cubiertos o a tiempo, en «Ver todo».</p>' : '') +
+      '<div class="row" style="gap:8px;margin:10px 0 0;flex-wrap:wrap"><button class="btn small" data-act="prov-edit" data-id="">Nuevo pago futuro</button><button class="btn small" data-act="up-edit" data-id="">Gasto previsto</button></div></section>' + MX.all('provisiones'); }
+  return cab +
     '<section class="panel"><h2>Lo que viene en 12 meses</h2>' + (dated.length ? '<div class="b12" role="img" aria-label="' + esc(ms.map(m => sh(m) + ' ' + U.eur(tot[m] || 0, 0)).join(', ')) + '">' + ms.map(m => '<div class="' + (bad[m] ? 'falta' : '') + '"><b>' + (tot[m] ? nn(tot[m]) : '') + '</b><i style="height:' + ((tot[m] || 0) / mx * 70).toFixed(0) + 'px"></i>' + sh(m) + '</div>').join('') + '</div><div class="mleg"><span><i style="background:var(--primary)"></i>Llega</span>' + (hayFalta ? '<span><i style="background:#C8932A"></i>Falta dinero</span>' : '') + '</div>' +
       con.map(pay).join('') + (rec.length ? line('pay:rec', '', 'Recibos', '<small class="muted">' + esc(rec.map(x => ((FF.sub(st, x.subId) || {}).name || x.name)).join(', ')) + (rec.every(x => x.period === rec[0].period) ? ', cada ' + rec[0].period + ' meses' : '') + '</small>', rec.map(x => nn(x.amount)).join(' y ') + ' €', rec.map(x => provCardHTML(x, false)).join('')) : '') : '<p class="muted">No hay pagos con fecha.</p>') +
     (sin.length ? line('pay:sin', '', 'Sin fecha fija', '<small class="muted">' + esc(sin.slice(0, 2).map(x => x.name).join(', ')) + (sin.length > 2 ? ' y ' + (sin.length - 2) + ' más' : '') + '</small>', eur(U.sum(sin, x => x.reserved), 0), sin.map(x => provCardHTML(x, false)).join('')) : '') +
@@ -5547,6 +5641,7 @@ V.provisiones = () => {
   const hucha = st.accounts.find(FF.isHucha); const hp = hucha ? FF.computePools(st, asOfP)[hucha.id] : null;
   const rows = ps.list.slice().sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1);
   const headAct = '<button class="btn primary" data-act="dot-register" data-v="' + (Math.ceil(minDot / 10) * 10 || '') + '" data-y="' + year + '">Apartar dinero ahora</button><button class="btn" data-act="prov-edit" data-id="">Nuevo pago futuro</button>';
+  if (MX.on('provisiones')) return pagosMovilHTML(ps, rows, base, asOfP, hp ? hp.value : 0, year, minDot, true);
   const calSim = moreDetails('pf:cal', 'Calendario de ' + year + ': pagos y lo que va a la hucha', '<p class="sub">Las barras claras son lo que se paga cada mes; las oscuras, lo que va a la hucha.</p>' +
     Charts.groupedBars(sim.months.map(x => U.monthShort(x.ym)), [{ name: 'Pagos previstos', color: '#C8932A', values: sim.months.map(x => x.payTotal) }, { name: 'A la hucha', color: '#0F4C5C', values: sim.months.map(x => x.cuota) }], { label: 'Pagos y lo que va a la hucha', h: 220 })) +
     moreDetails('pf:sim', 'Simulador de la hucha en ' + year, '<p class="sub">El dinero de la hucha mes a mes en ' + year + ', con lo que va cada mes y cada pago en su fecha.</p>' +
@@ -5734,6 +5829,10 @@ V.cuentas = () => {
     head('Dinero para el mes', 'Las cuentas corrientes de cada uno' + (st.accounts.some(a => FF.isPocket(a)) ? ' y el efectivo' : '') + ': para pasar el mes. Se ve su saldo, pero no cuenta como ahorro.', '#8E7D69', '') + byOwner(ccs);
   const debtNot = id => U.round2(U.sum((st.debts || []).filter(d => d.ownerId === id), d => { const acc = FF.debtAccount(st, d.id); const cov = acc && pools[acc.id] ? pools[acc.id].value : 0; return Math.max(0, debtLeft(d) - cov); }));
   const summary = '<div class="stmt"><div><div class="k">Ahorro de la familia</div><div class="v">' + eur(savVal, 0) + '</div><div class="d">' + esc(savTxt) + '</div></div>' + ad.map(a => '<div><div class="k">De ' + esc(a.name) + '</div><div class="v">' + eur(savBy[a.id] || 0, 0) + '</div><div class="d">su parte del ahorro' + (debtNot(a.id) ? ' · aparte, debe ' + eur(debtNot(a.id), 0) + ' sin cubrir' : '') + '</div></div>').join('') + '<div><div class="k">Con destino</div><div class="v">' + eur(destVal, 0) + '</div><div class="d">Hucha de pagos futuros y huchas personales</div></div></div>';
+  if (MX.on('cuentas')) { const ln = a => { const P = pools[a.id]; const v = P ? P.value : a.track ? FF.ccBalance(st, a).value : null; if (v == null) return '';
+      return MX.line(esc(a.name), P && (a.type === 'remunerada' || a.type === 'inversion') ? MX.gana(P.gain) : FF.isHucha(a) ? 'no cuenta como ahorro' : a.type === 'corriente' || FF.isPocket(a) ? 'para pasar el mes' : a.personal ? 'de ' + esc(FF.memberName(st, a.owner)) : '', (v < -0.5 ? '−' : '') + eur(Math.abs(v), 0)); };
+    const caja = l => { const x = l.map(ln).join(''); return x ? '<section class="panel">' + x + '</section>' : ''; };
+    return '<h1 class="vh">Lo que tenemos</h1><section class="panel"><span class="muted"><b>Ahorro de la familia</b></span><div class="mxbig num">' + eur(savVal, 0) + '</div><div class="muted">' + ad.map(a => esc(a.name) + ' ' + nb(eur(savBy[a.id] || 0, 0))).join(' · ') + '</div></section>' + caja(sav) + caja(dest.concat(ccs)) + '<button type="button" class="mxall" data-act="move-open">Mover dinero</button>' + MX.all('cuentas'); }
   const donut = sav.filter(a => pools[a.id] && pools[a.id].value > 0).map((a, i) => ({ label: a.name, value: pools[a.id].value, color: ['#0F4C5C', '#2B7A58', '#8E7D69', '#6B8E23'][i % 4] }));
   return H.pageHead('Lo que tenemos', 'Datos a ' + esc(U.dateEs(asOf)) + '. El dinero según para qué es, y de quién es cada parte.', '<button class="btn" data-act="move-open">Mover dinero</button><button class="btn primary" data-act="acc-edit" data-id="">Nueva cuenta</button>') +
     summary + '<section class="panel"><h2>De quién es y dónde está</h2>' + ownerBar(savBy, savVal) + '<div style="margin-top:12px">' + Charts.donut(donut, { center: 'Ahorro', label: 'Dónde está el ahorro' }) + '</div></section>' +
@@ -6034,7 +6133,9 @@ function upcomingPanelHTML(showEmpty) {
   if (!list.length && !showEmpty) return '';
   const head = '<section class="panel"><div class="row" style="justify-content:space-between"><div><h2>Gastos que ya sabemos que vienen</h2><p class="sub">Lo que va a salir aunque no esté en el presupuesto. Cuenta para saber cómo acabará el mes y avisa si no cabe.</p></div><button class="btn small" data-act="up-edit" data-id="">Añadir un gasto previsto</button></div>';
   if (!list.length) return head + '<p class="muted">No hay ninguno apuntado. Cuando sepamos de un gasto que va a llegar (una cita en el taller, el dentista…), apúntalo aquí.</p></section>';
-  return head + list.map(u => {
+  return head + list.map(u => upcomingRowHTML(st, u)).join('') + '</section>';
+}
+function upcomingRowHTML(st, u) {
     const s = FF.sub(st, u.subId); const c = s ? FF.cat(st, s.catId) : null; const late = u.date < U.today();
     const r = u.subId ? FF.budgetRows(st, u.date.slice(0, 7), U.today()).find(x => x.subId === u.subId) : null; const left = r ? r.current - r.norm : null;
     const src = FF.upcomingSource(u); const f = FF.upcomingFunding(st, U.today()).find(x => x.id === u.id); const pt = f && f.partida ? (st.provisions.find(p => p.id === f.partida) || {}).name : null;
@@ -6046,7 +6147,6 @@ function upcomingPanelHTML(showEmpty) {
       fit = (r ? (u.amount > left + 0.005 ? '<div class="hint warn" style="margin:2px 0 0">Se pagará con el dinero del mes: supera en ' + eur(u.amount - Math.max(0, left), 0) + ' lo que queda del presupuesto de «' + esc(r.name) + '», así que queda menos para lo demás.</div>' : '<div class="hint" style="margin:2px 0 0">Se pagará con el dinero del mes. Cabe en el presupuesto de «' + esc(r.name) + '» (quedan ' + eur(left, 0) + ').</div>') : '<div class="hint" style="margin:2px 0 0">Se pagará con el dinero del mes.</div>') + '<div class="row" style="margin-top:6px"><button class="btn small" data-act="up-source" data-id="' + u.id + '" data-s="hucha">Pagarlo con la hucha</button></div>';
     }
     return '<div class="lrow"><i class="ldot" style="background:' + (c ? c.color : '#9AA9AF') + '"></i><div class="lmain"><div class="ltitle">' + esc(u.desc) + (late ? ' <span class="chip warn">pendiente de apuntar</span>' : '') + '</div><div class="lsub">' + esc(U.dateEs(u.date)) + (s ? ' · ' + esc(s.name) : '') + (u.personId ? ' · ' + H.who(u.personId) : '') + (u.min != null && u.max != null ? ' · entre ' + U.eur(u.min, 0) + ' y ' + U.eur(u.max, 0) : '') + '</div>' + fit + '</div><div class="lamt num">~' + eur(u.amount, 0) + '</div><div class="lact"><button class="btn small" data-act="up-paid" data-id="' + u.id + '">Ya se ha pagado</button><button class="iconbtn" data-act="up-edit" data-id="' + u.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="up-del" data-id="' + u.id + '" aria-label="Quitar" title="Quitar">✕</button></div></div>';
-  }).join('') + '</section>';
 }
 A['up-edit'] = el => {
   const st = App.state; const u = el.dataset.id ? st.upcoming.find(x => x.id === el.dataset.id) : null;
@@ -6192,7 +6292,7 @@ V.inicio = () => {
   const nMore = Math.max(0, items.length - nTop) + rest.length;
   const todo = '<section class="panel"><div class="todoh"><h2>Qué toca ahora</h2>' + (!Role.user() && (App._msSteps || []).length >= 2 ? '<button class="btn primary" data-act="ms-all">Hecho todo</button>' : '') + '</div>' + (items.length ? items.slice(0, nTop).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'Nada pendiente ahora mismo.') + '</p>') +
     moreDetails('home:more', nMore ? 'Ver ' + nMore + (nMore === 1 ? ' cosa más' : ' cosas más') + ' y todos los pasos del mes' : 'Ver todos los pasos del mes', more) + '</section>';
-  return '<h1 class="vh">Inicio</h1>' + hero + homeTilesHTML(st, ym, today, s, OL, v, gastado) + todo;
+  return '<h1 class="vh">Inicio</h1>' + hero + homeTilesHTML(st, ym, today, s, OL, v, gastado) + mxCarteraHTML(st) + todo;
 };
 A['bud-view'] = el => { App.budView = el.dataset.v; try { localStorage.setItem('ff.budView', el.dataset.v); } catch (e) { } App.render(); };
 A['bud-scroll'] = el => { if (App.budView === 'cat' || (!App.budView && (() => { try { return localStorage.getItem('ff.budView') === 'cat'; } catch (e) { return false; } })())) { App.budView = 'clase'; App.render(); } const e = document.getElementById('bg-' + el.dataset.k); if (e) { const d = e.querySelector('details'); if (d) d.open = true; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
@@ -6231,7 +6331,7 @@ async function finishStart(state) {
   App.state = FF.migrate(state); await App.save(true);
   const saved = (() => { try { return localStorage.getItem('ff.ym'); } catch (e) { return null; } })();
   App.ym = (saved && U.isYm(saved)) ? saved : App.defaultMonth();
-  App.parseHash(); App.render();
+  App.entrada(); App.parseHash(); App.render();
 }
 A['welcome-demo'] = () => finishStart(window.FF_SEED);
 A['welcome-empty'] = () => { const s = FF.emptyState(); s.members = [{ id: 'carles', name: 'Persona 1', kind: 'adulto', color: '#2F5D9B' }, { id: 'mariona', name: 'Persona 2', kind: 'adulto', color: '#A5466F' }]; finishStart(s); };
@@ -6303,7 +6403,7 @@ function syncTimers() {
     if (FF.ensureMonthStart(App.state, U.today())) { try { await App.save(true); } catch (e) { console.error(e); } }
     const saved = (() => { try { return localStorage.getItem('ff.ym'); } catch (e) { return null; } })();
     App.ym = (saved && U.isYm(saved)) ? saved : App.defaultMonth();
-    App.parseHash(); App.render();
+    App.entrada(); App.parseHash(); App.render();
     if (Sync.st !== 'off' && Sync.st !== 'nocid') syncTimers(); if (Sync.on()) Sync.run(); else { App.updateSaveChip(); Sync.reconnect(); }
     const day = U.today(); const last = await Store.get('lastsnap').catch(() => null);
     if (last !== day) { await App.snapshot('Copia diaria'); await Store.set('lastsnap', day).catch(() => { }); }
