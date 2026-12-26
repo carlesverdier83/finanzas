@@ -1,6 +1,6 @@
 /* Finanzas familiares: guarda la app en el móvil para que abra sin conexión.
    Solo guarda la propia app (no los datos, que están en OneDrive y en el dispositivo). */
-const VERSION = '2026.12.26.3';
+const VERSION = '2026.12.26.4';
 const CACHE = 'finanzas-' + VERSION;
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -14,7 +14,7 @@ self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skip
 
 self.addEventListener('fetch', e => {
   const req = e.request; const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;   // OneDrive y Microsoft van siempre directos
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/fondos-precios.json')) return;   // OneDrive y Microsoft van siempre directos
   if (req.mode === 'navigate') {
     // la página: primero la red (para tener la última versión); sin conexión, la guardada
     e.respondWith((async () => {

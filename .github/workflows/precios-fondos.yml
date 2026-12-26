@@ -1,0 +1,66 @@
+# Lee cada tarde, de lunes a viernes, el precio público de los fondos y lo guarda en fondos-precios.json.
+# Solo contiene datos públicos. Si una web no responde, se conserva el último precio y se anota el fallo.
+name: Precios de los fondos
+on:
+  schedule:
+    - cron: '23 18 * * 1-5'   # 19:23 en invierno, 20:23 en verano (hora de Madrid)
+  workflow_dispatch:
+  push:                     # al subir o cambiar este archivo, se prueba solo
+    branches: [main]
+    paths: ['.github/workflows/precios-fondos.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: precios-fondos
+jobs:
+  precios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer los precios
+        run: |
+          cat > "$RUNNER_TEMP/precios.py" <<'PY'
+          import datetime, html, json, re, subprocess, sys, zoneinfo
+          A = 'fondos-precios.json'
+          F = json.load(open(A, encoding='utf8'))
+          hoy = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Madrid')).date().isoformat()
+          def texto(h):
+              h = re.sub(r'(?is)<(script|style).*?</\1>', ' ', h)
+              return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h)))
+          def leer(t, finect):
+              if finect:
+                  m = re.search(r'([\d.]+,\d+)\s*€\s*Datos a (\d\d)/(\d\d)/(\d{4})', t)
+              else:
+                  m = re.search(r'Valor liquidativo:\s*([\d.]+,\d+)\s*EUR.{0,120}?Fecha:\s*(\d\d)/(\d\d)/(\d{4})', t)
+              return m and (float(m[1].replace('.', '').replace(',', '.')), f'{m[4]}-{m[3]}-{m[2]}')
+          fallos = []
+          for f in F['fondos']:
+              i = f['isin']; s = F['precios'].setdefault(i, []); err = None
+              r = subprocess.run(['curl', '-sSL', '--compressed', '-m', '40', '--retry', '2', '-w', '\n%{http_code}', f['web']], capture_output=True)
+              h = r.stdout.decode('utf8', 'replace'); x = leer(texto(h), 'finect' in f['web'])
+              if not x: err = 'sin precio (respuesta ' + h[-3:] + ')'
+              elif x[1] > hoy or x[0] <= 0: err = f'dato imposible {x}'
+              elif s and abs(x[0] / s[-1][1] - 1) > .15: err = f'cambio de más del 15 %: {s[-1]} -> {x}'
+              print(i, err or x)
+              if err: fallos.append(i); continue
+              s[:] = sorted([p for p in s if p[0] != x[1]] + [[x[1], x[0]]])
+          if len(fallos) == len(F['fondos']): sys.exit('Ninguna web ha respondido: no se guarda nada')
+          F['consulta'] = {'fecha': hoy, 'fallos': fallos}
+          json.dump(F, open(A, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+          PY
+          python3 "$RUNNER_TEMP/precios.py"
+      - name: Guardar
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add fondos-precios.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Precios de los fondos"
+          git pull --rebase
+          git push
+      - name: Volver a publicar la app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::No se ha podido pedir la publicación"

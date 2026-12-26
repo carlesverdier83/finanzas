@@ -196,6 +196,13 @@ tr.dimrow td{color:var(--muted)}input.valin{width:130px;text-align:right;padding
 
 @media (max-width:600px){.cuenta table.keep{font-size:.84em}.cuenta table.keep td,.cuenta table.keep th{padding:7px 4px}.cuenta table.keep small{display:none}.cuenta table.keep th{white-space:normal;line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:none;font-size:.8em}.cuenta table.keep td{overflow-wrap:normal;word-break:normal}.cuenta td.op{width:14px}}
 
+.fxbig{font-family:var(--serif);font-weight:600;font-size:32px;line-height:1.15;margin-top:12px}.fxlead{margin:4px 0 0}.fxbar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:16px 0 6px}
+.seg{display:inline-flex;background:var(--line2);border-radius:8px;padding:3px}.seg button{border:0;background:none;padding:6px 11px;font:600 14px var(--sans);color:var(--ink2);border-radius:6px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--surface);color:var(--primary);box-shadow:0 1px 2px #0002}
+.fxg{position:relative}.fxg svg{display:block;width:100%;touch-action:pan-y;overflow:visible}.fxg text{font:12px var(--sans);fill:var(--muted)}.fxtip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.4;white-space:nowrap;z-index:2}.fxtip[hidden]{display:none}
+.fxh{margin:26px 0 2px}.fxtipos{display:flex;flex-wrap:wrap;gap:2px 18px;margin:4px 0;color:var(--ink2);font-size:14px}.fxit{border-top:1px solid var(--line2)}
+.fxf{display:grid;grid-template-columns:minmax(0,1fr) 200px 120px;gap:4px 28px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:11px 0;font:400 15px var(--sans);color:var(--ink);cursor:pointer}.fxf span b{display:block;font-weight:600;line-height:1.3}.fxf small{display:block;color:var(--ink2);font-size:13px}.fxf small b{display:inline!important}.fxf svg{display:block;width:100%}.fxf .fxa{text-align:right;font-weight:600}.fxf .fxa small{font-weight:600}.fxf small.pos{color:var(--good)}.fxf small.neg{color:var(--bad)}
+.fxf[aria-expanded=true]{background:linear-gradient(var(--primary),var(--primary)) 0 0/3px 100% no-repeat;padding-left:12px}.fxdet{padding:2px 0 18px}.fxdet .seg{margin:4px 0 8px}.fxisin{user-select:all;white-space:nowrap}.fxfile{position:absolute;width:1px;height:1px;opacity:0}
+@media(max-width:700px){.fxf{grid-template-columns:minmax(0,1fr) 62px 84px;gap:4px 9px}}@media(max-width:480px){.seg button{padding:6px 7px;font-size:13px}}
 .lrow.slim:has(.lact){grid-template-columns:12px minmax(0,1fr) auto auto}
 @media (max-width:600px){.lrow.slim:has(.lact){grid-template-columns:12px minmax(0,1fr) auto}.lrow.slim:has(.lact) .lact{grid-column:2 / -1;justify-content:flex-end}}
 
@@ -3257,7 +3264,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.26.3';
+const FF_APP_VERSION = '2026.12.26.4';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4494,6 +4501,140 @@ A['acc-edit'] = el => {
 };
 A['acc-del'] = el => { const st = App.state; App.closeModal(); App.mutate(() => { st.accounts = st.accounts.filter(a => a.id !== el.dataset.id); }, 'Cuenta eliminada.'); };
 
+/* ---------- los fondos de la cartera ----------
+   Precios: fondos-precios.json, junto a la app (solo datos públicos). Órdenes: st.fundOrders, con los demás datos (OneDrive).
+   Todo esto es solo detalle: el valor de la cartera sigue siendo el que apuntamos. */
+FF.fpOk = F => !!F && F.v === 1 && Array.isArray(F.fondos) && F.fondos.every(f => f && typeof f.isin === 'string') && !!F.precios && typeof F.precios === 'object' &&
+  Object.values(F.precios).every(l => Array.isArray(l) && l.every(p => Array.isArray(p) && U.isDate(p[0]) && p[1] > 0));
+FF.fpAt = (F, isin, d) => { let r = null; ((F && F.precios[isin]) || []).forEach(p => { if (p[0] <= d && (!r || p[0] >= r[0])) r = p; }); return r; };
+FF.dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+/* lee un archivo de órdenes de MyInvestor */
+FF.parseOrders = text => {
+  const L = String(text).replace(/^\uFEFF/, '').split(/\r?\n/).filter(x => x.trim()).map(l => l.split(';').map(c => c.trim().replace(/^"|"$/g, ''))); const h = (L[0] || []).map(c => c.toLowerCase()); const ix = k => h.findIndex(c => c.includes(k));
+  const c = { f: ix('fecha'), i: ix('isin'), e: ix('importe'), p: ix('participaciones'), s: ix('estado') }; if (Object.values(c).some(x => x < 0)) throw new Error('No parece un archivo de órdenes de MyInvestor.');
+  const num = s => Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); const out = [], seen = {}; let skip = 0;
+  L.slice(1).forEach(r => {
+    if (!/^finalizada$/i.test(r[c.s] || '')) { skip++; return; }
+    const d = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(r[c.f] || ''), m = /^([\d.,]+)\s*([A-Z]{3})$/.exec(r[c.e] || ''); const o = d && m && { isin: r[c.i], fecha: d[3] + '-' + d[2] + '-' + d[1], part: num(r[c.p] || ''), importe: num(m[1]), mon: m[2] };
+    if (!o || !U.isDate(o.fecha) || !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(o.isin) || !(o.part > 0) || !(o.importe > 0)) throw new Error('Hay una línea que no se entiende en el archivo de órdenes.');
+    const k = ['fo', o.isin, o.fecha, o.part, o.importe].join('_'); seen[k] = (seen[k] || 0) + 1; o.id = k + (seen[k] > 1 ? '_' + seen[k] : ''); out.push(o);
+  });
+  return { orders: out, skip };
+};
+/* MyInvestor no dice si una orden es de entrada o de salida. Un cambio entre fondos se reconoce porque sale dinero de uno y, de 1 a 4 días después, entra casi lo mismo en otro.
+   Los días con cinco órdenes o más son aportaciones. */
+FF.fundMovs = (orders, F) => {
+  const by = {}; (orders || []).forEach(o => { by[o.fecha] = (by[o.fecha] || 0) + 1; });
+  const L = (orders || []).map(o => { const p = o.mon === 'EUR' ? null : (FF.fpAt(F, o.isin, o.fecha) || ((F && F.precios[o.isin]) || [])[0]); return { id: o.id, isin: o.isin, fecha: o.fecha, part: o.part, eur: o.mon === 'EUR', importe: o.mon === 'EUR' ? o.importe : p ? o.part * p[1] : 0, tipo: 'compra' }; });
+  const C = L.filter(o => by[o.fecha] < 5 && o.importe > 0); const P = [];
+  C.forEach(a => C.forEach(b => { const n = FF.dayDiff(a.fecha, b.fecha); if (n < 1 || n > 4 || a.isin === b.isin) return; const df = Math.abs(a.importe - b.importe); if (df <= (a.eur && b.eur ? Math.max(.1, a.importe * .008) : a.importe * .05)) P.push([df / a.importe, a, b]); }));
+  const used = new Set(); P.sort((x, y) => x[0] - y[0]).forEach(([, a, b]) => { if (used.has(a) || used.has(b)) return; used.add(a); used.add(b); a.tipo = 'salida'; b.tipo = 'entrada'; if (!b.eur) b.importe = a.importe; else if (!a.eur) a.importe = b.importe; });
+  return L.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.isin < b.isin ? -1 : 1);
+};
+FF.fundHeld = (M, isin, d) => { let u = 0, c = 0; M.forEach(m => { if (m.fecha > d || (isin && m.isin !== isin)) return; const s = m.tipo === 'salida' ? -1 : 1; u += s * m.part; c += s * m.importe; }); return { u, c }; };
+/* valor de todos los fondos un día; null si a alguno le falta un precio reciente */
+FF.fundTotal = (F, M, d) => { let t = 0; for (const isin of new Set(M.filter(m => m.fecha <= d).map(m => m.isin))) { const { u } = FF.fundHeld(M, isin, d); if (u < 1e-6) continue; const p = FF.fpAt(F, isin, d); if (!p || FF.dayDiff(p[0], d) > 10) return null; t += u * p[1]; } return t; };
+/* valores apuntados y, los días sin apunte, el último apuntado más lo que han cambiado los fondos */
+FF.fundSeries = (st, accId, ds, F, M) => {
+  const N = ds.filter(x => x.anotado && x.aportado > 0).map(x => ({ d: x.date, v: x.valor, w: x.aportado })); if (!N.length || !F || !M.length) return N;
+  const has = new Set(N.map(x => x.d)), ap = {}; ds.forEach(x => { ap[x.date] = x.aportado; }); const end = ds[ds.length - 1].date;
+  const days = [...new Set([].concat(...Object.values(F.precios).map(l => l.map(p => p[0]))))].filter(d => d > N[0].d && d <= end && !has.has(d));
+  days.forEach(d => { const a = N.filter(x => x.d < d && !x.calc).pop(); if (!a || ap[d] == null) return; const f0 = FF.fundTotal(F, M, a.d), f1 = FF.fundTotal(F, M, d); if (f0 == null || f1 == null) return;
+    const net = FF.fundHeld(M, null, d).c - FF.fundHeld(M, null, a.d).c; N.push({ d, v: U.round2(a.v + f1 - f0 + (ap[d] - a.w) - net), w: ap[d], calc: 1 }); });
+  return N.sort((a, b) => a.d < b.d ? -1 : 1);
+};
+App.fx = { modo: 'g', per: '0', isin: null, ver: 'p' };
+App.fpAt = 0;
+App.fpLoad = async function () {
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && !window.FF_FP_TEST) return; if (Date.now() - App.fpAt < 36e5) return; App.fpAt = Date.now();
+  try { const r = await fetch('./fondos-precios.json', { cache: 'no-store' }); if (!r.ok) throw new Error('fondos-precios ' + r.status); const F = await r.json(); if (!FF.fpOk(F)) throw new Error('fondos-precios.json no es válido');
+    const chg = JSON.stringify(F) !== JSON.stringify(App.fp || null); App.fp = F; if (chg) { await Store.set('fondos-precios', F); if (App.route === 'ahorro' && document.getElementById('fx')) fxMount(); } }
+  catch (e) { App.fpAt = Date.now() - 33e5; console.warn(e); }   // sin conexión: se queda lo último y se reintenta en cinco minutos
+};
+const FX = {
+  n: (v, d) => Math.abs(v).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }), s: (v, d) => Number(v.toFixed(d)) === 0 ? '' : v > 0 ? '+' : '−',
+  es(v, d = 2) { return this.s(v, d) + this.n(v, d) + ' €'; }, eu(v, d = 2) { return (v < 0 ? '−' : '') + this.n(v, d) + ' €'; }, pc(v) { return this.s(v * 100, 1) + this.n(v * 100, 1) + ' %'; },
+  day: d => Number(d.slice(8)) + ' ' + U.monthName(d.slice(0, 7)).slice(0, 3).toLowerCase(),
+  seg: (k, ops, cur) => '<div class="seg">' + ops.map(o => '<button type="button" data-act="fx-set" data-k="' + k + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === cur) + '">' + o[1] + '</button>').join('') + '</div>'
+};
+/* gráfica por fechas que se puede recorrer: pts = [{ d, v, w?, calc? }] */
+function fxChart(box, pts, o) {
+  if (box._ro) box._ro.disconnect(); if (pts.length < 2) { box.innerHTML = '<p class="hint">Todavía no hay datos suficientes para la gráfica.</p>'; return; }
+  box.innerHTML = '<svg height="' + o.h + '" tabindex="0" role="img" aria-label="' + esc(o.label) + '"></svg><div class="fxtip" hidden></div>'; const svg = box.firstChild, tip = box.lastChild; let at = null, xs = [];
+  const T = pts.map(p => Date.parse(p.d)), q = pts.length - 1, vs = [].concat(...pts.map(p => p.w == null ? [p.v] : [p.v, p.w])).concat(o.zero ? [0] : []); let lo = Math.min(...vs), hi = Math.max(...vs);
+  const raw = (hi - lo || 1) / 3, e = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].map(k => k * e).find(k => k >= raw * .999); lo = Math.floor(lo / st + 1e-9) * st; hi = Math.ceil(hi / st - 1e-9) * st; if (hi === lo) hi += st; const dec = Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+  const draw = () => {
+    const w = svg.clientWidth, H0 = o.h, R = 60; if (!w) return; const x = t => 5 + (t - T[0]) * (w - R - 12) / (T[q] - T[0] || 1), y = v => 10 + (hi - v) * (H0 - 38) / (hi - lo); xs = T.map(x); let g = '';
+    if (o.from && o.from > pts[0].d) { const X = x(Date.parse(o.from)); g += '<rect x="' + X + '" y="10" width="' + Math.max(0, xs[q] - X) + '" height="' + (H0 - 38) + '" fill="var(--primary2)"/>'; }
+    for (let v = lo; v <= hi + st / 2; v += st) g += '<line x1="0" x2="' + (w - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (o.zero && Math.abs(v) < 1e-9 ? 'var(--muted)' : 'var(--line)') + '"/><text x="' + w + '" y="' + (y(v) + 4) + '" text-anchor="end">' + o.eje(v, dec) + '</text>';
+    let l = 1e9; for (let i = q; i >= 0; i--) if (l - xs[i] >= 50) { const a = i === q ? 'end' : xs[i] < 20 ? 'start' : 'middle'; g += '<text x="' + (a === 'end' ? xs[i] + 5 : a === 'start' ? 0 : xs[i]) + '" y="' + (H0 - 4) + '" text-anchor="' + a + '">' + FX.day(pts[i].d) + '</text>'; l = xs[i] - (a === 'end' ? 18 : 0); }
+    const P = k => pts.map((p, i) => (i ? 'L' : 'M') + xs[i].toFixed(1) + ' ' + y(p[k]).toFixed(1)).join('');
+    if (o.zero) g += '<path d="' + P('v') + 'L' + xs[q] + ' ' + y(0) + 'L' + xs[0] + ' ' + y(0) + 'Z" fill="var(--good2)"/>'; if (pts[0].w != null) g += '<path d="' + P('w') + '" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5"/>';
+    pts.forEach((p, i) => { if (i) g += '<path d="M' + xs[i - 1].toFixed(1) + ' ' + y(pts[i - 1].v).toFixed(1) + 'L' + xs[i].toFixed(1) + ' ' + y(p.v).toFixed(1) + '" stroke="' + o.color + '" stroke-width="2.4" stroke-linecap="round"' + (p.calc ? ' stroke-dasharray="1 5"' : '') + '/>'; });
+    if (at != null) g += '<line x1="' + xs[at] + '" x2="' + xs[at] + '" y1="10" y2="' + (H0 - 28) + '" stroke="var(--ink)"/>';
+    (pts.length < 8 ? pts.map((_, i) => i) : [at == null ? q : at]).forEach(i => { g += '<circle cx="' + xs[i] + '" cy="' + y(pts[i].v) + '" r="' + (i === (at == null ? q : at) ? 5 : 3.5) + '" fill="' + o.color + '" stroke="#fff" stroke-width="2"/>'; }); svg.innerHTML = g;
+    tip.hidden = at == null; if (at != null) { tip.innerHTML = o.tip(pts[at]); tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, xs[at] + (xs[at] > w / 2 ? -tip.offsetWidth - 10 : 10))) + 'px'; }
+  };
+  svg.onpointermove = svg.onpointerdown = ev => { const X = ev.clientX - svg.getBoundingClientRect().left; at = xs.reduce((b, v, i) => Math.abs(v - X) < Math.abs(xs[b] - X) ? i : b, 0); draw(); }; svg.onpointerleave = svg.onblur = () => { at = null; draw(); };
+  svg.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) { ev.preventDefault(); at = Math.max(0, Math.min(q, (at == null ? q : at) + d)); draw(); } };
+  box._ro = new ResizeObserver(draw); box._ro.observe(box); draw();
+}
+function fxMount() {
+  const root = document.getElementById('fx'); if (!root) return; const st = App.state, X = App.fx, asOf = asOfFor(App.ym), accId = root.dataset.acc; const F = FF.fpOk(App.fp) ? App.fp : null; const M = FF.fundMovs(st.fundOrders, F).filter(m => m.fecha <= asOf);
+  const ds = FF.dailySeries(st, accId, asOf), V = FF.fundSeries(st, accId, ds, F, M), noted = V.filter(x => !x.calc), z = V[V.length - 1], tn = v => H.tone(v); let h = '';
+  // toda la cartera
+  let P = V, a = null; if (V.length >= 2) {
+    if (X.per !== '0') { const d0 = new Date(Date.UTC(Number(z.d.slice(0, 4)), Number(z.d.slice(5, 7)) - 1 - Number(X.per), Number(z.d.slice(8)))).toISOString().slice(0, 10); let i = 0; V.forEach((p, k) => { if (p.d <= d0) i = k; }); P = V.slice(i); a = P[0]; }
+    const G = z.v - z.w, x = a ? G - (a.v - a.w) : 0; const ln = noted[noted.length - 1];
+    h += '<p class="lead fxlead">' + (a ? '<b class="' + tn(x) + '">' + FX.es(x) + '</b> desde el ' + FX.day(a.d) + ' · <b class="' + tn(G) + '">' + FX.es(G) + '</b> en total' : '<b class="' + tn(G) + '">' + FX.es(G) + '</b> ' + (G < 0 ? 'perdidos' : 'ganados') + ' sobre ' + FX.eu(z.w, 0) + ' que hemos puesto') + '</p>' +
+      (z.calc ? '<p class="hint">Calculado con los precios del ' + FX.day(z.d) + ': ' + FX.eu(z.v) + ', aproximado. El último valor apuntado es del ' + FX.day(ln.d) + '.</p>' : '') +
+      '<div class="fxbar">' + FX.seg('modo', [['g', 'Ganado'], ['v', 'Valor']], X.modo) + FX.seg('per', [['1', '1 mes'], ['3', '3 meses'], ['0', 'Todo']], X.per) + '</div><div class="fxg" id="fxg"></div>' + (P.some(p => p.calc) ? '<p class="hint">Los tramos de puntos son días sin apuntar, calculados con los fondos.</p>' : '');
+  }
+  // cada fondo
+  const load = '<label class="btn small" style="cursor:pointer">Cargar movimientos de MyInvestor<input type="file" accept=".csv,text/csv" multiple data-chg="fx-file" class="fxfile"></label>'; let L = [];
+  h += '<h3 class="fxh">Cada fondo</h3>';
+  if (!M.length) h += '<p class="hint">Carga los archivos de órdenes que se descargan de MyInvestor (uno por fondo, todos a la vez) y aquí saldrá cómo va cada uno.</p>' + load;
+  else {
+    const info = i => (F && F.fondos.find(f => f.isin === i)) || { isin: i, nombre: i };
+    L = [...new Set(M.map(m => m.isin))].map(isin => {
+      const f = info(isin), mv = M.filter(m => m.isin === isin); let ps = ((F && F.precios[isin]) || []).filter(p => p[0] <= asOf).slice().sort((p, q) => p[0] < q[0] ? -1 : 1); const l = ps[ps.length - 1] || null, u = FF.fundHeld(M, isin, asOf).u;
+      const propia = !ps.length || ps[0][0] >= mv[0].fecha; if (propia) ps = mv.filter(m => m.tipo === 'compra' && m.part >= .4 && (!ps.length || m.fecha < ps[0][0])).map(m => [m.fecha, m.importe / m.part]).concat(ps);
+      const at = d => FF.fundHeld(M, isin, d); const g = [{ d: mv[0].fecha, v: 0 }].concat(ps.filter(p => p[0] > mv[0].fecha && FF.dayDiff(mv[0].fecha, p[0]) > 2).map(p => { const r = at(p[0]); return { d: p[0], v: r.u * p[1] - r.c }; }));
+      const now = at(asOf); return { f, mv, ps, g, propia, l, u, val: l ? now.u * l[1] : null, gan: l ? now.u * l[1] - now.c : null };
+    }).filter(x => x.u > 1e-6).sort((p, q) => (q.val || 0) - (p.val || 0));
+    const K = L.filter(x => x.val != null), tot = U.sum(K, x => x.val), o = K.slice().sort((p, q) => q.gan - p.gan), inv = FF.fundHeld(M, null, asOf).c, ap = ds.length ? ds[ds.length - 1].aportado : 0, fin = K.map(x => x.l[0]).sort().pop(), bad = (F && F.consulta && F.consulta.fallos) || [];
+    h += '<p class="fxtipos">' + ['Renta variable', 'Renta fija', 'Monetario'].map(t => [t, tot ? U.sum(K.filter(x => x.f.tipo === t), x => x.val) / tot : 0]).filter(t => t[1] > 0).map(t => '<span>' + t[0] + ' <b>' + FX.n(t[1] * 100, 0) + ' %</b></span>').join('') + '</p>';
+    if (o.length > 1) h += '<p class="hint">El que mejor va: <b>' + esc(o[0].f.nombre) + '</b>, ' + FX.es(o[0].gan, 0) + '. El que peor: <b>' + esc(o[o.length - 1].f.nombre) + '</b>, ' + FX.es(o[o.length - 1].gan, 0) + '. Precios hasta el ' + FX.day(fin) + '; pueden variar unos euros del total.</p>';
+    if (!F) h += '<p class="hint">Los precios de los fondos todavía no han llegado a este dispositivo.</p>';
+    if (inv > ap + Math.max(25, ap * .01)) h += '<p class="hint warn">Las órdenes suman más de lo que hemos puesto: puede haber un cambio entre fondos sin reconocer, y lo ganado en algún fondo puede no ser exacto.</p>';
+    else if (ap - inv > 250) h += '<p class="hint warn">Parece que falta cargar los movimientos de la última aportación.</p>';
+    h += L.map(x => { const v = x.ps.map(p => p[1]), T = x.ps.map(p => Date.parse(p[0])), lo = Math.min(...v), hi = Math.max(...v), j = v.length - 1, px = k => 4 + (T[k] - T[0]) * 92 / (T[j] - T[0] || 1), py = q => 4 + (hi - q) * 26 / (hi - lo || 1), open = X.isin === x.f.isin;
+      return '<div class="fxit"><button type="button" class="fxf" data-act="fx-open" data-id="' + esc(x.f.isin) + '" aria-expanded="' + open + '"><span><b>' + esc(x.f.nombre) + '</b><small>' + [x.f.tipo ? esc(x.f.tipo) : '', x.val != null && tot ? FX.n(x.val / tot * 100, 0) + ' %' : ''].filter(Boolean).join(' · ') + (bad.includes(x.f.isin) || (x.l && FF.dayDiff(x.l[0], asOf) > 8) ? ' · <b class="ocre">precio sin actualizar</b>' : '') + '</small></span>' +
+        (j > 0 ? '<svg viewBox="0 0 100 34" aria-hidden="true"><path d="' + v.map((q, k) => (k ? 'L' : 'M') + px(k).toFixed(1) + ' ' + py(q).toFixed(1)).join('') + '" fill="none" stroke="var(--primary)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' : '<span></span>') +
+        '<span class="fxa num">' + (x.val == null ? 'Sin precio' : FX.eu(x.val) + '<small class="' + tn(x.gan) + '">' + FX.es(x.gan) + '</small>') + '</span></button>' +
+        (open ? '<div class="fxdet"><p class="hint">' + (x.f.completo ? esc(x.f.completo) + '<br>' : '') + 'Código (ISIN): <span class="fxisin">' + esc(x.f.isin) + '</span></p>' + FX.seg('ver', [['p', 'Precio'], ['g', 'Ganado']], X.ver) + '<div class="fxg" id="fxd"></div><p class="hint" id="fxn"></p></div>' : '') + '</div>'; }).join('') + '<div class="row" style="margin-top:14px">' + load + '</div>';
+  }
+  root.innerHTML = h; if (typeof roleApply === 'function') roleApply();
+  const g = document.getElementById('fxg'); if (g) X.modo === 'g'
+    ? fxChart(g, P.map(p => ({ d: p.d, v: p.v - p.w, calc: p.calc })), { h: 230, color: 'var(--good)', zero: 1, label: 'Lo ganado o perdido por fechas', eje: v => FX.es(v, 0), tip: p => '<b>' + FX.day(p.d) + (p.calc ? ' · calculado' : '') + '</b><br>' + FX.es(p.v) })
+    : fxChart(g, P, { h: 230, color: 'var(--primary)', label: 'Valor de la cartera y lo que hemos puesto', eje: v => FX.eu(v, 0), tip: p => '<b>' + FX.day(p.d) + (p.calc ? ' · calculado' : '') + '</b><br>Vale ' + FX.eu(p.v) + '<br>Hemos puesto ' + FX.eu(p.w, 0) });
+  const x = L.find(q => q.f.isin === X.isin), box = document.getElementById('fxd'); if (!x || !box) return; const note = document.getElementById('fxn');
+  if (X.ver === 'g') { fxChart(box, x.g, { h: 190, color: x.gan >= 0 ? 'var(--good)' : 'var(--bad)', zero: 1, label: 'Lo ganado o perdido con ' + x.f.nombre, eje: (v, d) => FX.es(v, d), tip: p => '<b>' + FX.day(p.d) + '</b><br>' + FX.es(p.v) }); note.textContent = 'Lo que hemos ganado o perdido con este fondo desde que entramos.'; }
+  else { const Y = x.l ? x.l[0].slice(0, 4) : '', p0 = Y && FF.fpAt(F, x.f.isin, (Number(Y) - 1) + '-12-31'); fxChart(box, x.ps.map(p => ({ d: p[0], v: p[1] })), { h: 190, color: 'var(--primary)', from: x.propia ? null : x.mv[0].fecha, label: 'Precio de ' + x.f.nombre, eje: (v, d) => FX.eu(v, d), tip: p => '<b>' + FX.day(p.d) + ' ' + p.d.slice(0, 4) + '</b><br>' + FX.eu(p.v) });
+    note.innerHTML = (x.l ? 'Precio del ' + FX.day(x.l[0]) + ': ' + FX.eu(x.l[1]) + '. ' : '') + (p0 && FF.dayDiff(p0[0], (Number(Y) - 1) + '-12-31') < 10 ? 'En ' + Y + ': <b class="' + tn(x.l[1] - p0[1]) + '">' + FX.pc(x.l[1] / p0[1] - 1) + '</b>. ' : '') + (x.propia ? 'Solo hay precios desde que entramos.' : 'En color, el tiempo que llevamos dentro.'); }
+}
+A['fx-set'] = el => { App.fx[el.dataset.k] = el.dataset.v; fxMount(); const b = document.querySelector('#fx [data-k="' + el.dataset.k + '"][data-v="' + el.dataset.v + '"]'); if (b) b.focus({ preventScroll: true }); };
+A['fx-open'] = el => { const id = el.dataset.id; const y = el.getBoundingClientRect().top; App.fx.isin = App.fx.isin === id ? null : id; fxMount(); const b = [...document.querySelectorAll('#fx .fxf')].find(q => q.dataset.id === id); if (b) { b.focus({ preventScroll: true }); window.scrollBy(0, b.getBoundingClientRect().top - y); } };
+A['fx-file'] = async el => {
+  const fs = [...(el.files || [])]; el.value = ''; if (!fs.length) return; let all = [], skip = 0;
+  try { for (const f of fs) { const r = FF.parseOrders(await f.text()); all = all.concat(r.orders); skip += r.skip; } } catch (e) { App.toast(e.message + ' No se ha guardado nada.', 'bad'); return; }
+  const by = {}; all.forEach(o => { (by[o.isin] = by[o.isin] || new Map()).set(o.id, o); }); const isins = Object.keys(by); if (!isins.length) { App.toast('Los archivos no traen ninguna orden terminada.', 'warn'); return; }
+  const old = App.state.fundOrders || [], ids = new Set(old.map(o => o.id)), nuevas = U.sum(isins, i => [...by[i].values()].filter(o => !ids.has(o.id)).length);
+  // cada archivo manda desde su primera fecha: lo anterior que no trae se conserva
+  App.mutate(() => { const st = App.state; isins.forEach(i => { const L = [...by[i].values()], d0 = L.map(o => o.fecha).sort()[0]; st.fundOrders = (st.fundOrders || []).filter(o => o.isin !== i || o.fecha < d0).concat(L); }); });
+  App.toast(isins.length + (isins.length === 1 ? ' fondo leído' : ' fondos leídos') + ', ' + (nuevas === 1 ? '1 orden nueva' : nuevas + ' órdenes nuevas') + (skip ? '. Sin contar ' + skip + ' que no están terminadas' : '') + '.');
+};
+
 /* ---------- ahorro e inversión ---------- */
 V.ahorro = () => {
   const st = App.state, today = U.today(), ym = App.ym; const asOf = asOfFor(ym); const nw = FF.netWorth(st, asOf); const r9 = FF.rule900(st, ym, today);
@@ -4503,8 +4644,8 @@ V.ahorro = () => {
     const pts = P.series.filter((x, i, arr) => i === arr.length - 1 || x.date !== arr[i + 1].date); const ds = a.type === 'inversion' ? FF.dailySeries(st, a.id, asOf) : [];
     const shares = Object.keys(P.owners).filter(k => P.owners[k] > 0.005).map(k => '<tr><td>' + H.who(k) + '</td><td class="r num">' + eur(P.owners[k]) + '</td><td class="r dim">' + U.pct(P.value > 0 ? P.owners[k] / P.value : 0, 1) + '</td><td class="r num dim">' + eur(P.contrib[k] || 0) + '</td></tr>').join('');
     return '<section class="panel"><div class="row" style="justify-content:space-between"><h2>' + esc(a.name) + '</h2><div class="row">' + (a.type === 'inversion' ? '<button class="btn small" data-act="val-add" data-id="' + a.id + '">Apuntar cuánto vale hoy</button>' : '<button class="btn small" data-act="' + (a.type === 'remunerada' ? 'int-open' : 'int-add') + '" data-id="' + a.id + '">Apuntar intereses</button>') + '<button class="btn small" data-act="move-open" data-to="' + a.id + '">Poner dinero</button></div></div>' +
-      '<div class="facts"><div><div class="k">Valor actual</div><div class="v">' + eur(P.value) + '</div></div><div><div class="k">Lo que hemos puesto</div><div class="v">' + eur(P.contribTotal) + '</div></div><div><div class="k">' + (P.gain >= 0 ? 'Ganado o perdido' : 'Pérdida') + '</div><div class="v ' + H.tone(P.gain) + '">' + eur(P.gain) + '</div></div>' + (a.rate != null ? '<div><div class="k">Tipo</div><div class="v">' + String(a.rate).replace('.', ',') + ' %</div></div>' : '') + '</div>' +
-      moreDetails('acc:' + a.id, 'Ver la evolución y de quién es', (a.type === 'inversion' ? investChartHTML(ds) : (pts.length >= 3 ? Charts.line(pts.map(x => U.dateEs(x.date).slice(0, 5)), [{ name: 'Valor', color: '#0F4C5C', values: pts.map(x => x.value) }], { h: 190, label: 'Valor de ' + a.name }) : '')) +
+      (a.type === 'inversion' && !a.fund ? '<div class="fxbig num">' + eur(P.value) + '</div><div id="fx" data-acc="' + esc(a.id) + '"></div>' : '<div class="facts"><div><div class="k">Valor actual</div><div class="v">' + eur(P.value) + '</div></div><div><div class="k">Lo que hemos puesto</div><div class="v">' + eur(P.contribTotal) + '</div></div><div><div class="k">' + (P.gain >= 0 ? 'Ganado o perdido' : 'Pérdida') + '</div><div class="v ' + H.tone(P.gain) + '">' + eur(P.gain) + '</div></div>' + (a.rate != null ? '<div><div class="k">Tipo</div><div class="v">' + String(a.rate).replace('.', ',') + ' %</div></div>' : '') + '</div>') +
+      moreDetails('acc:' + a.id, a.type === 'inversion' ? 'De quién es y registro día a día' : 'Ver la evolución y de quién es', (a.type === 'inversion' ? '' : (pts.length >= 3 ? Charts.line(pts.map(x => U.dateEs(x.date).slice(0, 5)), [{ name: 'Valor', color: '#0F4C5C', values: pts.map(x => x.value) }], { h: 190, label: 'Valor de ' + a.name }) : '')) +
       '<div class="tscroll"><table class="tbl compact"><thead><tr><th>De quién es</th><th class="r">Valor</th><th class="r">Parte</th><th class="r">Aportado</th></tr></thead><tbody>' + shares + '</tbody></table></div>' + (a.type === 'inversion' ? valLogHTML(a, ds, asOf) : '')) + '</section>';
   }).join('');
   const hist = st.movements.filter(m => (m.type === 'aportacion' || m.type === 'rendimiento') && accs.some(a => a.id === m.toAccountId)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 25);
@@ -4585,7 +4726,7 @@ A['val-export'] = el => {
   else { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), (acc ? acc.name : 'Cartera').slice(0, 30)); H.download(name + '.xlsx', new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' })); }
   App.toast('Listado descargado (' + (rows.length - 1) + ' días).');
 };
-V.ahorro.after = () => { if (App._focusVal) { const e = document.querySelector('input[data-val-date="' + App._focusVal + '"]'); App._focusVal = null; if (e) { e.focus(); e.select(); } } };
+V.ahorro.after = () => { fxMount(); App.fpLoad(); if (App._focusVal) { const e = document.querySelector('input[data-val-date="' + App._focusVal + '"]'); App._focusVal = null; if (e) { e.focus(); e.select(); } } };
 
 /* ===== quién pone el ahorro: cada uno es dueño de lo que pone ===== */
 function savFitHTML(st, R) {   // el ahorro previsto frente a lo que cabe, mes a mes, y cuánto pondría cada uno
@@ -6124,7 +6265,7 @@ const Role = {
 };
 // quién apunta cada cosa (para saber qué apuntes son de cada uno)
 FF.currentUser = () => (Sync.who() && Sync.who().username && Sync.st !== 'off') ? Sync.who().username : null;
-const ADMIN_ACTS = ('short-do rev-skip rev-raise sub-kind sub-need acc-del acc-edit anual-edit approve-year bud-edit cap-apply cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit gen-recurring ' +
+const ADMIN_ACTS = ('fx-file short-do rev-skip rev-raise sub-kind sub-need acc-del acc-edit anual-edit approve-year bud-edit cap-apply cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit gen-recurring ' +
   'imp-commit imp-def imp-dup imp-file imp-map imp-sheet imp-undo load-demo mem-add mem-color mem-name proposal-open prov-del prov-edit rec-new reset-all res-pct res-who rule-propose sav-edit sav-mode sav-pct sav-split ' +
   'cc-start set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register ' +
   'val-del short-skip cover-open cover-defer ms-trans ms-ahorro ms-hucha ms-all comp-o comp-one sob-skip month-reopen tr-link tr-reg cut-order late-ok late-move dup-same dup-two q-hucha').split(' ');
@@ -6151,7 +6292,7 @@ function syncTimers() {
   if (window.parent !== window && /[#&?](code|error)=/.test(location.hash + location.search)) return;   // página oculta con la que Microsoft renueva la sesión: no arrancar otra copia de la app dentro
   try { PWA.init(); } catch (e) { console.warn(e); }
   try {
-    const mode = await Store.init(); App.storeMode = mode;
+    const mode = await Store.init(); App.storeMode = mode; App.fp = await Store.get('fondos-precios').catch(() => null);
     await Sync.init();
     let raw = null; try { const d = await Store.update(App.SKEYS, () => null); raw = d.state; App._disk = raw ? JSON.stringify(raw) : null; if (raw) { Sync.base = d['sync:base']; Sync.eTag = d['sync:etag']; Sync.baseAt = d['sync:at'] || 0; } } catch (e) { raw = null; }
     if (!raw && Sync.st === 'signedout') await Sync.recover();
