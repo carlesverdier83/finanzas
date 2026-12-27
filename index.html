@@ -479,7 +479,7 @@ body[data-route=inicio] .hero .btn{background:#fff;color:#154F9C;border-color:#f
 @media (max-width:700px){.fm h2{font-size:19px}}
 @media print{.panel,.tile4{box-shadow:none;border-color:var(--line)}}
 /* fin de mes: lo pendiente de antes y el aviso en Apuntar */
-.fma{display:flex;gap:10px;align-items:center;margin:10px 0 2px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}.fma small{display:block;margin-top:2px}.fma input{width:20px;height:20px;flex:none;margin:0}
+.fma{margin:14px 0 4px;padding:13px 14px;border-radius:18px;background:#EEF3FC}.fma label{display:flex;gap:11px;align-items:center;font-weight:600;line-height:1.3;cursor:pointer}.fma small{display:block;margin-top:6px}.fma input{width:22px;height:22px;flex:none;margin:0}.fmo{display:flex;max-width:460px;background:#DCE6F6;border-radius:12px;padding:3px;margin-top:12px}.fmo button{flex:1;min-height:42px;border:0;border-radius:10px;background:none;font:inherit;font-size:14.5px;color:var(--ink2);cursor:pointer}.fmo button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(20,32,58,.18)}.fmp{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 2px;font-size:14px;color:var(--ink2)}.fmp b{color:var(--ink)}.fmp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .fmav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;padding:13px 15px;border-radius:14px;background:var(--surface);box-shadow:0 4px 14px rgba(20,32,58,.08);border-left:5px solid var(--primary);color:var(--ink);text-decoration:none}.fmav>b{color:var(--primary)}
 /* 27.8: la barra de arriba acaba donde acaba el contenido; tablas anchas con su propio desplazamiento; botones más fáciles de tocar */
 @media (min-width:901px){#view{max-width:1640px;margin:0 auto}.top{padding-left:max(28px,calc(50% - 792px));padding-right:max(28px,calc(50% - 792px))}}
@@ -2422,7 +2422,7 @@ FF.monthTransfer = (st, ym, asOf) => {
   const fixedNet = U.round2(U.sum(lines, l => l.net));   // > 0: b le debe a a
   const rb = FF.runningBalance(st, U.addMonths(ym, -1), ym); const prevNet = rb && U.addMonths(ym, -1) >= rb.from ? rb.saldoA : 0;
   const done = st.movements.filter(m => m.type === 'liquidacion' && m.cubre === ym);
-  const loose = done.length ? [] : st.movements.filter(m => m.type === 'liquidacion' && !m.cubre && (m.month === ym || (m.date >= U.addMonths(ym, -1) + '-25' && m.date < ym + '-01')));
+  const loose = done.length ? [] : st.movements.filter(m => m.type === 'liquidacion' && !m.cubre && !m.antesFm && (m.month === ym || (m.date >= U.addMonths(ym, -1) + '-25' && m.date < ym + '-01')));
   const doneNet = U.round2(U.sum(done, m => m.fromMember === b.id ? m.amount : -m.amount));
   return { ym, a, b, lines, fixedNet, prevNet: U.round2(prevNet), done, doneNet, pending: U.round2(fixedNet - doneNet), sobrante: sp, sobExtra: trDone && sp.amount >= 1 && FF.sobInTransfer(st, ym) < 1 ? sp : null, loose };
 };
@@ -2757,9 +2757,10 @@ FF.ccStart = (st, acc, balance, d) => {
 /* cómo quedará la cuenta a final del mes ym cuando se hagan los movimientos que faltan. Se hacen en una copia: aquí no cambia nada */
 FF.ccAfterSteps = (st, acc, ym, withPrev) => {
   const b = FF.ccBalance(st, acc), M = b && FF.monthStart(st, ym); if (!M) return null; const today = U.today(), c = U.clone(st), ca = FF.account(c, acc.id);
-  M.steps.filter(x => !x.done || (x.k === 'trans' && withPrev && !M.T.done.length)).forEach(x => FF.startStep(c, ym, x.k, today, x.k === 'trans' && withPrev));
+  M.steps.filter(x => !x.done || (x.k === 'trans' && withPrev === 'cuenta' && !M.T.done.length) || (x.k === 'ahorro' && withPrev === 'ahorro')).forEach(x => FF.startStep(c, ym, x.k, today, withPrev));
   const ids = new Set(FF.ccFlows(st, acc, acc.track.date, today).items.map(([m]) => m.id)); let trans = 0, ahorro = 0;
   FF.ccFlows(c, ca, ca.track.date, today).items.filter(([m]) => !ids.has(m.id)).forEach(([m, d]) => { if (m.type === 'aportacion' || FF.isHucha(FF.account(c, m.accountId) || {})) ahorro += d; else trans += d; });
+  { const x = U.sum(c.movements.filter(m => m.antesFm === ym && m.antesPone === acc.owner && !ids.has(m.id) && !st.movements.some(y => y.id === m.id)), m => m.amount); ahorro -= x; trans += x; }   // lo que ingresa esta persona como ahorro del otro sale de su cuenta hacia el ahorro
   const e = FF.ccMonthEnd(c, ca, today < ym + '-01' ? ym + '-01' : today); const P = f => U.round2(U.sum(e.pending.filter(f), x => x.amount)); const after = U.round2(b.value + trans + ahorro);   // lo fechado el día 1 ya está en e.now: es gasto del mes
   return { now: b.value, trans: U.round2(trans), ahorro: U.round2(ahorro), after, entra: P(x => x.amount > 0), gastos: U.round2(e.now - after + P(x => x.amount < 0)), end: e.end, month: ym, due: e.due };
 };
@@ -2865,10 +2866,43 @@ FF.deferredPlan = (st, M) => {   // cuánto se descuenta en cada transferencia d
 FF.startStep = (st, ym, k, date, withPrev) => {
   const M = FF.monthStart(st, ym, date); if (!M) return []; const DP = FF.deferredPlan(st, M); const now = new Date().toISOString();
   const add = m => FF.addMovement(st, Object.assign({}, m, { date, month: ym }), { allowDuplicate: true });
-  if (k === 'trans') { FF.markLeg(st, ym, DP.oTrans.map(m => m.id), 'compT'); return FF.registerTransfer(st, ym, withPrev, date); }
-  if (k === 'ahorro') return M.steps[1].movs.map(add);
+  const PL = withPrev === 'ahorro' && k !== 'hucha' ? FF.antesPlan(st, M) : null;   // con las cifras de antes de apuntar nada
+  if (k === 'trans') { FF.markLeg(st, ym, DP.oTrans.map(m => m.id), 'compT'); return FF.registerTransfer(st, ym, withPrev === true || withPrev === 'cuenta', date).concat(PL && PL.trans ? FF.antesApuntar(st, ym, PL, 'trans', date) : []); }
+  if (k === 'ahorro') return M.steps[1].movs.map(add).concat(PL && PL.extra ? FF.antesApuntar(st, ym, PL, 'ahorro', date) : []);
   DP.dItems.forEach(m => { m.compensado = ym; m.updatedAt = now; }); FF.markLeg(st, ym, DP.oHucha.map(m => m.id), 'compH'); const s3 = M.steps[2]; const out = s3.movs.map(add);
   if (s3.sobrante >= 1) FF.leftoverToHucha(st, M.sp.ym, s3.sobrante, date).forEach(m => { m.month = ym; out.push(m); }); return out;
+};
+/* ---------- lo que nos debemos de antes, incluido en los movimientos de fin de mes ----------
+   settings.antesFm[mes]: 'cuenta' (se suma a la transferencia) o 'ahorro' (acaba en la remunerada como ahorro solo de quien lo puso). Sin nada, se queda apuntado.
+   Va en los datos, no en el aparato: los dos tienen que ver los mismos importes. */
+FF.antesDe = (st, ym) => ((st.settings || {}).antesFm || {})[ym] || null;
+/* con 'ahorro', qué cambia en la transferencia (trans) y cuánto se suma al ingreso del ahorro (extra), siempre con los menos movimientos posibles.
+   Cada paso apunta justo lo que mueve en el banco: por eso se pueden marcar en cualquier orden, en dos aparatos, y deshacer por separado.
+   C puso el dinero, D lo debe, S ingresa el ahorro del mes. liq: lo que D salda con C. tra: lo que entra en la remunerada a nombre de C. pone: quién hace el ingreso. */
+FF.antesPlan = (st, M) => {
+  const T = M.T, rem = st.accounts.find(x => x.type === 'remunerada' && !x.fund); if (!T || !rem) return null; const a = M.a.id, b = M.b.id;
+  const tag = st.movements.filter(m => m.antesFm === M.ym), C = tag.length ? tag[0].antesDe : T.prevNet > 0 ? a : b, D = C === a ? b : a; const cc = st.accounts.find(x => x.type === 'corriente' && x.owner === C);
+  const d = Math.max(0, U.round2(C === a ? T.prevNet : -T.prevNet)); if (!cc || (d < 0.5 && !tag.length)) return null;
+  const S = M.steps[1].who || (st.recurring.find(x => FF.SAV_IDS.includes(x.id) && x.active !== false) || {}).personId || b; const ah = tag.filter(m => m.antesPaso === 'ahorro');
+  const DP = FF.deferredPlan(st, M), v = M.steps[0].done ? 0 : U.round2(T.pending + (DP.O === a ? DP.XOt : -DP.XOt)), t = Math.abs(v), F = v > 0 ? b : a; let trans = null, extra = null;
+  if (t >= 0.5) {
+    const suyo = { pone: C, amount: t, liq: t, tra: t }, resto = U.round2(d - t);   // suyo: en vez de pasárselo a quien le debe, lo ingresa como ahorro propio
+    if (S === D) trans = F === C && (ah.length ? ah.some(m => m.antesT) : resto >= 0) ? suyo : null;
+    else if (F === D) trans = { pone: null, amount: U.round2(t + d), liq: d, tra: 0 };
+    else trans = Math.abs(resto) < 0.5 ? suyo : resto > 0 ? { pone: D, amount: resto, liq: d, tra: resto } : { pone: null, amount: -resto, liq: d, tra: 0 };
+  }
+  if (!ah.length) {
+    const sum = k => U.sum(tag.filter(m => m.type === k), m => m.amount); const x = U.round2(S === D ? d - (trans ? trans.liq : 0) : sum('liquidacion') - sum('transferencia') + (trans ? trans.liq - trans.tra : 0));
+    if (x >= 0.5) extra = { pone: S, amount: x, liq: S === D ? x : 0, tra: x };
+  }
+  return { C, D, S, F, t, cc, rem, trans, extra, atado: ah.length > 0 };
+};
+FF.antesApuntar = (st, ym, PL, paso, date) => {
+  const x = paso === 'trans' ? PL.trans : PL.extra, out = [], nc = FF.memberName(st, PL.C); const tag = Object.assign({ date, month: ym, antesFm: ym, antesPaso: paso, antesDe: PL.C }, paso === 'ahorro' && PL.trans && PL.trans.tra ? { antesT: true } : {});
+  const add = (m, amount) => { if (amount >= 0.01) out.push(FF.addMovement(st, Object.assign(m, tag, { amount }), { allowDuplicate: true })); };
+  add({ type: 'liquidacion', fromMember: PL.D, toMember: PL.C, personId: PL.D, desc: 'Pago entre nosotros', notes: 'Lo que se debía de antes de ' + U.monthName(ym) + (x.tra ? ': va directo al ahorro de ' + nc + '.' : '.') }, x.liq);
+  add({ type: 'transferencia', accountId: PL.cc.id, toAccountId: PL.rem.id, personId: PL.C, split: { [PL.C]: 1 }, antesPone: x.pone, desc: 'Ahorro solo de ' + nc, notes: 'Lo que se le debía de antes de ' + U.monthName(ym) + '.' }, x.tra);
+  return out;
 };
 FF.monthStart = (st, ym, asOf) => {
   asOf = asOf || U.today(); const ad = FF.adults(st); if (ad.length !== 2 || FF.isClosed(st, ym)) return null; const [a, b] = ad;
@@ -2929,6 +2963,7 @@ FF.sameKey = m => {
   if (m.sobranteDe) return 's|' + [m.sobranteDe, m.personId || '', Math.round(m.amount)].join('|');
   if (m.type === 'liquidacion' && m.cubre) return 'c|' + m.cubre + '|' + m.fromMember;
   if (m.type === 'liquidacion' && /^Lo que quedaba pendiente/.test(m.notes || '')) return 'p|' + [m.month, m.fromMember, m.amount].join('|');
+  if (m.antesFm) return 'f|' + [m.antesFm, m.antesPaso, m.type].join('|');
   if (m.apoyo) return 'a|' + m.apoyo + '|' + m.personId;
   if (m.huchaShortfall || m.ahorroShortfall) return 'h|' + [m.huchaShortfall || '', m.ahorroShortfall || ''].join('|');
   if (m.partOf || m.extraOf) return 'x|' + [m.partOf || m.extraOf, m.amount].join('|');
@@ -3462,7 +3497,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.13';
+const FF_APP_VERSION = '2026.12.27.14';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -6165,26 +6200,34 @@ function monthStartItems(viewYm) {
   const nm = id => esc(FF.memberName(st, id)); const [s1, s2, s3] = M.steps; const T = M.T; const out = [];
   const when = ym !== cur ? ' · cuenta en ' + esc(U.monthName(ym)) : '';
   const DP = FF.deferredPlan(st, M); const D = DP.D, O = DP.O, XD = DP.XD, XO = DP.XOt; App._dp = DP;
-  const tr0 = U.round2((s1.done ? 0 : (T ? T.pending : 0)) + (App._trPrev && T ? T.prevNet : 0));   // > 0: b paga a a
+  const PL = FF.antesPlan(st, M), modo = FF.antesDe(st, ym), PA = modo === 'ahorro' ? PL : null, PT = PA && PA.trans, PX = PA && PA.extra;   // lo de antes, si se incluye
+  const tr0 = U.round2((s1.done ? 0 : (T ? T.pending : 0)) + (modo === 'cuenta' && T ? T.prevNet : 0));   // > 0: b paga a a
   const netO = XO >= 0.005;   // lo que la hucha debe al otro se descuenta de la transferencia entre vosotros
   const withPrev = U.round2(tr0 + (netO ? (O === M.a.id ? XO : -XO) : 0));
   const compNote = (XD + Math.max(XO, DP.XOh)) >= 0.5 ? '<p class="hint" style="margin:4px 0 0">Ya compensado lo que la hucha nos debía: ' + [[D, XD], [O, Math.max(XO, DP.XOh)]].filter(x => x[1] >= 0.005).map(x => nm(x[0]) + ' ' + eur(x[1], 2)).join(' · ') + '. Así no hace falta mover dinero de la hucha a las cuentas y luego devolverlo.</p>' : '';
-  const steps = []; const item = (title, sub, amount, act, detail, who, to, note) => { steps.push({ title, sub, amount, act, detail, who, to, note, short: { 'ms-trans': 'la transferencia entre nosotros', 'ms-ahorro': 'el ahorro', 'ms-hucha': 'lo de la hucha' }[act] }); return null; };
+  const steps = []; const item = (title, sub, amount, act, detail, who, to, note, partes) => { steps.push({ title, sub, amount, act, detail, who, to, note, partes, short: act === 'ms-trans' && partes ? 'el ahorro de ' + nm(PA.C) : { 'ms-trans': 'la transferencia entre nosotros', 'ms-ahorro': 'el ahorro', 'ms-hucha': 'lo de la hucha' }[act] }); return null; };
   const sobL = T && !s1.done ? (T.lines.find(l => l.k === 'sobrante') || null) : null;
   const sobIn = !s3.done && s3.amount >= 0.5;   // el sobrante se explica dentro de lo que se pasa a la hucha
   const sobBtn = sobL ? '<button class="btn small" data-act="sob-skip" data-m="' + M.sp.ym + '" data-a="' + M.sp.amount + '">No apartarlo</button>' : '';
   if (sobL && sobL.total >= 1 && !sobIn && !Role.user()) out.push(todoItemHTML('Sobrante de ' + esc(U.monthName(M.sp.ym)) + ': va a la hucha', 'Entra en la transferencia y en lo que se pasa a la hucha. Si no queremos apartarlo, pulsa «No apartarlo» y la transferencia se recalcula.', eur(sobL.total, 2), sobBtn));
-  if (!s1.done && T && Math.abs(withPrev) >= 0.5) {
-    const tw = withPrev >= 0 ? [T.b.id, T.a.id] : [T.a.id, T.b.id];
-    const mueve = v => Math.abs(v) < 0.5 ? 'no hay que mover nada' : (v > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + ' ' + eur(Math.abs(v), 2);
-    const deb = T.prevNet > 0 ? T.b.id : T.a.id; App._fmAntes = Math.abs(T.prevNet) >= 0.5 && puedeMarcar(tw[0]) ? '<label class="fma"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '><span>Incluir <b class="num">' + eur(Math.abs(T.prevNet), 2) + '</b> que ' + nm(deb) + ' debe de antes<small class="dim">' + (App._trPrev ? 'Sin incluirlo: ' : 'Al incluirlo: ') + mueve(U.round2(withPrev + (App._trPrev ? -1 : 1) * T.prevNet)) + '</small></span></label>' : '';
-    const d1 = (Math.abs(T.prevNet) >= 0.5 && !App._fmAntes ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Incluir lo que nos debemos de antes (compras, bares…): ' + eur(Math.abs(T.prevNet), 2) + ' (' + (T.prevNet > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + '). Si no, se queda acumulado.</label>' : '') +
-      '<b>Por qué son ' + eur(Math.abs(withPrev), 2) + '</b>' + transferDetailHTML(T, App._trPrev) +
-      (T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre nosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '');
-    (item(nm(tw[0]) + ' pasa a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (T.lines.some(l => l.k === 'apoyo') ? ', y lo que ' + nm(T.lines.find(l => l.k === 'apoyo').apoyo.from) + ' asume' : '') + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : ''), tw[0], nm(tw[0]) + ' → ' + nm(tw[1]), 'Una sola transferencia'));
+  if (!s1.done && T) App._fmAntes = antesHTML(T, ym, PL);
+  const loose = T && T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre nosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '';
+  if (PT) {   // lo de antes, al ahorro de quien lo puso: la transferencia cambia
+    const debe = nm(PA.D) + ' debe a ' + nm(PA.C) + ' ' + eur(U.round2(U.sum([PT, PX].filter(Boolean), x => x.liq)), 2) + ' de antes'; const sinA = 'Sin contarlo, ' + nm(PA.F) + ' pasaría a ' + nm(PA.F === PA.C ? PA.D : PA.C) + ' ' + eur(PA.t, 2);
+    const det = '<b>Por qué eran ' + eur(PA.t, 2) + '</b>' + transferDetailHTML(T) + (netO ? compNote : '') + loose;
+    if (PT.tra) item(nm(PT.pone) + ' pasa al ahorro', debe + '. ' + sinA + '. Así nadie pasa dinero al otro: esto va directo a la remunerada y es solo de ' + nm(PA.C), PT.amount, 'ms-trans', det, PT.pone, nm(PT.pone) + ' → ahorro', 'Entero a la remunerada', { [PA.C]: PT.tra });
+    else item(nm(PA.F) + ' pasa a ' + nm(PA.F === PA.C ? PA.D : PA.C), debe + '. ' + sinA + '. Lo que se debía lo ingresa ' + nm(PA.S) + ' en la remunerada, como ahorro de ' + nm(PA.C), PT.amount, 'ms-trans', det, PA.F, nm(PA.F) + ' → ' + nm(PA.F === PA.C ? PA.D : PA.C), PA.F === PA.D ? eur(PA.t, 2) + ' del mes y ' + eur(PT.liq, 2) + ' de antes' : eur(PA.t, 2) + ' del mes menos ' + eur(PT.liq, 2) + ' de antes');
+  } else if (!s1.done && T && Math.abs(withPrev) >= 0.5) {
+    const tw = withPrev >= 0 ? [T.b.id, T.a.id] : [T.a.id, T.b.id]; const solo = Math.abs(withPrev - T.prevNet), mismo = (withPrev - T.prevNet) * T.prevNet > 0, conA = modo === 'cuenta' && Math.abs(T.prevNet) >= 0.5 && solo >= 0.5;
+    const nota = !conA ? 'Una sola transferencia' : mismo ? eur(solo, 2) + ' del mes y ' + eur(Math.abs(T.prevNet), 2) + ' de antes' : withPrev * T.prevNet > 0 ? eur(Math.abs(T.prevNet), 2) + ' de antes menos ' + eur(solo, 2) + ' del mes' : eur(solo, 2) + ' del mes menos ' + eur(Math.abs(T.prevNet), 2) + ' de antes';
+    const d1 = '<b>Por qué son ' + eur(Math.abs(withPrev), 2) + '</b>' + transferDetailHTML(T, modo === 'cuenta') + loose;
+    (item(nm(tw[0]) + ' pasa a ' + nm(tw[1]), 'Ahorro, hucha y sobrante, menos la mitad del alquiler' + (T.lines.some(l => l.k === 'apoyo') ? ', y lo que ' + nm(T.lines.find(l => l.k === 'apoyo').apoyo.from) + ' asume' : '') + (netO ? ', y lo que la hucha debía a ' + nm(O) : ''), Math.abs(withPrev), 'ms-trans', d1 + (netO ? compNote : ''), tw[0], nm(tw[0]) + ' → ' + nm(tw[1]), nota));
   } else if (!s1.done && netO && Math.abs(withPrev) >= 0.5) (item(nm(withPrev >= 0 ? M.b.id : M.a.id) + ' pasa a ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Lo que la hucha debía a ' + nm(O) + ', compensado', Math.abs(withPrev), 'ms-trans', compNote, withPrev >= 0 ? M.b.id : M.a.id, nm(withPrev >= 0 ? M.b.id : M.a.id) + ' → ' + nm(withPrev >= 0 ? M.a.id : M.b.id), 'Una sola transferencia'));
   if (!s3.done && DP.XOl >= 0.5 && !Role.user()) out.push(todoItemHTML('La hucha devuelve ' + eur(DP.XOl, 2) + ' a ' + nm(O), 'Gastos cubiertos con la hucha para compensar a fin de mes. La transferencia entre nosotros ya está hecha, así que este va aparte.', eur(DP.XOl, 2), '<button class="btn small primary" data-act="comp-o" data-o="' + O + '">Hecho</button>'));
-  if (!s2.done && s2.amount >= 0.5) { const nb = ((st.savingsByMonth || {})[ym] || {}).note; (item(nm(s2.who || M.b.id) + ' pasa al ahorro', 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0) + (nb ? ' · ajustado solo a lo que cabe con lo cobrado (antes ' + eur(nb.prev, 0) + ')' : ''), s2.amount, 'ms-ahorro', '', s2.who || M.b.id, nm(s2.who || M.b.id) + ' → ahorro', s2.plan.rem >= 0.5 && s2.plan.car >= 0.5 ? 'Entero a la remunerada' : s2.plan.car >= 0.5 ? 'A la cartera' : 'A la remunerada')); }
+  const sav = !s2.done && s2.amount >= 0.5 ? s2.amount : 0;
+  if (sav || PX) { const nb = ((st.savingsByMonth || {})[ym] || {}).note, w = sav ? s2.who || M.b.id : PX.pone, x = PX ? PX.amount : 0, pr = sav && s2.plan.rem >= 0.5, pc = sav && s2.plan.car >= 0.5; const partes = partesAhorro(sav ? s2.movs.map(m => FF.prepareMovement(st, m)) : []); if (x) partes[PA.C] = U.round2((partes[PA.C] || 0) + x);
+    item(nm(w) + ' pasa al ahorro', (sav ? 'Remunerada ' + eur(s2.plan.rem, 0) + ' y cartera ' + eur(s2.plan.car, 0) + (nb ? ' · ajustado solo a lo que cabe con lo cobrado (antes ' + eur(nb.prev, 0) + ')' : '') : '') + (x ? (sav ? '. Además, ' : '') + eur(x, 2) + ' a la remunerada, solo de ' + nm(PA.C) + ': es lo que se le debía de antes' : ''), U.round2(sav + x), 'ms-ahorro', '', w, nm(w) + ' → ahorro',
+      x ? (!sav ? 'Lo que se debía de antes, a la remunerada' : pc && !pr ? eur(sav, 2) + ' a la cartera y ' + eur(x, 2) + ' a la remunerada' : eur(sav, 2) + ' del mes y ' + eur(x, 2) + ' de antes') : pr && pc ? 'Entero a la remunerada' : pc ? 'A la cartera' : 'A la remunerada', partes); }
   if (!s3.done && s3.amount >= 0.5) { const net = U.round2(s3.amount - XD - DP.XOh); const sub = 'Pagos futuros del mes' + (s3.sobrante >= 1 ? ' + sobrante de ' + esc(U.monthName(M.sp.ym)) : '') + ((XD + DP.XOh) >= 0.005 ? ', menos lo que la hucha nos debía (' + eur(XD + DP.XOh, 2) + ')' : '');
     const sobD = sobL && sobL.total >= 1 && !Role.user() ? '<p class="hint">Incluye <b>' + eur(sobL.total, 2) + '</b> que sobraron en ' + esc(U.monthName(M.sp.ym)) + ', que también entran en la transferencia. Si no queremos apartarlos, se recalcula todo. ' + sobBtn + '</p>' : '';
     const nt = s3.sobrante >= 1 ? 'Incluye lo que sobró en ' + mesCorto(M.sp.ym) : 'Lo de cada mes';
@@ -6194,6 +6237,18 @@ function monthStartItems(viewYm) {
   /* si la aportación a la hucha de este mes ya está hecha, lo cubierto después se compensa el mes que viene (lo dice «Para compensar a fin de mes») */
   if (M.sobExtra && M.sobExtra.amount >= 1) out.push(sobExtraItem(M.sobExtra));
   return out;
+}
+/* de quién es lo que entra en el ahorro, con el reparto de cada apunte */
+function partesAhorro(movs) {
+  const o = {}, ad = FF.adults(App.state); let tot = 0; movs.forEach(m => { tot += m.amount; Object.keys(m.split || {}).forEach(k => { o[k] = (o[k] || 0) + m.amount * m.split[k]; }); });
+  Object.keys(o).forEach(k => { o[k] = U.round2(o[k]); }); const u = ad.length === 2 && ad[1].id; if (u && o[u] != null) o[u] = U.round2(tot - U.sum(Object.keys(o).filter(k => k !== u), k => o[k])); return o;
+}
+const partesHTML = o => { const l = FF.adults(App.state).filter(p => (o || {})[p.id] >= 0.01); return l.length ? '<p class="fmp">' + l.map(p => '<span><i style="background:' + (p.color || '#8A8F98') + '"></i>De ' + esc(p.name) + ' <b class="num">' + eur(o[p.id], 2) + '</b></span>').join('') + '</p>' : ''; };
+/* incluir lo que se debe de antes: se guarda en los datos para que los dos vean los mismos importes */
+function antesHTML(T, ym, PL) {
+  const st = App.state, modo = FF.antesDe(st, ym), atado = PL && PL.atado; if (Math.abs(T.prevNet) < 0.5 && !atado) return ''; const nm = id => esc(FF.memberName(st, id)); const deb = atado ? PL.D : T.prevNet > 0 ? T.b.id : T.a.id, cre = deb === T.a.id ? T.b.id : T.a.id, no = atado ? ' disabled' : '';
+  return '<div class="fma"><label><input type="checkbox" data-chg="tr-prev" data-m="' + ym + '"' + (modo ? ' checked' : '') + no + '><span>' + (atado ? 'Lo que ' + nm(deb) + ' debía a ' + nm(cre) + ' de antes, incluido' : 'Incluir <b class="num">' + eur(Math.abs(T.prevNet), 2) + '</b> que ' + nm(deb) + ' debe a ' + nm(cre) + ' de antes') + '</span></label>' +
+    (atado ? '<small class="dim">Para cambiarlo, primero hay que deshacer el ingreso en el ahorro.</small>' : modo && PL ? '<div class="fmo" role="group" aria-label="A dónde va">' + [['ahorro', 'A su ahorro'], ['cuenta', 'A su cuenta']].map(o => '<button type="button" data-act="tr-antes" data-m="' + ym + '" data-v="' + o[0] + '" aria-pressed="' + (modo === o[0]) + '">' + o[1] + '</button>').join('') + '</div>' : '') + '</div>';
 }
 const mesCorto = m => esc(U.monthName(m).replace(/ de \d{4}$/, ''));
 /* ===== fin de mes: una tarjeta con los movimientos entre cuentas y nada más =====
@@ -6206,10 +6261,13 @@ function finMesHechos(st, ym, M) {
   const D = M.steps[2].who || M.b.id, O = D === a ? M.b.id : a; const comp = st.movements.filter(m => m.type === 'transferencia' && m.defer); const nm = id => esc(FF.memberName(st, id));
   const ct = comp.filter(m => m.compT === ym), ch = comp.filter(m => m.compH === ym || (m.compensado === ym && !m.transferido && own(m) === D));
   const put = (k, movs, net, who, to, atado) => { if (movs.length) out.push({ k, ids: movs.map(m => m.id), amount: Math.abs(U.round2(net)), who, to, atado, date: movs.map(m => m.date).sort().pop() }); };
-  const liq = L.filter(m => m.type === 'liquidacion' && m.cubre === ym); const tr = liq.concat(L.filter(m => m.apoyo === ym), liq.length ? L.filter(m => m.type === 'liquidacion' && !m.cubre && /^Lo que quedaba pendiente/.test(m.notes || '')) : []);
+  const liq = L.filter(m => m.type === 'liquidacion' && m.cubre === ym); const tr = liq.concat(L.filter(m => m.apoyo === ym), liq.length ? L.filter(m => m.type === 'liquidacion' && !m.cubre && /^Lo que quedaba pendiente/.test(m.notes || '')) : [], L.filter(m => m.type === 'liquidacion' && m.antesFm === ym && m.antesPaso === 'trans'));
+  const directo = p => L.filter(m => m.type === 'transferencia' && m.antesFm === ym && m.antesPaso === p), dt = directo('trans')[0];
   const nt = U.sum(tr, m => (m.type === 'liquidacion' ? m.fromMember : m.personId) === a ? m.amount : -m.amount) + (O === a ? -1 : 1) * U.sum(ct, m => m.amount);   // > 0: a paga a b
-  put('trans', tr, nt, nt >= 0 ? a : M.b.id, nm(nt >= 0 ? a : M.b.id) + ' → ' + nm(nt >= 0 ? M.b.id : a), ct.length > 0);
-  const ah = L.filter(m => m.type === 'aportacion' && FF.SAV_IDS.includes(m.recurringId)); if (M.steps[1].done && ah.length) put('ahorro', ah, U.sum(ah, m => m.amount), ah[0].personId, nm(ah[0].personId) + ' → ahorro', false);
+  if (dt) put('trans', tr.concat(dt), dt.amount, dt.antesPone, nm(dt.antesPone) + ' → ahorro', ct.length > 0);
+  else put('trans', tr, nt, nt >= 0 ? a : M.b.id, nm(nt >= 0 ? a : M.b.id) + ' → ' + nm(nt >= 0 ? M.b.id : a), ct.length > 0);
+  const da = directo('ahorro'), la = L.filter(m => m.type === 'liquidacion' && m.antesFm === ym && m.antesPaso === 'ahorro'), ah = L.filter(m => m.type === 'aportacion' && FF.SAV_IDS.includes(m.recurringId)).concat(da); const pa = ah.length && (da.length ? da[0].antesPone : ah[0].personId); if ((M.steps[1].done || da.length) && ah.length) put('ahorro', ah.concat(la), U.sum(ah, m => m.amount), pa, nm(pa) + ' → ahorro', false);
+  const conPartes = { trans: dt ? [dt] : [], ahorro: ah }; out.forEach(x => { x.partes = partesAhorro(conPartes[x.k]); });
   const hu = M.steps[2].done ? L.filter(m => m.type === 'aportacion' && (m.recurringId === 'rec_reservas' || m.sobranteDe === U.addMonths(ym, -1))) : []; const nh = U.sum(hu, m => m.amount) - U.sum(ch, m => m.amount);
   if (hu.length) put('hucha', hu, nh, hu[0].personId, nh >= 0 ? nm(hu[0].personId) + ' → hucha' : 'Hucha → ' + nm(hu[0].personId), ch.length > 0);
   return out;
@@ -6220,18 +6278,18 @@ function finMesHTML() {
   if (!listo) return steps.length ? card('<h2>Fin de mes: todavía no hay que mover nada</h2><p class="fs">El ' + U.daysInMonth(prev) + ', cuando ya no haya más gastos, saldrán aquí los movimientos con la cifra buena. Si ese día no podemos, los días siguientes sirve igual.</p>' + (Role.user() ? '' : '<details class="fmd"><summary>Necesito hacerlo antes</summary><p>Faltará lo que sobre de ' + mesCorto(prev) + ': cuando acabe el mes habrá que mover dinero otra vez.</p><button class="btn small" data-act="fm-ya" data-m="' + ym + '">Verlos ya</button></details>')) : '';
   const H0 = finMesHechos(st, ym, M); const me = defaultPayer(); const day = Number(today.slice(8, 10));
   const deshacer = x => puedeMarcar(x.who) && !x.atado && !FF.isClosed(st, ym) ? '<button class="fml" data-act="fm-undo" data-k="' + x.k + '">Deshacer</button>' : '';
-  const hecho = x => '<div class="mv d"><div class="r"><span class="ok" aria-hidden="true">✓</span><div><div class="t">' + x.to + '</div><div class="a num">' + eur(x.amount, 2) + '</div><div class="d2">Marcado el ' + esc(U.dateEs(x.date)) + '</div></div>' + deshacer(x) + '</div></div>';
+  const hecho = x => '<div class="mv d"><div class="r"><span class="ok" aria-hidden="true">✓</span><div><div class="t">' + x.to + '</div><div class="a num">' + eur(x.amount, 2) + '</div><div class="d2">Marcado el ' + esc(U.dateEs(x.date)) + '</div></div>' + deshacer(x) + '</div>' + partesHTML(x.partes) + '</div>';
   if (!steps.length) {   // todo hecho: se dice y desaparece al cerrarse el mes
     if (!H0.length || M.sobExtra || FF.isClosed(st, prev) || (ym === today.slice(0, 7) && day > 10)) return '';
     const w = FF.closeWaits(st, prev, today).filter(x => !(prev === today.slice(0, 7) && /sobrante/.test(x))); const cierre = FF.monthsToClose(st, ym + '-28').includes(prev) ? w.length ? ' Para cerrar ' + mesCorto(prev) + ': ' + esc(w.join(' ')) : ' ' + mesCorto(prev).replace(/^./, c => c.toUpperCase()) + ' se cerrará solo el día ' + FF.autoCloseDay(st) + '.' : '';
     return card('<h2><span class="fmok">✓</span> Fin de mes hecho</h2><p class="fs">No hay que hacer nada más.' + cierre + '</p><details class="fmd" data-valm="fm:hecho"' + (App.valOpen['fm:hecho'] ? ' open' : '') + '><summary>Ver lo que hemos movido</summary><div class="g">' + H0.map(hecho).join('') + '</div></details>');
   }
-  const mv = x => { const k = 'fm:' + x.act, ok = puedeMarcar(x.who); return '<div class="mv"><div class="r"><div><div class="t">' + x.to + '</div><div class="a num">' + eur(x.amount, 2) + '</div><div class="d2">' + x.note + '</div></div>' + (ok ? '<button class="btn primary" data-act="' + x.act + '" aria-label="Hecho: ' + x.to + '">Hecho</button>' : '') + '</div>' + (x.act === 'ms-trans' ? App._fmAntes : '') +
-    '<details class="fmd" data-valm="' + k + '"' + (App.valOpen[k] ? ' open' : '') + '><summary>Ver por qué</summary>' + (x.act === 'ms-hucha' ? [['Lo de cada mes', M.steps[2].reserva], ['Lo que sobró en ' + mesCorto(M.sp.ym), M.steps[2].sobrante], ['Lo que la hucha nos debía', -(App._dp.XD + App._dp.XOh)]].filter(l => Math.abs(l[1]) >= 0.005).map(l => '<p class="fl"><span>' + l[0] + '</span><b class="num">' + (l[1] < 0 ? '−' : '') + eur(Math.abs(l[1]), 2) + '</b></p>').join('') : '<p>' + x.sub + '.</p>') + (x.act === 'ms-ahorro' && M.steps[1].plan.car >= 0.5 && M.steps[1].plan.rem >= 0.5 ? '<p>En el banco es una sola transferencia. Después, de la remunerada pasan a la cartera ' + eur(M.steps[1].plan.car, 0) + '.</p>' : '') + (x.detail || '') + '<button class="fml" data-act="fm-copia" data-a="' + x.amount + '">Copiar importe</button></details></div>'; };
+  const mv = x => { const k = 'fm:' + x.act, ok = puedeMarcar(x.who); return '<div class="mv"><div class="r"><div><div class="t">' + x.to + '</div><div class="a num">' + eur(x.amount, 2) + '</div><div class="d2">' + x.note + '</div></div>' + (ok ? '<button class="btn primary" data-act="' + x.act + '" aria-label="Hecho: ' + x.to + '">Hecho</button>' : '') + '</div>' + partesHTML(x.partes) +
+    '<details class="fmd" data-valm="' + k + '"' + (App.valOpen[k] ? ' open' : '') + '><summary>Ver por qué</summary>' + (x.act === 'ms-hucha' ? [['Lo de cada mes', M.steps[2].reserva], ['Lo que sobró en ' + mesCorto(M.sp.ym), M.steps[2].sobrante], ['Lo que la hucha nos debía', -(App._dp.XD + App._dp.XOh)]].filter(l => Math.abs(l[1]) >= 0.005).map(l => '<p class="fl"><span>' + l[0] + '</span><b class="num">' + (l[1] < 0 ? '−' : '') + eur(Math.abs(l[1]), 2) + '</b></p>').join('') : '<p>' + x.sub + '.</p>') + (x.act === 'ms-ahorro' && !M.steps[1].done && M.steps[1].plan.car >= 0.5 && M.steps[1].plan.rem >= 0.5 ? '<p>En el banco es una sola transferencia. Después, de la remunerada pasan a la cartera ' + eur(M.steps[1].plan.car, 0) + '.</p>' : '') + (x.detail || '') + '<button class="fml" data-act="fm-copia" data-a="' + x.amount + '">Copiar importe</button></details></div>'; };
   const quien = [M.a.id, M.b.id].sort((x, y) => (y === me) - (x === me)); const grupos = quien.map(w => { const l = steps.filter(x => x.who === w); return l.length ? '<div class="fmg"><div class="who">' + (w === me ? 'Te toca a ti' : 'Le toca a ' + nm(w)) + '</div><div class="g">' + l.map(mv).join('') + '</div></div>' : ''; }).join('');
   const faltan = FF.adults(st).filter(p => ((st.incomePlan[ym] || {})[p.id] || {}).amount >= 1 && !st.movements.some(m => m.type === 'ingreso' && m.month === ym && m.personId === p.id)); const cobrado = U.sum(st.movements.filter(m => m.type === 'ingreso' && m.month === ym), m => m.amount);
   const n = steps.length; const antes = M.steps[1].done ? '' : faltan.length ? '<p class="chk mal">Primero hay que apuntar lo que ' + (faltan.length > 1 ? 'han' : 'ha') + ' cobrado ' + faltan.map(p => esc(p.name)).join(' y ') + ' para ' + mesCorto(ym) + ': las cifras pueden cambiar.</p>' : '<p class="chk">✓ Cobros de ' + mesCorto(ym) + ' apuntados: ' + eur(cobrado, 0) + '</p>';
-  return card('<h2>Fin de mes: ' + (H0.length ? (n === 1 ? 'queda 1 movimiento' : 'quedan ' + n + ' movimientos') : n + (n === 1 ? ' movimiento' : ' movimientos')) + '</h2><p class="fs">' + (H0.length ? 'Podemos hacerlo otro día.' : 'Con todos los gastos de ' + mesCorto(prev) + ' apuntados, los hacemos en el banco y los marcamos aquí.') + '</p>' + antes + saldoFinMesHTML(ym, M, faltan) + '<div class="fmgs">' + grupos + '</div>' +
+  return card('<h2>Fin de mes: ' + (H0.length ? (n === 1 ? 'queda 1 movimiento' : 'quedan ' + n + ' movimientos') : n + (n === 1 ? ' movimiento' : ' movimientos')) + '</h2><p class="fs">' + (H0.length ? 'Podemos hacerlo otro día.' : 'Con todos los gastos de ' + mesCorto(prev) + ' apuntados, los hacemos en el banco y los marcamos aquí.') + '</p>' + antes + saldoFinMesHTML(ym, M, faltan) + App._fmAntes + '<div class="fmgs">' + grupos + '</div>' +
     (H0.length ? '<div class="who">Ya está</div><div class="g">' + H0.map(hecho).join('') + '</div>' : '') + (n > 1 && !Role.user() ? '<button class="fml" data-act="ms-all">Marcar los ' + n + ' como hechos</button>' : ''));
 }
 /* ¿le llega el mes a quien pasa el dinero al ahorro y a la hucha? Una cifra al mes, antes de mover nada, y la cuenta de cómo queda. No cambia ningún importe */
@@ -6239,11 +6297,11 @@ function saldoFinMesHTML(ym, M, faltan) {
   const st = App.state, today = U.today(), prev = U.addMonths(ym, -1), who = M.steps[2].who || M.b.id; const a = st.accounts.find(x => x.type === 'corriente' && x.owner === who); if (!a || faltan.some(p => p.id === who)) return '';
   const nm = esc(FF.memberName(st, who)), mes = mesCorto(ym), fin = prev + '-' + U.pad(U.daysInMonth(prev)); const box = (c, h) => '<div class="sl ' + c + '">' + h + '</div>';
   if ((!a.track || (a.track.checked || a.track.date) < (today < fin ? today : fin)) && App._slNo !== ym) return box('', '<label for="sl-in"><b class="t">¿Cuánto hay hoy en la cuenta de ' + nm + '?</b></label><p>Lo que dice el banco' + (M.steps.some(x => x.done) ? ', con lo que ya hayamos movido.' : ', antes de mover nada.') + ' Así sabremos si le llega ' + mes + '.</p><div class="f"><input id="sl-in" inputmode="decimal" autocomplete="off" placeholder="0,00"><button class="btn primary" data-act="sl-ok" data-id="' + a.id + '">Guardar</button></div><button class="fml" data-act="sl-no" data-m="' + ym + '">Ahora no</button>');
-  const e = a.track && FF.ccAfterSteps(st, a, ym, !!App._trPrev); if (!e) return ''; const min = Number(a.track.min) || 0, mal = e.end < -0.5, justo = !mal && e.end < min - 0.5;
+  const e = a.track && FF.ccAfterSteps(st, a, ym, FF.antesDe(st, ym)); if (!e) return ''; const min = Number(a.track.min) || 0, mal = e.end < -0.5, justo = !mal && e.end < min - 0.5;
   const ln = (t, v, c) => '<p class="fl' + (c ? ' tt' : '') + '"><span>' + t + '</span><b class="num">' + (c || t === 'Hay hoy' ? '' : v > 0 ? '+' : '') + eur(v, 0) + '</b></p>', si = (t, v) => Math.abs(v) >= 0.5 ? ln(t, v) : '';
   const cuenta = ln('Hay hoy', e.now) + si(e.trans > 0 ? 'Le pasa ' + esc((who === M.a.id ? M.b : M.a).name) : 'Pasa a ' + esc((who === M.a.id ? M.b : M.a).name), e.trans) + si('Al ahorro y a la hucha', e.ahorro) + ln('Le quedan para ' + mes, e.after, 1) + si('Aún tiene que cobrar', e.entra) + si('Su parte de los gastos de ' + mes, e.gastos) + ln('A final de ' + mes, e.end, 1);
   const otro = who === M.a.id ? M.b : M.a, falta = U.round2(-e.end), k = 'fm:saldo'; let sol = '';
-  if (mal) { const o = st.accounts.find(x => x.type === 'corriente' && x.owner === otro.id && x.track), oe = o && FF.ccAfterSteps(st, o, ym, !!App._trPrev);
+  if (mal) { const o = st.accounts.find(x => x.type === 'corriente' && x.owner === otro.id && x.track), oe = o && FF.ccAfterSteps(st, o, ym, FF.antesDe(st, ym));
     sol = '<p>' + (oe && oe.end - falta < 0 ? 'A ' + esc(otro.name) + ' tampoco le sobra para cubrirlo. Podemos ahorrar menos en ' + mes + ' o usar la hucha.' : '<b>Una solución:</b> después de marcar los movimientos, que ' + esc(otro.name) + ' le pase ' + eur(falta, 0) + ' más. Se apunta en Entre nosotros y cuenta en lo que nos debemos.') + ' Los movimientos de abajo no cambian.</p>'; }
   return box(mal ? 'no' : justo ? 'no' : 'ok', '<b class="t">' + (mal ? 'A ' + nm + ' le faltarían ' + eur(falta, 0) + ' en ' + mes : (justo ? 'A ' + nm + ' le llega ' + mes + ', pero justo' : '✓ A ' + nm + ' le llega ' + mes)) + '</b>' + (mal ? '' : '<p>Después de estos movimientos y de su parte de los gastos, le quedarían <b>' + eur(e.end, 0) + '</b> a final de ' + mes + (justo ? ', por debajo de los ' + eur(min, 0) + ' que quiere guardar' : '') + '.</p>') + sol +
     '<details class="fmd" data-valm="' + k + '"' + (App.valOpen[k] ? ' open' : '') + '><summary>Ver la cuenta</summary>' + cuenta + '</details>' + ccDueHTML(a, e));
@@ -6292,16 +6350,16 @@ A['task-do'] = el => { const ds = { key: el.dataset.key, ym: el.dataset.ym }; A[
 A['comp-o'] = el => { const st = App.state; const ym = FF.prepMonth(); const M = FF.monthStart(st, ym); App.mutate(() => { if (M) { const DP = FF.deferredPlan(st, M); (el.dataset.o === DP.O ? DP.oLoose : DP.dItems).forEach(m => { m.compensado = ym; m.updatedAt = new Date().toISOString(); }); } else FF.markCompensated(st, ym, el.dataset.o); }, 'Apuntado: la hucha ya nos lo ha devuelto.'); };
 function msRun(ks, text) {
   const st = App.state; const ym = App._msYm || FF.prepMonth(); let ids = null;
-  { const M = FF.monthStart(st, ym); const S = { trans: 0, ahorro: 1, hucha: 2 }; ks = M ? ks.filter(k => !M.steps[S[k]].done || (k === 'trans' && !M.T.done.length && (App._msSteps || []).some(x => x.act === 'ms-trans'))) : []; if (!ks.length) { App.render(); return; }
+  { const M = FF.monthStart(st, ym); const S = { trans: 0, ahorro: 1, hucha: 2 }; ks = M ? ks.filter(k => !M.steps[S[k]].done || (k === 'trans' && !M.T.done.length && (App._msSteps || []).some(x => x.act === 'ms-trans')) || (k === 'ahorro' && FF.antesDe(st, ym) === 'ahorro' && (FF.antesPlan(st, M) || {}).extra)) : []; if (!ks.length) { App.render(); return; }
     if (ks.some(k => { const x = (App._msSteps || []).find(y => y.act === 'ms-' + k); return !puedeMarcar(x ? x.who : null); })) { App.toast('Cada uno marca lo suyo.', 'warn'); return; } }
   App.mutate(() => {
-    const T0 = FF.monthTransfer(st, ym, U.today()); const a = []; const run = k => FF.startStep(st, ym, k, U.today(), k === 'trans' && App._trPrev).forEach(m => a.push(m.id));
+    const T0 = FF.monthTransfer(st, ym, U.today()); const a = []; const run = k => FF.startStep(st, ym, k, U.today(), FF.antesDe(st, ym)).forEach(m => a.push(m.id));
     ks.forEach(k => { if (k === 'trans' && ks.length > 1) { const T = FF.monthTransfer(st, ym, U.today()); if (Math.abs(T.pending - T0.pending) >= 0.5) throw new Error('El importe de la transferencia cambia al apuntar lo demás (' + eur(Math.abs(T0.pending), 2) + ' → ' + eur(Math.abs(T.pending), 2) + '). No se ha apuntado nada: márcalos uno a uno.'); } run(k); });
-    if (ks.includes('trans')) App._trPrev = false; ids = a;
+    ids = a;
   }, null);
   if (ids) App.undoToast(text, ids);
 }
-A['ms-trans'] = () => msRun(['trans'], 'Transferencia apuntada.');
+A['ms-trans'] = () => msRun(['trans'], ((App._msSteps || []).find(x => x.act === 'ms-trans') || {}).partes ? 'Ahorro apuntado.' : 'Transferencia apuntada.');
 A['ms-ahorro'] = () => msRun(['ahorro'], 'Ahorro apuntado.');
 A['ms-hucha'] = () => msRun(['hucha'], 'Hucha apuntada.');
 A['ms-all'] = () => { const L = App._msSteps || []; if (!L.length) return; App.confirm('Hecho todo', 'Se apuntan con fecha de hoy: ' + L.map((x, i) => (i ? (i === L.length - 1 ? ' y ' : ', ') : '') + x.short + ' (' + eur(x.amount, 2) + ')').join('') + '.', () => msRun(['ahorro', 'hucha', 'trans'].filter(k => L.some(x => x.act === 'ms-' + k)), 'Movimientos de fin de mes apuntados.')); };
@@ -6391,7 +6449,8 @@ A['cover-open'] = el => {
   document.querySelectorAll('#modal-root input[name=c]').forEach(x => x.addEventListener('change', upd)); const ci = document.querySelector('#modal-root input[name=camt]'); if (ci) ci.addEventListener('input', upd); upd();
 };
 /* la transferencia del mes */
-App._trPrev = false;
+App._trPrev = false;   // solo para mirar en «Entre nosotros» un mes que no es el de la tarjeta «Fin de mes»; en esa, la elección va en los datos (FF.antesDe)
+const antesModo = S => S === FF.prepMonth() && finMesListo(U.today()) ? FF.antesDe(App.state, S) : App._trPrev ? 'cuenta' : null;
 /* los últimos días del mes hay dos transferencias a la vista: la de este mes, si no consta, y la del que empieza, que está en Inicio */
 const notaTransferencia = (S, hecha, v) => hecha || Math.abs(v) < 0.5 || S !== U.today().slice(0, 7) || FF.prepMonth() === S ? '' : '<p class="hint" style="margin:8px 0">Es la de ' + mesCorto(S) + ', que no consta como apuntada. La de ' + mesCorto(FF.prepMonth()) + ' sale en <a href="#/inicio">Inicio</a>, en «Fin de mes».</p>';
 function transferPanelHTML(S) {
@@ -6400,28 +6459,33 @@ function transferPanelHTML(S) {
   const A_ = T.a, B_ = T.b; const nm = id => esc(FF.memberName(st, id));
   const dir = v => Math.abs(v) < 0.5 ? 'en paz' : (v > 0 ? esc(B_.name) + ' → ' + esc(A_.name) : esc(A_.name) + ' → ' + esc(B_.name));
   const rows = T.lines.map(l => '<tr><td>' + esc(l.label) + '</td><td>' + Object.keys(l.paidBy).map(nm).join(' y ') + '</td><td class="r num">' + eur(l.total, 0) + '</td><td class="r num">' + (Math.abs(l.net) < 0.5 ? '—' : eur(Math.abs(l.net), 0) + ' <small class="dim">' + dir(l.net) + '</small>') + '</td></tr>').join('');
-  const isDone = T.done.length > 0;
-  const looseH = !isDone && T.loose && T.loose.length ? '<div class="banner" style="margin:8px 0">Ya hay apuntado un pago entre nosotros: ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + nm(m.fromMember) + ' → ' + nm(m.toMember) + ', ' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es la transferencia de ' + esc(U.monthName(S)) + '</button>').join(' ') + '</div>' : ''; const withPrev = isDone ? 0 : U.round2(T.pending + (App._trPrev ? T.prevNet : 0));
-  const prev = !isDone && Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Incluir lo que nos debemos de antes: ' + eur(Math.abs(T.prevNet), 2) + ' (' + dir(T.prevNet) + '). Si no, se queda acumulado.</label>' : '';
+  const isDone = T.done.length > 0; const comun = S === FF.prepMonth() && finMesListo(U.today()), modo = antesModo(S), PL = comun && !isDone ? FF.antesPlan(st, FF.monthStart(st, S)) : null, alAhorro = modo === 'ahorro' && !!PL;
+  const looseH = !isDone && T.loose && T.loose.length ? '<div class="banner" style="margin:8px 0">Ya hay apuntado un pago entre nosotros: ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + nm(m.fromMember) + ' → ' + nm(m.toMember) + ', ' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es la transferencia de ' + esc(U.monthName(S)) + '</button>').join(' ') + '</div>' : ''; const withPrev = isDone ? 0 : alAhorro && PL.trans ? (PL.trans.pone ? 0 : PL.F === B_.id ? PL.trans.amount : -PL.trans.amount) : U.round2(T.pending + (modo === 'cuenta' ? T.prevNet : 0));
+  const prev = !isDone && comun ? antesHTML(T, S, PL) + (alAhorro ? '<p class="hint">Lo de antes va directo al ahorro. Los movimientos se marcan en <a href="#/inicio">Inicio</a>, en «Fin de mes».</p>' : '') : !isDone && Math.abs(T.prevNet) >= 0.5 ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Incluir lo que nos debemos de antes: ' + eur(Math.abs(T.prevNet), 2) + ' (' + dir(T.prevNet) + '). Si no, se queda acumulado.</label>' : '';
   const done = T.done.length && Math.abs(T.pending) >= 0.5 ? '<p class="hint">' + (Math.abs(T.pending) >= 0.5 ? ' Los importes reales han cambiado: la diferencia de ' + eur(Math.abs(T.pending), 0) + ' (' + dir(T.pending) + ') queda en lo que nos debemos y saldrá como «lo pendiente de antes» en la transferencia del mes que viene.' : '') + '</p>' : '';
-  const big = isDone ? '<div class="v pos">Hecha</div><div class="d">' + (T.done.length ? T.done.map(m => eur(m.amount, 2) + ' de ' + nm(m.fromMember) + ' a ' + nm(m.toMember) + ', el ' + esc(U.dateEs(m.date))).join(' · ') : 'La transferencia de este mes ya está apuntada.') + '</div>' : Math.abs(withPrev) < 0.5 ? '<div class="v pos">En paz</div><div class="d">Este mes no hace falta transferir nada.</div>' : '<div class="v">' + eur(Math.abs(withPrev), 2) + '</div><div class="d">' + dir(withPrev) + '</div>';
+  const big = isDone ? '<div class="v pos">Hecha</div><div class="d">' + (T.done.length ? T.done.map(m => eur(m.amount, 2) + ' de ' + nm(m.fromMember) + ' a ' + nm(m.toMember) + ', el ' + esc(U.dateEs(m.date))).join(' · ') : 'La transferencia de este mes ya está apuntada.') + '</div>' : Math.abs(withPrev) < 0.5 ? '<div class="v pos">' + (alAhorro ? 'Nada entre nosotros' : 'En paz') + '</div><div class="d">' + (alAhorro ? 'Cada uno ingresa lo suyo en la remunerada.' : 'Este mes no hace falta transferir nada.') + '</div>' : '<div class="v">' + eur(Math.abs(withPrev), 2) + '</div><div class="d">' + dir(withPrev) + '</div>';
   if (isMob()) {
     const est = S > cur && !(S === FF.prepMonth() && finMesListo(U.today())); const from = withPrev > 0 ? B_ : A_, to = withPrev > 0 ? A_ : B_; const base_ = isDone ? T.fixedNet : withPrev; const sg = base_ < 0 ? -1 : 1;
     const wl = (t, d, v) => '<div class="whyrow"><span>' + t + '<span>' + d + '</span></span><b class="num">' + (v * sg >= 0 ? '+' : '−') + eur(Math.abs(v), 2) + '</b></div>';
-    const lines = T.lines.slice().sort((x, y) => (y.net * sg > 0) - (x.net * sg > 0)).map(l => wl(esc(l.label), l.k === 'apoyo' ? eur(l.total, 2) : Object.keys(l.paidBy).map(nm).join(' y ') + (Object.keys(l.paidBy).length > 1 ? ' ponen ' : ' pone ') + eur(l.total, 2), l.net)).join('') + (!isDone && App._trPrev && Math.abs(T.prevNet) >= 0.5 ? wl('Lo pendiente de antes', dir(T.prevNet), T.prevNet) : '');
+    const lines = T.lines.slice().sort((x, y) => (y.net * sg > 0) - (x.net * sg > 0)).map(l => wl(esc(l.label), l.k === 'apoyo' ? eur(l.total, 2) : Object.keys(l.paidBy).map(nm).join(' y ') + (Object.keys(l.paidBy).length > 1 ? ' ponen ' : ' pone ') + eur(l.total, 2), l.net)).join('') + (!isDone && modo === 'cuenta' && Math.abs(T.prevNet) >= 0.5 ? wl('Lo pendiente de antes', dir(T.prevNet), T.prevNet) : '');
     const kW = App.valOpen['tr:why'];
-    return '<section class="panel trcard"><div class="k">Transferencia de ' + esc(U.monthName(S)) + '</div>' + (isDone || Math.abs(withPrev) < 0.5 ? '<div class="stmt" style="margin:8px 0 0;border:0"><div style="padding:0">' + big + '</div></div>' : '<div class="trbig t">' + esc(from.name) + ' pasa a ' + esc(to.name) + '</div><div class="trbig n num">' + eur(Math.abs(withPrev), 2) + '</div>' + (est ? '<p class="hint">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '')) + notaTransferencia(S, isDone, withPrev) + looseH + prev + (isDone || Math.abs(withPrev) < 0.5 || est ? '' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') + '</section>' +
+    return '<section class="panel trcard"><div class="k">Transferencia de ' + esc(U.monthName(S)) + '</div>' + (isDone || Math.abs(withPrev) < 0.5 ? '<div class="stmt" style="margin:8px 0 0;border:0"><div style="padding:0">' + big + '</div></div>' : '<div class="trbig t">' + esc(from.name) + ' pasa a ' + esc(to.name) + '</div><div class="trbig n num">' + eur(Math.abs(withPrev), 2) + '</div>' + (est ? '<p class="hint">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '')) + notaTransferencia(S, isDone, withPrev) + looseH + prev + (isDone || Math.abs(withPrev) < 0.5 || est || alAhorro ? '' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') + '</section>' +
       (T.lines.length ? '<section class="panel"><details data-valm="tr:why"' + (kW !== false ? ' open' : '') + '><summary class="phead" style="list-style:none;cursor:pointer"><h2>Por qué esta cantidad</h2><span class="muted" aria-hidden="true">▾</span></summary><div style="margin-top:8px">' + lines + '</div><details><summary class="linkbtn" style="display:inline-block;padding:6px 0 0">Ver el cálculo entero</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar.</p>' + transferDetailHTML(T) + '</details></details></section>' : '');
   }
   return '<section class="panel"><h2>Transferencia de ' + esc(U.monthName(S)) + '</h2><p class="sub">Lo que se pasan cada mes para ajustar alquiler, ahorro y pagos futuros.</p>' +
-    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' + transferDetailHTML(T, !isDone && App._trPrev) + '</details>' + notaTransferencia(S, isDone, withPrev) + looseH + prev + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') +
-    '<div class="row trrow" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 ? (S > cur && !(S === FF.prepMonth() && finMesListo(U.today())) ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
+    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' + transferDetailHTML(T, !isDone && modo === 'cuenta') + '</details>' + notaTransferencia(S, isDone, withPrev) + looseH + prev + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') +
+    '<div class="row trrow" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 && !alAhorro ? (S > cur && !(S === FF.prepMonth() && finMesListo(U.today())) ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
 }
 A['tr-link'] = el => { const st = App.state; const m = st.movements.find(x => x.id === el.dataset.id); if (!m) return; const S = App.ym; App.mutate(() => { FF.updateMovement(st, m.id, { cubre: S, month: S }); }, 'Marcada como la transferencia de ' + U.monthName(S) + '.'); };
-A['tr-prev'] = el => { App._trPrev = !!el.checked; App.render(); };
+A['tr-prev'] = el => { const ym = el.dataset.m; if (!ym) { App._trPrev = !!el.checked; App.render(); return; } const st = App.state, M = FF.monthStart(st, ym); ponerAntes(ym, el.checked ? (M && FF.antesPlan(st, M) ? 'ahorro' : 'cuenta') : null); };
+A['tr-antes'] = el => ponerAntes(el.dataset.m, el.dataset.v);
+function ponerAntes(ym, v) {
+  const M = FF.monthStart(App.state, ym), PL = M && FF.antesPlan(App.state, M); if (!M || M.steps[0].done || (PL && PL.atado)) { App.render(); return; }
+  App.mutate(() => { const o = Object.assign({}, App.state.settings.antesFm); if (v) o[ym] = v; else delete o[ym]; App.state.settings.antesFm = o; }, null);
+}
 A['tr-reg'] = () => {
-  const st = App.state; const S = App.ym; const T = FF.monthTransfer(st, S); const tot = U.round2(T.pending + (App._trPrev ? T.prevNet : 0));
-  App.confirm('Apuntar la transferencia', 'Se apunta un pago entre nosotros de ' + U.eur(Math.abs(tot)) + ' con fecha de hoy. «Lo que nos debemos» queda ajustado.', () => { let ids = []; App.mutate(() => { ids = FF.registerTransfer(st, S, App._trPrev, U.today()).map(m => m.id); App._trPrev = false; }, null); App.undoToast('Transferencia apuntada.', ids); });
+  const st = App.state; const S = App.ym; const T = FF.monthTransfer(st, S); const conA = antesModo(S) === 'cuenta', tot = U.round2(T.pending + (conA ? T.prevNet : 0));
+  App.confirm('Apuntar la transferencia', 'Se apunta un pago entre nosotros de ' + U.eur(Math.abs(tot)) + ' con fecha de hoy. «Lo que nos debemos» queda ajustado.', () => { let ids = []; App.mutate(() => { ids = FF.registerTransfer(st, S, conA, U.today()).map(m => m.id); App._trPrev = false; }, null); App.undoToast('Transferencia apuntada.', ids); });
 };
 function oweRestHTML(S, rb, prov, L, mPays) {   // móvil: lo que se deben aparte de la transferencia del mes
   const R = prov || rb; if (!R || !R.rows.length) return ''; const i = R.rows.findIndex(r => r.ym === S); if (i < 0) return ''; const a = R.a, b = R.b; const cur = U.today().slice(0, 7);
