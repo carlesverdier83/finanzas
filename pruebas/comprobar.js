@@ -77,6 +77,35 @@ prueba('cierre: el botón «Hecho todo» apunta los tres pasos', async () => {
   await p.locator('[data-act=ms-all] >> visible=true').first().click(); await p.locator('#modal-root .btn.primary').click(); await p.waitForTimeout(200);
   euros(await hucha(p), 1490, 'hucha'); cierto(await p.evaluate(() => FF.monthStart(App.state, '2027-04').allDone), 'los tres pasos quedan hechos');
 });
+const pasos = (p, ym = '2027-04') => p.evaluate(ym => App.state.movements.filter(m => m.month === ym && m.type !== 'gasto').map(m => [m.type, m.amount, m.personId]).sort((x, y) => x[1] - y[1]), ym);
+const PASOS = p => p.evaluate(() => { const [a, b] = App.state.members.map(m => m.id); return [['aportacion', 100, b], ['aportacion', 200, b], ['liquidacion', 245, a], ['aportacion', 400, b], ['aportacion', 790, b]]; });
+prueba('fin de mes: antes del último día no hay nada que marcar, y se puede adelantar a propósito', async () => {
+  const { p } = await aparato({ dia: '2027-03-28' }); await ir(p, 'inicio'); cierto(/aún no mováis nada/.test(await p.innerText('.fm')), 'lo dice'); igual(await p.locator('[data-act^=ms-]').count(), 0, 'botones');
+  await p.locator('.fm summary').click(); await p.locator('[data-act=fm-ya]').click(); igual(await p.locator('.fm .btn[data-act^=ms-]').count(), 3, 'botones al adelantarlo');
+});
+prueba('fin de mes: se marca uno a uno, a medias y otro día, con las mismas cifras', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio'); const t = await p.innerText('.fm'); cierto(/3 movimientos/.test(t) && /245,00/.test(t) && /600,00/.test(t) && /890,00/.test(t), 'los tres importes: ' + t);
+  await p.locator('.fm [data-act=ms-trans]').click(); cierto(/quedan 2 movimientos/.test(await p.innerText('.fm')), 'quedan dos');
+  await p.clock.setFixedTime(new Date('2027-04-03T10:00:00+02:00')); await p.evaluate(() => { App.ym = '2027-04'; App.render(); });
+  await p.locator('.fm [data-act=ms-hucha]').click(); await p.locator('.fm [data-act=ms-ahorro]').click(); const f = await p.innerText('.fm'); cierto(/Fin de mes hecho/.test(f) && /Marzo se cerrará solo el día 5/.test(f), 'hecho: ' + f);
+  igual(await pasos(p), await PASOS(p), 'lo apuntado'); euros(await hucha(p), 1490, 'hucha');
+});
+prueba('fin de mes: deshacer y volver a marcar lo deja igual', async () => {
+  const { p } = await aparato({ dia: '2027-04-02' }); await ir(p, 'inicio'); for (const k of ['ms-trans', 'ms-ahorro', 'ms-hucha']) await p.locator('.fm .btn[data-act=' + k + ']').click();
+  for (const k of ['hucha', 'trans', 'ahorro']) { await p.evaluate(k => { document.querySelectorAll('.fm details').forEach(d => { d.open = true; }); document.querySelector('.fm [data-act=fm-undo][data-k=' + k + ']').click(); }, k); await p.locator('#modal-root .btn.primary').click(); await p.waitForTimeout(80);
+    cierto(/queda 1 movimiento/.test(await p.innerText('.fm')), 'vuelve a quedar ' + k); await p.locator('.fm .btn[data-act=ms-' + k + ']').click(); igual(await pasos(p), await PASOS(p), 'tras rehacer ' + k); }
+});
+prueba('fin de mes: cada persona marca lo suyo, y los dos a la vez no lo duplican', async () => {
+  const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }), b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' }); await ir(a.p, 'inicio'); await ir(b.p, 'inicio');
+  cierto(await b.p.evaluate(() => Role.user()), 'Luis entra por la carpeta compartida'); igual(await b.p.locator('.fm .btn[data-act^=ms-]').evaluateAll(l => l.map(x => x.dataset.act)), ['ms-ahorro', 'ms-hucha'], 'botones de Luis'); cierto(/^Te toca a ti/m.test(await b.p.innerText('.fm')), 'lo suyo primero');
+  await b.p.evaluate(() => A['ms-trans']()); igual(await pasos(b.p), [], 'Luis no puede marcar la transferencia de Ana');
+  await a.p.locator('[data-act=ms-all]').click(); await a.p.locator('#modal-root .btn.primary').click(); await b.p.locator('.fm .btn[data-act=ms-hucha]').click(); await b.p.locator('.fm .btn[data-act=ms-ahorro]').click();
+  for (const x of [a, b, a, b]) await alDia(x.p); for (const x of [a, b]) { igual(await pasos(x.p), await PASOS(x.p), 'lo apuntado, una vez'); euros(await hucha(x.p), 1490, 'hucha'); }
+});
+prueba('fin de mes: un gasto apuntado tarde no descuadra nada ni repite la transferencia', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio'); await p.locator('.fm [data-act=ms-trans]').click(); await gasto(p, 'tarde', 40); const t = await p.innerText('.fm'); cierto(/850,00/.test(t), 'la hucha baja lo gastado: ' + t);
+  await p.evaluate(() => A['ms-trans']()); igual(await p.evaluate(() => App.state.movements.filter(m => m.type === 'liquidacion').map(m => m.amount)), [245], 'una transferencia'); await p.locator('.fm [data-act=ms-hucha]').click(); await p.locator('.fm [data-act=ms-ahorro]').click(); euros(await hucha(p), 1450, 'hucha'); cierto(/Fin de mes hecho/.test(await p.innerText('.fm')), 'hecho');
+});
 prueba('cierre: solo se cierra cuando toca y no cambia ninguna cifra', async () => {
   const { p } = await aparato({ nube: OneDrive(), dia: '2027-03-31', hora: '21:00' }); cierto(await p.evaluate(() => { try { FF.closeMonth(U.clone(App.state), '2027-03'); return false; } catch (e) { return true; } }), 'no deja cerrar un mes que no ha acabado');
   for (const k of ['ahorro', 'hucha', 'trans']) await paso(p, k); await p.evaluate(() => App.flush());

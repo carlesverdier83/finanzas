@@ -29,7 +29,7 @@ function preparar() {
 function barra() {
   const P = window.PRUEBA, op = (l, v) => l.map(([x, n]) => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + n + '</option>').join(''), d = document.createElement('div'); d.id = 'barra-prueba';
   d.innerHTML = '<b>App de prueba</b><span>Datos inventados</span><select aria-label="Qué móvil es">' + op([['ana', 'Móvil de Ana'], ['luis', 'Móvil de Luis']], P.quien) + '</select><select aria-label="Qué día es">' +
-    op([['2027-03-24T12:00', '24 de marzo'], ['2027-03-31T21:00', '31 de marzo, noche'], ['2027-04-02T10:00', '2 de abril'], ['2027-04-06T10:00', '6 de abril']], P.dia) + '</select><button type="button">Empezar de nuevo</button>';
+    op([['2027-03-24T12:00', '24 de marzo'], ['2027-03-28T12:00', '28 de marzo'], ['2027-03-31T21:00', '31 de marzo, noche'], ['2027-04-02T10:00', '2 de abril'], ['2027-04-06T10:00', '6 de abril']], P.dia) + '</select><button type="button">Empezar de nuevo</button>';
   document.body.prepend(d); const s = d.querySelectorAll('select'); s[0].onchange = () => P.cambiar('prueba:quien', s[0].value); s[1].onchange = () => P.cambiar('prueba:dia', s[1].value); d.querySelector('button').onclick = P.empezar;
 }
 const CSS = '#barra-prueba{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 14px;background:#ffd84d;color:#2b2200;font-size:14px}#barra-prueba select,#barra-prueba button{font:inherit;color:inherit;background:#fff;border:1px solid #8a6d00;border-radius:8px;padding:6px 8px;width:auto;min-height:36px}.top{box-shadow:inset 0 4px 0 #ffd84d}';
