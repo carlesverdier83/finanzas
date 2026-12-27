@@ -478,6 +478,11 @@ body[data-route=inicio] .hero .btn{background:#fff;color:#154F9C;border-color:#f
 .fmd>summary{cursor:pointer;color:#1B66C4;font-weight:600;font-size:14px;padding:9px 0;list-style:none}.fmd>summary::-webkit-details-marker{display:none}.fmd{font-size:14px;color:var(--ink2)}.fmd p{margin:4px 0 8px}.fmd p.fl{display:flex;justify-content:space-between;gap:12px;margin:3px 0}
 @media (max-width:700px){.fm h2{font-size:19px}}
 @media print{.panel,.tile4{box-shadow:none;border-color:var(--line)}}
+/* 27.7: la barra de arriba acaba donde acaba el contenido; tablas anchas con su propio desplazamiento; botones más fáciles de tocar */
+@media (min-width:901px){.top{padding-left:28px;padding-right:max(28px,calc(100% - 1252px))}}
+@media (min-width:701px) and (max-width:1280px){#view .panel details>.tbl{display:block;overflow-x:auto;max-width:100%}}
+@media (max-width:700px){.top .monthbox .iconbtn{min-height:44px;min-width:34px}#view .btn.small,#view .chipbtn{min-height:38px}#view .linkbtn.qm{padding-top:8px;padding-bottom:8px}}
+@media (max-width:350px){#bnav .bnl{font-size:9.5px;letter-spacing:-.35px}}
 </style>
 </head>
 <body>
@@ -3492,7 +3497,7 @@ A['sync-link'] = () => App.modal({ title: 'Usar una carpeta compartida', body: '
 function syncPanelHTML() {
   const st = Sync.st;
   const why = !Sync.possible() ? '<p class="hint">Solo funciona en la versión publicada en internet (la dirección que empieza por https). Este archivo abierto desde el ordenador guarda solo aquí.</p>' : '';
-  const cidF = Sync.possible() && !window.FF_SYNC_MOCK ? '<label class="field" style="max-width:520px"><span>Identificador de la aplicación (Application ID de Microsoft)</span><input value="' + esc(Sync.cid()) + '" data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label>' : '';
+  const cidF = Sync.possible() && !window.FF_SYNC_MOCK && !Role.user() ? '<label class="field" style="max-width:520px"><span>Identificador de la aplicación (Application ID de Microsoft)</span><input value="' + esc(Sync.cid()) + '" data-chg="sync-cid" placeholder="00000000-0000-0000-0000-000000000000"></label>' : '';
   const stTxt = { off: 'No conectado', nocid: 'Falta el identificador de la aplicación', signedout: 'Sin iniciar sesión', needloc: 'Falta elegir dónde están los datos', idle: 'Conectado', syncing: 'Sincronizando…', ok: 'Al día', offline: 'Sin conexión: se subirá después', error: 'Pendiente: ' + Sync.msg }[st] || st;
   const L = Sync.loc; const where = (Sync.on() || st === 'needloc') && !window.FF_SYNC_MOCK ? '<div class="panel" style="margin-top:10px"><h3 style="margin:0 0 6px">Dónde están los datos</h3>' + (L ? '<p>' + (L.owner ? 'En la carpeta «' + esc(L.name) + '» de tu OneDrive.' + (L.webUrl ? ' Para que la otra persona también la use, <a href="' + esc(L.webUrl) + '" target="_blank" rel="noopener">ábrela en OneDrive</a> → Compartir → con su correo y «Puede editar», y mándale el enlace.' : '') : 'En la carpeta compartida «' + esc(L.name) + '»' + (L.sharedBy ? ' de ' + esc(L.sharedBy) : '') + '.') + '</p>' : '<p>Aún no está elegido. Si los datos los tiene la otra persona, pega el enlace de la carpeta que te ha compartido.</p>') +
     '<div class="row"><button class="btn small" data-act="sync-link">Usar una carpeta compartida (pegar enlace)</button>' + (!L || !L.owner ? '<button class="btn small" data-act="sync-own">Usar mi OneDrive</button>' : '') + '</div></div>' : '';
@@ -3570,8 +3575,16 @@ App.defaultMonth = function () {
   if (md.includes(today) || FF.hasBudget(st, today)) return today;
   return md.length ? md[md.length - 1] : today;
 };
+/* el mes que se está mirando se recuerda solo durante el día: al día siguiente la app vuelve al mes en curso */
+App.guardaMes = () => { try { localStorage.setItem('ff.ym', App.ym); localStorage.setItem('ff.ymDia', U.today()); } catch (e) { } };
+App.mesInicial = () => { App._dia = U.today(); try { const m = localStorage.getItem('ff.ym'); if (m && U.isYm(m) && localStorage.getItem('ff.ymDia') === App._dia) return m; } catch (e) { } return App.defaultMonth(); };
+/* la app se queda abierta de un día para otro: mes en curso y fecha de hoy. Si hay un gasto a medio escribir no se toca su fecha, pero deja de llamarse «Hoy» */
+App.nuevoDia = () => {
+  const hoy = U.today(); if (!App.state || !App.ym || !App._dia || App._dia === hoy) return; App._dia = hoy; App.ym = App.defaultMonth();
+  if (Sync.editing()) { Sync.pendingRender = true; const d = $('form.quick [name=date]'); if (d) A['q-date-change'](d); } else App.render();
+};
 App.setMonth = function (ym) {
-  App.ym = ym; try { localStorage.setItem('ff.ym', ym); } catch (e) { }
+  App.ym = ym; App.guardaMes();
   if (App.rep) App.rep = { from: null, to: null };      // los informes siguen al mes elegido
   if (App.annual) App.annual.year = null;               // el año se recalcula desde el mes
   App.render();
@@ -5162,13 +5175,13 @@ function budgetNowHTML(st, ym) {   // mes en curso: previsto, hecho y lo que que
     '</tbody></table>' + (isMob() ? sumaTab : '') + '</div><div class="hline ' + (sp >= 0.5 || can >= -0.5 ? 'ok' : SM.tone) + '">' + head + (sp >= 0.5 || can >= -0.5 ? (sp >= 0.5 && MS.extra < 5 ? leftGoes(MS) : '') + (sp >= 0.5 && MS.fin < -0.5 ? ' Si los gastamos, el mes acaba en <b>' + signed(MS.fin) + '</b>, sin tocar la hucha.' : '') : SM.msg) + '</div>' + (notes.length ? '<details class="hint" style="margin:8px 0 0"><summary class="linkbtn" style="display:inline-block">Ver detalle</summary>' + notes.join(' · ').replace(/^./, c => c.toUpperCase()) + '.</details>' : '') + '</details></section>' + tiles;
 }
 function budgetAccountHTML(rows, s, ym, closed) {
-  { const cur = U.today().slice(0, 7); const lastNight = ym === cur && Number(U.today().slice(8, 10)) === U.daysInMonth(cur); if (ym === cur && !closed && !lastNight) return budgetNowHTML(st0(), ym); }
-  const st = st0(); const O = FF.monthOutlook(st, ym, U.today()); const B = Object.assign({ paraDania: 0, deudas: 0 }, O.base), F = Object.assign({ deudas: 0 }, O.acabar), D = Object.assign({}, O.dif, { deudas: U.round2((F.deudas || 0) - (B.deudas || 0)) }), com = FF.commitments(st, ym);
+  const cur0 = U.today().slice(0, 7), lastNight = ym === cur0 && Number(U.today().slice(8, 10)) === U.daysInMonth(cur0); if (ym === cur0 && !closed && !lastNight) return budgetNowHTML(st0(), ym);
+  const st = st0(); const hoyP = lastNight ? U.addMonths(ym, 1) + '-01' : U.today();   /* el último día, cifra real, como en Inicio */ const O = FF.monthOutlook(st, ym, hoyP); const B = Object.assign({ paraDania: 0, deudas: 0 }, O.base), F = Object.assign({ deudas: 0 }, O.acabar), D = Object.assign({}, O.dif, { deudas: U.round2((F.deudas || 0) - (B.deudas || 0)) }), com = FF.commitments(st, ym);
   const finLabel = O.when === 'pasado' ? 'Cómo acabó' : 'Cómo va a acabar', baseLabel = O.inicial ? 'Al empezar el mes' : 'Previsto';
   const future = O.when === 'futuro';
   const dcell = (d, sign) => { const e = d * sign; return '<td class="r num ' + (Math.abs(d) < 0.5 ? 'dim' : (e > 0 ? 'pos' : 'ocre')) + '">' + (Math.abs(d) < 0.5 ? '—' : (d > 0 ? '+' : '−') + eur(Math.abs(d), 0)) + '</td>'; };
   const row = (op, label, k, sign, extra) => '<tr><td class="op">' + op + '</td><td>' + label + (extra || '') + '</td><td class="r num">' + eur(B[k], 0) + '</td>' + (future ? '' : '<td class="r num"><b>' + eur(F[k], 0) + '</b></td>' + dcell(D[k], sign)) + '</tr>';
-  const RR = FF.budgetRows(st, ym, U.today()); const ordR = RR.filter(r => r.nature !== 'provisionable' && r.subId !== '_sin' && !(FF.sub(st, r.subId) || {}).debt);   /* las deudas personales van en su propia línea */ const iniS = O.inicial && O.inicial.subs; const CI = RR.comp;
+  const RR = FF.budgetRows(st, ym, hoyP); const ordR = RR.filter(r => r.nature !== 'provisionable' && r.subId !== '_sin' && !(FF.sub(st, r.subId) || {}).debt);   /* las deudas personales van en su propia línea */ const iniS = O.inicial && O.inicial.subs; const CI = RR.comp;
   const kindRows = () => { const kb = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => iniS && iniS[r.subId] != null ? Number(iniS[r.subId]) : r.current)); const kf = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => r.forecast));
     const ks = Object.keys(FF.KINDS); const pb = U.round2(B.gastos - U.sum(ks, kb)), pf = U.round2(F.gastos - U.sum(ks, kf));
     const r2 = (label, b, f, k) => '<tr><td class="op">−</td><td>' + (k ? '<button type="button" class="linkbtn" data-act="bud-scroll" data-k="' + k + '">' + label + '</button>' : label) + '</td><td class="r num">' + eur(b, 0) + '</td>' + (future ? '' : '<td class="r num"><b>' + eur(f, 0) + '</b></td>' + dcell(U.round2(f - b), -1)) + '</tr>';
@@ -5180,7 +5193,8 @@ function budgetAccountHTML(rows, s, ym, closed) {
   const head = '<thead><tr><th></th><th></th><th class="r">' + baseLabel + '</th>' + (future ? '' : '<th class="r">' + finLabel + '</th><th class="r">Diferencia</th>') + '</tr></thead>';
   const v = future ? B.libre : F.libre;
   let msg;
-  if (v < -0.5) msg = '<div class="banner bad"><b>' + (O.when === 'pasado' ? 'Este mes faltaron ' : 'Este mes faltan ') + eur(-v, 0) + ':</b> gastamos y ahorramos más de lo que entra.' + (O.when === 'pasado' ? '' : ' Se puede bajar el ahorro, ajustar algún gasto o revisar los ingresos previstos.') + (closed ? '' : '<div class="row"><button class="btn small" data-act="sav-edit" data-m="' + ym + '">Cambiar el ahorro de este mes</button></div>') + '</div>';
+  if (v < -0.5 && O.when === 'pasado' && ym >= (st.settings.provReservesFrom || '2026-12')) msg = '<p class="hint">Este mes faltaron <b>' + eur(-v, 0) + '</b>: lo hemos adelantado nosotros, sin usar la hucha.</p>';
+  else if (v < -0.5) msg = '<div class="banner bad"><b>' + (O.when === 'pasado' ? 'Este mes faltaron ' : 'Este mes faltan ') + eur(-v, 0) + ':</b> gastamos y ahorramos más de lo que entra.' + (O.when === 'pasado' ? '' : ' Se puede bajar el ahorro, ajustar algún gasto o revisar los ingresos previstos.') + (closed ? '' : '<div class="row"><button class="btn small" data-act="sav-edit" data-m="' + ym + '">Cambiar el ahorro de este mes</button></div>') + '</div>';
   else msg = '<p class="hint">' + (future ? 'Si todo va como lo previsto, este mes sobran <b>' + eur(v, 0) + '</b>.' : (O.when === 'pasado' ? 'Este mes sobraron <b>' + eur(v, 0) + '</b>.' : 'Si el mes sigue así, sobrarán <b>' + eur(v, 0) + '</b>.')) + '</p>';
   let why = '';
   if (!future && Math.abs(D.libre) >= 5) why = '<p class="hint">' + (O.inicial ? 'Al empezar el mes iban a quedar ' : 'Con el presupuesto iban a quedar ') + '<b>' + eur(B.libre, 0) + '</b>; ' + (O.when === 'pasado' ? 'quedaron' : 'ahora calculamos') + ' <b>' + eur(F.libre, 0) + '</b> (' + eur(Math.abs(D.libre), 0) + (D.libre > 0 ? ' más' : ' menos') + ').' + (O.causas.length ? ' Lo que más ha cambiado: ' + O.causas.map(c => esc(c.name) + ' <span class="' + (c.effect > 0 ? 'pos' : 'neg') + '">' + (c.change > 0 ? '+' : '−') + eur(Math.abs(c.change), 0) + '</span>').join(', ') + '.' : '') + '</p>';
@@ -5355,7 +5369,7 @@ App.rep = { from: null, to: null };
 function reportData() {
   const st = App.state, today = U.today(); const first = FF.monthsWithData(st)[0] || App.ym;
   const to = App.rep.to || (App.ym > today.slice(0, 7) ? today.slice(0, 7) : App.ym); const from = App.rep.from || (first > U.addMonths(to, -5) ? first : U.addMonths(to, -5));
-  const months = U.monthRange(from, to); const sums = months.map(m => FF.monthSummary(st, m));
+  const months = U.monthRange(from, to); const sums = months.map(m => { const s = FF.monthSummary(st, m); if (s.cuadre == null) return s; const F = FF.monthOutlook(st, m, U.addMonths(m, 1) + '-01').acabar; return Object.assign({}, s, { excedente: F.libre, deudas: F.deudas || 0 }); });   /* lo que sobra, la misma cifra que en Inicio y en el cierre */
   return { from, to, months, sums };
 }
 V.informes = () => {
@@ -5384,7 +5398,7 @@ V.informes = () => {
     '<section class="panel"><div class="row"><label class="row">Desde <input type="month" value="' + from + '" data-chg="rep-from" style="width:auto"></label><label class="row">Hasta <input type="month" value="' + to + '" data-chg="rep-to" style="width:auto"></label></div></section>',
     '<div class="split"><section class="panel"><h2>Conclusiones</h2><ul style="margin:6px 0 0;padding-left:18px">' + concl.map(c => '<li style="margin-bottom:6px">' + esc(c) + '</li>').join('') + '</ul></section><section class="panel"><h2>Alertas</h2>' + alertListHTML(alerts, 6) + '</section></div>',
     '<section class="panel"><h2>Ingresos, gastos y ahorro</h2>' + Charts.groupedBars(months.map(m => U.monthShort(m) + ' ' + m.slice(2, 4)), [{ name: 'Ingresos', color: '#257DE0', values: sums.map(x => x.ingresos) }, { name: 'Gastos', color: '#F47230', values: sums.map(x => x.normalizado) }, { name: 'Ahorro', color: '#00A383', values: sums.map(x => x.ahorro) }], { label: 'Ingresos, gastos y ahorro' }),
-    '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Mes</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">A la hucha</th><th class="r">Ahorro</th><th class="r">% ahorro</th><th class="r">Lo que sobra</th></tr></thead><tbody>' + sums.map(x => '<tr><td>' + esc(U.monthLabel(x.ym)) + (x.closed ? ' <span class="chip lock">terminado</span>' : '') + '</td><td class="r num">' + eur(x.ingresos) + '</td><td class="r num">' + eur(x.normalizado) + '</td><td class="r num">' + eur(x.reservas) + '</td><td class="r num">' + eur(x.ahorro) + '</td><td class="r num">' + (x.ahorroPct != null ? U.pct(x.ahorroPct, 1) : '—') + '</td><td class="r">' + H.diff(x.excedente) + '</td></tr>').join('') + '<tr class="tot"><td>Total</td><td class="r num">' + eur(totalIng) + '</td><td class="r num">' + eur(totalNorm) + '</td><td class="r num">' + eur(U.sum(sums, x => x.reservas)) + '</td><td class="r num">' + eur(totalSav) + '</td><td class="r num">' + (totalIng ? U.pct(totalSav / totalIng, 1) : '—') + '</td><td class="r">' + H.diff(exc) + '</td></tr></tbody></table></div></section>',
+    '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Mes</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">A la hucha</th><th class="r">Ahorro</th><th class="r">% ahorro</th>' + (sums.some(x => x.deudas >= 0.5) ? '<th class="r">Deudas personales</th>' : '') + '<th class="r">Lo que sobra</th></tr></thead><tbody>' + sums.map(x => '<tr><td>' + esc(U.monthLabel(x.ym)) + (x.closed ? ' <span class="chip lock">terminado</span>' : '') + '</td><td class="r num">' + eur(x.ingresos) + '</td><td class="r num">' + eur(x.normalizado) + '</td><td class="r num">' + eur(x.reservas) + '</td><td class="r num">' + eur(x.ahorro) + '</td><td class="r num">' + (x.ahorroPct != null ? U.pct(x.ahorroPct, 1) : '—') + '</td>' + (sums.some(y => y.deudas >= 0.5) ? '<td class="r num">' + eur(x.deudas || 0) + '</td>' : '') + '<td class="r">' + H.diff(x.excedente) + '</td></tr>').join('') + '<tr class="tot"><td>Total</td><td class="r num">' + eur(totalIng) + '</td><td class="r num">' + eur(totalNorm) + '</td><td class="r num">' + eur(U.sum(sums, x => x.reservas)) + '</td><td class="r num">' + eur(totalSav) + '</td><td class="r num">' + (totalIng ? U.pct(totalSav / totalIng, 1) : '—') + '</td>' + (sums.some(x => x.deudas >= 0.5) ? '<td class="r num">' + eur(U.sum(sums, x => x.deudas || 0)) + '</td>' : '') + '<td class="r">' + H.diff(exc) + '</td></tr></tbody></table></div></section>',
     (() => { const S = FF.structure(st, from, to); const T = S.total || 0; return '<section class="panel"><h2>En qué se va el dinero</h2><p class="sub">Del periodo, según lo que es cada gasto.</p><div class="blocks">' + Object.keys(FF.BLOCKS).map(k => '<div class="blk" style="--c:' + FF.BLOCK_COLORS[k] + '"><div class="k">' + esc(FF.BLOCKS[k]) + '</div><div class="v">' + eur(S.byBlock[k] || 0, 0) + '</div><div class="d">' + (T ? U.pct((S.byBlock[k] || 0) / T, 0) + ' del gasto' : '—') + '</div></div>').join('') + '</div><p class="hint">Básico: no se puede dejar de pagar. Ajustable: se puede gastar más o menos. Capricho: se puede dejar sin problema.</p></section>'; })(),
     '<div class="grid2" style="margin-bottom:18px"><section class="panel"><h2>Gasto por categoría</h2><p class="sub">Real frente a presupuesto del periodo.</p>' + (catRows.length ? Charts.hbars(catRows) : '<p class="muted">Sin datos.</p>') + '</section>',
     '<section class="panel"><h2>Gasto por persona</h2><p class="sub">Quién ha pagado, antes de devolverse nada.</p><div class="tscroll"><table class="tbl compact"><tbody>' + Object.keys(per).map(k => '<tr><td>' + H.who(k) + '</td><td class="r num">' + eur(per[k]) + '</td><td class="r dim">' + U.pct(per[k] / Math.max(1, U.sum(Object.values(per)))) + '</td></tr>').join('') + '</tbody></table></div>',
@@ -5400,7 +5414,7 @@ V.informes = () => {
     const nm = x => manyY || x.ym.slice(0, 4) !== cur.slice(0, 4) ? U.monthLabel(x.ym) : U.monthLabel(x.ym).replace(/ \d{4}$/, '');
     const mrow = x => { const g = U.round2(x.normalizado - x.reservas), e = U.round2(x.excedente); const seg = (v, c) => v > 0.5 ? '<i style="width:' + w(v) + ';background:' + c + '"></i>' : ''; const word = e >= -0.5 ? (x.ym >= cur ? 'Sobran ' : 'Sobraron ') : (x.ym >= cur ? 'Faltan ' : 'Faltaron ');
       return '<details class="mrow" data-valm="mes:' + x.ym + '"' + (App.valOpen['mes:' + x.ym] ? ' open' : '') + '><summary><span><b>' + esc(nm(x)) + '</b> <span class="muted">' + (x.closed ? 'terminado' : x.ym === cur ? 'en marcha' : '') + '</span></span><b class="num ' + (e >= -0.5 ? 'pos' : 'neg') + '">' + word + eur(Math.abs(e) < 0.5 ? 0 : Math.abs(e), 0) + '</b><span class="go" aria-hidden="true">›</span><span class="mbar">' + seg(g, C.g) + seg(x.reservas, C.h) + seg(x.ahorro, C.a) + seg(e, C.s) + (e < -0.5 ? '<u style="left:' + w(x.ingresos) + '"></u>' : '') + '</span></summary>' +
-        '<div class="mkv"><span>Entró</span><b class="num">' + eur(x.ingresos, 0) + '</b><span>Gastos</span><b class="num">' + eur(g, 0) + '</b><span>A la hucha</span><b class="num">' + eur(x.reservas, 0) + '</b><span>Ahorro' + (x.ahorroPct != null ? ' <span class="muted">(' + U.pct(x.ahorroPct, 0) + ' de lo que entró)</span>' : '') + '</span><b class="num">' + eur(x.ahorro, 0) + '</b><button class="linkbtn" style="text-align:left;padding:6px 0" data-act="ver-apuntes" data-m="' + x.ym + '">Ver los apuntes del mes</button></div></details>'; };
+        '<div class="mkv"><span>Entró</span><b class="num">' + eur(x.ingresos, 0) + '</b><span>Gastos</span><b class="num">' + eur(g, 0) + '</b><span>A la hucha</span><b class="num">' + eur(x.reservas, 0) + '</b><span>Ahorro' + (x.ahorroPct != null ? ' <span class="muted">(' + U.pct(x.ahorroPct, 0) + ' de lo que entró)</span>' : '') + '</span><b class="num">' + eur(x.ahorro, 0) + '</b>' + (x.deudas >= 0.5 ? '<span>Deudas personales</span><b class="num">' + eur(x.deudas, 0) + '</b>' : '') + '<button class="linkbtn" style="text-align:left;padding:6px 0" data-act="ver-apuntes" data-m="' + x.ym + '">Ver los apuntes del mes</button></div></details>'; };
     return '<h1 class="vh">Meses pasados</h1><section class="panel" style="position:relative"><h2>A dónde fue el dinero</h2><details class="rango" data-valm="inf:rango"' + (App.valOpen['inf:rango'] ? ' open' : '') + '><summary>' + esc(sh(from) + ' a ' + sh(to)) + '</summary><div class="row" style="margin:8px 0"><label class="row">Desde <input type="month" value="' + from + '" data-chg="rep-from" style="width:auto"></label><label class="row">Hasta <input type="month" value="' + to + '" data-chg="rep-to" style="width:auto"></label></div></details>' +
       '<div class="mleg">' + [['Gastos', C.g], ['Hucha', C.h], ['Ahorro', C.a], ['Sobra', C.s]].map(x => '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>').join('') + '</div>' + (S.length ? S.map(mrow).join('') : '<p class="muted">No hay nada apuntado en estos meses.</p>') + '</section>' +
       '<section class="panel"><h2>En qué se gastó</h2><p class="sub">Todo el periodo. La raya negra es el presupuesto.</p>' + (catRows.length ? Charts.hbars(catRows) : '<p class="muted">Sin datos.</p>') + '</section>' + moreDetails('inf:mas', 'Más datos del periodo', PT[2] + PT[5] + '<div class="grid2">' + PT[7] + PT[8] + PT[9] + PT[10] + PT[11] + PT[12] + '<p class="row"><button class="btn" data-act="rep-export">Descargar en Excel</button></p>');
@@ -5412,7 +5426,7 @@ A['rep-to'] = el => { if (el.value) { App.rep.to = el.value; App.render(); } };
 A['rep-export'] = () => {
   if (typeof XLSX === 'undefined') { App.toast('La librería de Excel no está disponible.', 'bad'); return; }
   const st = App.state; const D = reportData(); const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mes', 'Ingresos', 'Gastos', 'En la hucha', 'Ahorro', '% ahorro', 'Lo que sobra', 'Mes terminado']].concat(D.sums.map(x => [x.ym, U.round2(x.ingresos), U.round2(x.normalizado), U.round2(x.reservas), U.round2(x.ahorro), x.ahorroPct != null ? U.round2(x.ahorroPct * 100) : '', U.round2(x.excedente), x.closed ? 'Sí' : 'No']))), 'Resumen mensual');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mes', 'Ingresos', 'Gastos', 'En la hucha', 'Ahorro', '% ahorro', 'Deudas personales', 'Lo que sobra', 'Mes terminado']].concat(D.sums.map(x => [x.ym, U.round2(x.ingresos), U.round2(x.normalizado), U.round2(x.reservas), U.round2(x.ahorro), x.ahorroPct != null ? U.round2(x.ahorroPct * 100) : '', U.round2(x.deudas || 0), U.round2(x.excedente), x.closed ? 'Sí' : 'No']))), 'Resumen mensual');
   const cats = FF.spendByCategoryRange(st, D.from, D.to);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Grupo', 'Gasto real del periodo']].concat(st.categories.map(c => [c.name, U.round2(cats[c.id] || 0)]))), 'Por categoría');
   const per = FF.spendByPerson(st, D.from, D.to);
@@ -5539,7 +5553,7 @@ A['imp-undo'] = el => App.confirm('Deshacer la importación', 'Se eliminarán lo
 V.ajustes = () => {
   if (Role.user()) return H.pageHead('Ajustes', 'Tu perfil: puedes consultarlo todo, apuntar y cambiar o borrar tus apuntes. La configuración la cambia ' + esc(Role.owner()) + '.') + syncPanelHTML();
   const st = App.state, S = st.settings;
-  const members = st.members.map(m => '<tr><td><input type="text" value="' + esc(m.name) + '" data-chg="mem-name" data-id="' + m.id + '" aria-label="Nombre"></td><td>' + { adulto: 'Adulto (paga y cobra)', dependiente: 'Dependiente', mascota: 'Mascota' }[m.kind] + '</td><td><input type="color" value="' + m.color + '" data-chg="mem-color" data-id="' + m.id + '" style="width:48px;padding:2px" aria-label="Color"></td></tr>').join('');
+  const members = st.members.map(m => '<tr><td><input type="text" value="' + esc(m.name) + '" data-chg="mem-name" data-id="' + m.id + '" aria-label="Nombre"></td><td>' + ({ adulto: 'Adulto (paga y cobra)', dependiente: 'Dependiente', mascota: 'Mascota', hijo: 'Hijo o hija' }[m.kind] || 'Dependiente') + '</td><td><input type="color" value="' + m.color + '" data-chg="mem-color" data-id="' + m.id + '" style="width:48px;padding:2px" aria-label="Color"></td></tr>').join('');
   const catRows = st.categories.map(c => '<tr class="cat"><td colspan="3"><input type="text" value="' + esc(c.name) + '" data-chg="cat-name" data-id="' + c.id + '" style="font-weight:600;max-width:340px" aria-label="Nombre de categoría"></td><td colspan="3" class="r"><button class="btn small" data-act="sub-add" data-cat="' + c.id + '">Añadir tipo de gasto</button> <button class="btn small danger" data-act="cat-del" data-id="' + c.id + '">Eliminar</button></td></tr>' +
     st.subs.filter(s => s.catId === c.id).map(s => '<tr class="sub"><td><input type="text" value="' + esc(s.name) + '" data-chg="sub-name" data-id="' + s.id + '" aria-label="Nombre del tipo de gasto"></td><td class="c"><input type="checkbox" ' + (s.liquidable ? 'checked' : '') + ' data-chg="sub-flag" data-k="liquidable" data-id="' + s.id + '" aria-label="Se reparte a medias"></td><td class="c"><input type="checkbox" ' + (s.advance ? 'checked' : '') + ' data-chg="sub-flag" data-k="advance" data-id="' + s.id + '" aria-label="Se paga a final del mes anterior"></td><td><select data-chg="sub-nature" data-id="' + s.id + '" aria-label="Tipo">' + H.options([['ordinaria', 'Ordinaria'], ['provisionable', 'Es un pago futuro']], s.nature) + '</select></td><td>' + (s.nature === 'provisionable' ? '<span class="muted">Pago futuro</span>' : '<select data-chg="sub-kind" data-id="' + s.id + '" aria-label="Clase">' + H.options(Object.entries(FF.KINDS), FF.kindOf(s)) + '</select>') + '</td><td><select data-chg="sub-need" data-id="' + s.id + '" aria-label="Qué es">' + H.options(Object.entries(FF.NEEDS), FF.needOf(st, s)) + '</select></td><td class="c"><input type="checkbox" ' + (FF.isRecibo(st, s.id) ? 'checked' : '') + ' data-chg="sub-track" data-id="' + s.id + '" aria-label="Recibo cada 2 meses"></td><td class="c"><input type="checkbox" ' + (s.active ? 'checked' : '') + ' data-chg="sub-flag" data-k="active" data-id="' + s.id + '" aria-label="Activa"></td></tr>').join('')).join('');
   const closed = st.closed.slice().reverse();
@@ -5836,8 +5850,8 @@ V.anual = () => {
     '<div class="grid2" style="margin-bottom:18px"><section class="panel"><h2>Ahorro del año</h2><div class="facts"><div><div class="k">Previsto</div><div class="v">' + eur(U.sum(goal), 0) + '</div></div><div><div class="k">Real hasta hoy</div><div class="v">' + eur(U.sum(savR.filter((x, i) => ms[i] <= cur)), 0) + '</div></div><div><div class="k">Lo que sobra (previsto)</div><div class="v ' + H.tone(U.sum(exc)) + '">' + eur(U.sum(exc), 0) + '</div></div></div><p class="hint">Si lo que sobra sale negativo, el presupuesto más el ahorro objetivo superan los ingresos previstos.</p></section>' +
     '<section class="panel presion"><h2>Meses con más presión</h2><p class="sub">Presupuesto más ahorro, como parte de los ingresos previstos.</p>' + (pres.length ? '<div class="hbars">' + pres.map(x => '<div class="hbar"><div class="hl"><span>' + esc(U.monthLabel(x.ym)) + '</span><span class="num">' + U.pct(x.p) + ' <em>de los ingresos</em></span></div><div class="track"><i class="fill ' + (x.p > 1 ? 'over' : '') + '" style="width:' + Math.min(100, x.p * 100).toFixed(1) + '%;background:' + (x.p > 1 ? '' : '#D98A00') + '"></i></div></div>').join('') + '</div>' : '<p class="muted">Añade ingresos previstos para calcularlo.</p>') + '</section></div>' + cmpHTML;
 };
-A['ver-apuntes'] = el => { App.ym = el.dataset.m; try { localStorage.setItem('ff.ym', App.ym); } catch (e) { } App.go('movimientos'); };
-A['go-month'] = el => { App.ym = el.dataset.m; try { localStorage.setItem('ff.ym', App.ym); } catch (e) { } App.go('presupuesto'); };
+A['ver-apuntes'] = el => { App.ym = el.dataset.m; App.guardaMes(); App.go('movimientos'); };
+A['go-month'] = el => { App.ym = el.dataset.m; App.guardaMes(); App.go('presupuesto'); };
 
 /* ---------- provisiones ---------- */
 function provCardHTML(x, compact) {
@@ -6139,7 +6153,7 @@ function transferDetailHTML(T) {
 /* ===== el dinero del día 1: lo que hay que mover a principio de mes ===== */
 /* los pasos de principio de mes, como cosas por hacer en Inicio (solo las que faltan) */
 function monthStartItems(viewYm) {
-  const st = App.state; App._msSteps = []; App._fm = null; const cur = U.today().slice(0, 7); const ym = FF.prepMonth(); if (viewYm !== cur && viewYm !== ym) return []; App._msYm = ym; const M = FF.monthStart(st, ym); if (!M) return [];
+  const st = App.state; App._msSteps = []; App._fm = null; const cur = U.today().slice(0, 7); const ym = FF.prepMonth(); if (viewYm !== cur && viewYm !== ym && !(viewYm === U.addMonths(ym, -1) && !FF.isClosed(st, viewYm))) return []; App._msYm = ym; const M = FF.monthStart(st, ym); if (!M) return [];
   const nm = id => esc(FF.memberName(st, id)); const [s1, s2, s3] = M.steps; const T = M.T; const out = [];
   const when = ym !== cur ? ' · cuenta en ' + esc(U.monthName(ym)) : '';
   const DP = FF.deferredPlan(st, M); const D = DP.D, O = DP.O, XD = DP.XD, XO = DP.XOt; App._dp = DP;
@@ -6368,6 +6382,8 @@ A['cover-open'] = el => {
 };
 /* la transferencia del mes */
 App._trPrev = false;
+/* los últimos días del mes hay dos transferencias a la vista: la de este mes, si no consta, y la del que empieza, que está en Inicio */
+const notaTransferencia = (S, hecha, v) => hecha || Math.abs(v) < 0.5 || S !== U.today().slice(0, 7) || FF.prepMonth() === S ? '' : '<p class="hint" style="margin:8px 0">Es la de ' + mesCorto(S) + ', que no consta como apuntada. La de ' + mesCorto(FF.prepMonth()) + ' sale en <a href="#/inicio">Inicio</a>, en «Fin de mes».</p>';
 function transferPanelHTML(S) {
   const st = App.state; const cur = U.today().slice(0, 7); if (S < cur || FF.isClosed(st, S)) return '';
   const T = FF.monthTransfer(st, S); if (!T || (st.settings.balanceFrom && S < st.settings.balanceFrom)) return '';
@@ -6384,11 +6400,11 @@ function transferPanelHTML(S) {
     const wl = (t, d, v) => '<div class="whyrow"><span>' + t + '<span>' + d + '</span></span><b class="num">' + (v * sg >= 0 ? '+' : '−') + eur(Math.abs(v), 2) + '</b></div>';
     const lines = T.lines.slice().sort((x, y) => (y.net * sg > 0) - (x.net * sg > 0)).map(l => wl(esc(l.label), l.k === 'apoyo' ? eur(l.total, 2) : Object.keys(l.paidBy).map(nm).join(' y ') + (Object.keys(l.paidBy).length > 1 ? ' ponen ' : ' pone ') + eur(l.total, 2), l.net)).join('') + (!isDone && App._trPrev && Math.abs(T.prevNet) >= 0.5 ? wl('Lo pendiente de antes', dir(T.prevNet), T.prevNet) : '');
     const kW = App.valOpen['tr:why'];
-    return '<section class="panel trcard"><div class="k">Transferencia de ' + esc(U.monthName(S)) + '</div>' + (isDone || Math.abs(withPrev) < 0.5 ? '<div class="stmt" style="margin:8px 0 0;border:0"><div style="padding:0">' + big + '</div></div>' : '<div class="trbig t">' + esc(from.name) + ' pasa a ' + esc(to.name) + '</div><div class="trbig n num">' + eur(Math.abs(withPrev), 2) + '</div>' + (est ? '<p class="hint">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '')) + looseH + prev + (isDone || Math.abs(withPrev) < 0.5 || est ? '' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') + '</section>' +
+    return '<section class="panel trcard"><div class="k">Transferencia de ' + esc(U.monthName(S)) + '</div>' + (isDone || Math.abs(withPrev) < 0.5 ? '<div class="stmt" style="margin:8px 0 0;border:0"><div style="padding:0">' + big + '</div></div>' : '<div class="trbig t">' + esc(from.name) + ' pasa a ' + esc(to.name) + '</div><div class="trbig n num">' + eur(Math.abs(withPrev), 2) + '</div>' + (est ? '<p class="hint">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '')) + notaTransferencia(S, isDone, withPrev) + looseH + prev + (isDone || Math.abs(withPrev) < 0.5 || est ? '' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') + '</section>' +
       (T.lines.length ? '<section class="panel"><details data-valm="tr:why"' + (kW !== false ? ' open' : '') + '><summary class="phead" style="list-style:none;cursor:pointer"><h2>Por qué esta cantidad</h2><span class="muted" aria-hidden="true">▾</span></summary><div style="margin-top:8px">' + lines + '</div><details><summary class="linkbtn" style="display:inline-block;padding:6px 0 0">Ver el cálculo entero</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar.</p>' + transferDetailHTML(T) + '</details></details></section>' : '');
   }
   return '<section class="panel"><h2>Transferencia de ' + esc(U.monthName(S)) + '</h2><p class="sub">Lo que se pasan cada mes para ajustar alquiler, ahorro y pagos futuros.</p>' +
-    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' + transferDetailHTML(T) + '</details>' + looseH + prev + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') +
+    '<details><summary class="linkbtn" style="display:inline-block">Por qué es esta cantidad</summary><p class="hint">Se cuenta con lo apuntado y con lo que falta por apuntar; el ahorro, los pagos futuros y el sobrante los pone ' + esc(FF.reserveWhoText(st).replace(/^lo pone /, '')) + ' (se cambia en «Pagos futuros»).</p>' + transferDetailHTML(T) + '</details>' + notaTransferencia(S, isDone, withPrev) + looseH + prev + done + (T.sobExtra && T.sobExtra.amount >= 1 ? '<div class="todolist">' + sobExtraItem(T.sobExtra) + '</div>' : '') +
     '<div class="row trrow" style="align-items:center;gap:18px;margin-top:6px"><div class="stmt" style="margin:0;flex:1"><div><div class="k">Transferencia</div>' + big + '</div></div>' + (Math.abs(withPrev) >= 0.5 ? (S > cur && !(S === FF.prepMonth() && finMesListo(U.today())) ? '<p class="hint" style="max-width:260px">Es una estimación: se podrá apuntar el último día de ' + esc(U.monthName(U.addMonths(S, -1))) + ', con la cifra definitiva.</p>' : '<button class="btn primary" data-act="tr-reg">Apuntar la transferencia</button>') : '') + '</div></section>';
 }
 A['tr-link'] = el => { const st = App.state; const m = st.movements.find(x => x.id === el.dataset.id); if (!m) return; const S = App.ym; App.mutate(() => { FF.updateMovement(st, m.id, { cubre: S, month: S }); }, 'Marcada como la transferencia de ' + U.monthName(S) + '.'); };
@@ -6427,7 +6443,7 @@ V.liquidacion = () => {
   const st = App.state, today = U.today(); const S = App.ym; const ad = FF.adults(st);
 
   if (ad.length !== 2) return H.pageHead('Lo que nos debemos', 'Lo que nos debemos entre nosotros y la deuda de Hisenda.') + '<div class="banner bad">Esto necesita exactamente dos adultos en Ajustes.</div>';
-  const from = st.settings.balanceFrom; const bs = FF.balanceStatus(st, today); const upTo = S <= bs.last ? S : bs.last; const rb = FF.runningBalance(st, upTo, S <= bs.last ? S : bs.cur); const prov = S >= bs.cur ? bs.provisional : null; const row = (prov || rb).rows.find(r => r.ym === S); const L = FF.liquidation(st, S);
+  const from = st.settings.balanceFrom; const bs = FF.balanceStatus(st, today); const upTo = S <= bs.last ? S : bs.last; const rb = FF.runningBalance(st, upTo, S <= bs.last ? S : bs.cur); const prov = S >= bs.cur ? bs.provisional : null; if (!rb && !prov) return H.pageHead('Lo que nos debemos', '') + '<section class="panel">' + H.empty('Todavía no hay nada que repartir', 'Cuando apuntéis gastos, aquí saldrá lo que os debéis.', '') + '</section>'; const row = (prov || rb).rows.find(r => r.ym === S); const L = FF.liquidation(st, S);
   // lo que ha puesto cada uno: lo adelantado más lo que ha pasado al otro (y menos lo que ha recibido)
   const mPays = st.movements.filter(m => m.type === 'liquidacion' && (m.cubre === S || (!m.cubre && m.month === S)));
   const tOut = id => U.sum(mPays.filter(m => m.fromMember === id), m => m.amount), tIn = id => U.sum(mPays.filter(m => m.toMember === id), m => m.amount);
@@ -6641,7 +6657,7 @@ V.inicio = () => {
   const simple = ym === cur && !lastNight && libre != null;
   const hero = simple ? heroSimple(st, ym, today, libre, cv) : '<section class="panel hero ' + tone + '"><div class="k">' + (own ? esc(U.monthName(ym).replace(/^./, c => c.toUpperCase())) + ' acaba en' : label + ' en ' + esc(U.monthName(ym))) + '</div><div class="herov num ' + (libre == null ? '' : H.tone(libre)) + '">' + (libre == null ? '—' : (own ? '−' : '') + eur(Math.abs(libre), 0)) + '</div><div class="d">' + note + '</div>' +
     '<div class="pbar" style="margin:14px 0 6px"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(0) + '%"></i></div><div class="muted">Gastado <b>' + eur(gastado, 0) + '</b> de ' + eur(v.gastosPlan, 0) + ' · ' + (over ? 'nos hemos pasado <b class="neg">' + eur(-vleft, 0) + '</b>' : 'quedan <b>' + eur(vleft, 0) + '</b>' + (ym === cur && v.fixedLeft >= 1 ? ' (' + eur(Math.max(0, vleft - v.fixedLeft), 0) + ' para el día a día)' : '')) + (() => { const dd = FF.personalDebtFor(st, ym); return dd >= 0.5 ? ' · aparte, ' + eur(dd, 0) + ' de deudas personales (Hisenda, con la nómina de Carles)' : ''; })() + '</div>' +
-    (() => { const CI = ym === cur ? FF.compInfo(st, ym, today) : null; if (!CI || CI.total < 0.5) return ''; return '<p class="hint" style="margin:8px 0 0"><b>Imprevistos: ' + eur(CI.total, 0) + '</b> en ' + CI.over.map(o => esc(o.name)).join(', ') + '. ' + (CI.used >= 0.5 ? 'Para compensarlos, este mes quedan <b>' + eur(Math.max(0, CI.capLeft - CI.used), 0) + '</b> para caprichos en lugar de ' + eur(CI.capLeft, 0) + '.' : '') + (CI.rest >= 0.5 ? ' Faltan ' + eur(CI.rest, 0) + ' más.' : '') + '</p>'; })() +
+    (() => { const CI = ym === cur ? FF.compInfo(st, ym, today) : null; if (!CI || CI.total < 0.5) return ''; return '<p class="hint" style="margin:8px 0 0"><b>Imprevistos: ' + eur(CI.total, 0) + '</b> en ' + CI.over.map(o => esc(o.name)).join(', ') + '. ' + (lastNight ? '' : CI.used >= 0.5 ? 'Para compensarlos, este mes quedan <b>' + eur(Math.max(0, CI.capLeft - CI.used), 0) + '</b> para caprichos en lugar de ' + eur(CI.capLeft, 0) + '.' : '') + (CI.rest >= 0.5 && !lastNight ? ' Faltan ' + eur(CI.rest, 0) + ' más.' : '') + '</p>'; })() +
     (cv ? '<p class="hint" style="margin:8px 0 0">' + ownPaidHTML(ym) + ' No está en lo gastado de arriba, pero sí en cómo acaba el mes.</p>' : '') +
     '<p class="row" style="margin-top:14px"><a class="btn primary" href="#/registro">Apuntar un gasto</a><a class="btn" href="#/presupuesto">Ver el presupuesto</a></p></section>';
   // qué toca: primero lo que mueve dinero, luego lo demás
@@ -6653,7 +6669,7 @@ V.inicio = () => {
   if (!Role.user()) FF.reviewProposals(st, today).forEach(x => items.push(todoItemHTML(esc(x.title), esc(x.text), '', x.act ? '<button class="btn small" data-act="' + x.act + '" data-sub="' + esc(x.subId || '') + '" data-v="' + (x.value || '') + '">' + esc(x.btn) + '</button><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">No</button>' : '<a class="btn small" href="#/' + x.link + '">Ver</a><button class="btn small" data-act="rev-skip" data-k="' + esc(x.key) + '">Entendido</button>')));
   { const di = ym === cur && !Role.user() ? deferredItem(st, today) : null; if (di) items.push(di); }   // en el mes en curso, cubrir y el cuadre ya están arriba
   alerts.filter(a => a.level === 'critico' && !(simple && /no sal(en|ieron) las cuentas|lleváis .* de más/.test(a.title))).forEach(a => items.push(todoItemHTML(esc(a.title), esc(a.text), '', a.link ? '<a class="btn small" href="#/' + a.link + '">Ver</a>' : '')));
-  const SKIP = ['trans', 'prog', 'alertas', 'cerrar', 'cuadre', 'anotar'].concat(fmv ? ['ingresos', 'ahorro'] : []);   // lo que ya dice la tarjeta de fin de mes
+  const SKIP = ['trans', 'prog', 'alertas', 'cerrar', 'cuadre', 'anotar'].concat(fm && (fmv || finMesListo(today)) ? ['ingresos', 'ahorro'] : []);   // lo que ya dice la tarjeta de fin de mes
   T.tasks.filter(t => t.status === 'pendiente' && !SKIP.includes(t.key)).forEach(t => items.push(taskItemHTML(t, ym)));
   const nTop = 3;
   const HIDE = /supera el presupuesto$| no tiene presupuesto$|ya no queda margen este mes$|sube respecto al mes anterior$|^Pagos anuales concentrados|^Este mes lleváis /;   /* en Inicio solo lo que importa este mes: lo demás está en Presupuesto o en Mirar adelante */
@@ -6673,7 +6689,7 @@ A['bud-scroll'] = el => { if (App.budView === 'cat' || (!App.budView && (() => {
 A['task-go'] = el => { App.regTab = App.regTab || 'gasto'; App.go(el.dataset.r); };
 A['task-act'] = el => { const a = el.dataset.a; if (a === 'go-registro') { App.regTab = 'gasto'; App.go('registro'); } else if (A[a]) A[a](el); };
 A['task-check'] = el => { const st = App.state; st.checklist = st.checklist || {}; (st.checklist[el.dataset.ym] = st.checklist[el.dataset.ym] || {})[el.dataset.key] = el.checked; App.save(); App.render(); };
-A['close-old'] = el => { App.ym = el.dataset.m; try { localStorage.setItem('ff.ym', App.ym); } catch (e) { } App.render(); A['close-month'](); };
+A['close-old'] = el => { App.ym = el.dataset.m; App.guardaMes(); App.render(); A['close-month'](); };
 
 
 /* ===== aviso de actualización de los datos ===== */
@@ -6703,8 +6719,7 @@ function showWelcome() {
 }
 async function finishStart(state) {
   App.state = FF.migrate(state); await App.save(true);
-  const saved = (() => { try { return localStorage.getItem('ff.ym'); } catch (e) { return null; } })();
-  App.ym = (saved && U.isYm(saved)) ? saved : App.defaultMonth();
+  App.ym = App.mesInicial();
   App.entrada(); App.parseHash(); App.render();
 }
 A['welcome-demo'] = () => finishStart(window.FF_SEED);
@@ -6757,8 +6772,8 @@ function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
 
 /* ponerse al día al volver a la app y cada minuto */
 function syncTimers() {
-  if (window.__syncT) return; window.__syncT = setInterval(() => { if (Sync.pendingRender && !Sync.editing()) { Sync.pendingRender = false; App.render(); } if (Sync.on() && document.visibilityState === 'visible') Sync.run(); else Sync.reconnect(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (Sync.on()) Sync.run(); else Sync.reconnect(); });
+  if (window.__syncT) return; window.__syncT = setInterval(() => { App.nuevoDia(); if (Sync.pendingRender && !Sync.editing()) { Sync.pendingRender = false; App.render(); } if (Sync.on() && document.visibilityState === 'visible') Sync.run(); else Sync.reconnect(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; App.nuevoDia(); if (Sync.on()) Sync.run(); else Sync.reconnect(); });
   window.addEventListener('online', () => { if (Sync.st === 'signedout') { Sync.reconnect(); return; } if (Sync.on() || Sync.st === 'offline') { Sync.st = 'idle'; Sync.run(); } });
   document.addEventListener('focusout', () => { if (Sync.pendingRender) setTimeout(() => { const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !Sync.editing()) { Sync.pendingRender = false; App.render(); } }, 300); });
 }
@@ -6775,8 +6790,7 @@ function syncTimers() {
     const v = FF.validateState(raw); if (!v.ok) { showRecovery(raw, v.errors); return; }
     App.state = FF.migrate(raw);
     if (FF.ensureMonthStart(App.state, U.today())) { try { await App.save(true); } catch (e) { console.error(e); } }
-    const saved = (() => { try { return localStorage.getItem('ff.ym'); } catch (e) { return null; } })();
-    App.ym = (saved && U.isYm(saved)) ? saved : App.defaultMonth();
+    App.ym = App.mesInicial();
     App.entrada(); App.parseHash(); App.render();
     if (Sync.st !== 'off' && Sync.st !== 'nocid') syncTimers(); if (Sync.on()) Sync.run(); else { App.updateSaveChip(); Sync.reconnect(); }
     const day = U.today(); const last = await Store.get('lastsnap').catch(() => null);
