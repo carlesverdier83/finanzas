@@ -237,6 +237,14 @@ prueba('inicio: manda la cifra más baja, y lo que ya se sabe que viene no se pu
   await gasto(p, 'viaje2', Math.round(c.tope) + 50, { subId: 'viajes', desc: 'Tren' }); t = await ver(); cierto(/Dinero del mes[^]*adelantado por nosotros[^]*Del presupuesto/.test(t), 'si no llega, las dos cifras: ' + t);
   await p.clock.setFixedTime(new Date('2027-03-29T12:00:00+02:00')); await p.evaluate(() => App.render()); t = await ver(); cierto(/hace 5 días[^]*Falta alguno/.test(t), 'avisa si hace días que no se apunta: ' + t);
 });
+prueba('presupuesto: «Así sale el mes» lleva el total de gastos y cuadra con sus líneas, sin restarse dos veces', async () => {
+  for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); await ir(p, 'presupuesto');
+    await p.evaluate(() => { const s = App.state.subs.filter(x => FF.budgetVal(App.state, '2027-04', x.id, 'current') > 0); App.mutate(() => s.forEach(x => FF.setBudget(App.state, '2027-04', x.id, FF.budgetVal(App.state, '2027-04', x.id, 'current') + 0.4))); });
+    for (const m of ['2027-02', '2027-04']) { await p.evaluate(m => { App.setMonth(m); App.render(); }, m); await p.waitForSelector('.cuenta tr.subt');
+      const x = await p.evaluate(() => { const n = c => Number(c.innerText.replace(/[^\d]/g, '')); const tr = [...document.querySelectorAll('.cuenta tbody tr')], i = tr.findIndex(r => r.classList.contains('subt')); const cols = [...tr[i].children].length > 4 ? [2, 3] : [2];
+        return { op: tr[i].children[0].innerText.trim(), cols: cols.map(c => [n(tr[i].children[c]), tr.slice(1, i).reduce((s, r) => s + n(r.children[c]), 0)]), filas: i }; });
+      cierto(x.op === '' && x.filas === 4 && x.cols.every(([a, b]) => a === b && a > 0), m + ' ' + ancho + ': ' + JSON.stringify(x)); } }
+});
 prueba('presupuesto: los recuadros suman el dinero del mes, con adelantos, deuda, lo pendiente y lo cubierto', async () => {
   for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); await ir(p, 'presupuesto'); cierto(!/adelantados/.test(await p.innerText('#view .tiles4').catch(() => '')), 'sin adelantos no sale');
     const cuadra = async que => { const x = await p.evaluate(() => { const M = FF.monthStatus(App.state, '2027-03', U.today()), s = FF.monthSuma(App.state, '2027-03', M); return [U.round2(U.sum(s, y => y.v)), M.fin0, s.map(y => y.k)]; }); euros(x[0], x[1], que); return x[2]; };
