@@ -197,6 +197,38 @@ prueba('sincronización: lo que llega tarde a un mes terminado se marca para dec
 });
 prueba('copias: sin OneDrive no se intenta nada', async () => { const { p } = await aparato(); await ir(p, 'ajustes'); cierto(/viven solo en este navegador/.test(await p.innerText('#view')), 'el texto lo explica'); cierto(!await p.evaluate(() => FFCopias.puede()), 'no hay copias en OneDrive'); });
 
+/* ---------- apuntar lo habitual ---------- */
+const habituales = async (quien, mas) => {   // el aparato de cada persona, con tres gastos de importe fijo de Luis
+  const nube = OneDrive(), x = await aparato({ nube, limpio: true }); const s = await inventar(x.p); const [a, b] = s.members.map(m => m.id); let n = 0;
+  const g = (date, desc, amount, personId) => s.movements.push({ id: 'hab' + (++n), type: 'gasto', date, month: date.slice(0, 7), subId: 'varios', amount, personId, accountId: personId === a ? 'cc_a' : 'cc_b', toAccountId: null, desc, source: 'manual', createdAt: date + 'T18:00:00.000Z' });
+  ['2027-03-04', '2027-03-11', '2027-03-18'].forEach(d => g(d, 'Peluquería', 12.5, b)); if (mas) mas(g, a, b);
+  nube.poner('datos.json', await x.p.evaluate(s => FF.migrate(s), s)); await x.c.close(); const ap = await aparato({ nube, quien, limpio: true });
+  await ir(ap.p, 'registro'); return ap;
+};
+const boton = (p, t) => p.locator('.qfreq .chipbtn', { hasText: t });
+prueba('habituales: cada persona ve primero lo suyo, seis como mucho', async () => {
+  const a = await habituales('ana'), b = await habituales('luis'); const l = p => p.locator('.qfreq .chipbtn span').allInnerTexts(); const la = await l(a.p), lb = await l(b.p);
+  igual([la.length, lb.length], [6, 6], 'botones'); cierto(['Súper del barrio', 'Cafetería', 'Ferretería'].every(x => la.slice(0, 4).includes(x)), 'primero lo de Ana: ' + la); cierto(['Mercado', 'Restaurante', 'Peluquería', 'Frutería'].every(x => lb.slice(0, 5).includes(x)), 'primero lo de Luis: ' + lb);
+  igual([a.errores, b.errores], [[], []], 'errores');
+});
+prueba('habituales: importe de siempre, tocar y guardar, una sola vez', async () => {
+  const { p } = await habituales('luis'); cierto(/12,50/.test(await boton(p, 'Peluquería').innerText()), 'el botón lleva el importe'); const cuantos = () => p.evaluate(() => App.state.movements.filter(m => m.desc === 'Peluquería').length);
+  await boton(p, 'Peluquería').click(); igual(await p.inputValue('.quick [name=amount]'), '12,50', 'importe puesto'); igual(await cuantos(), 3, 'tocar el botón no guarda nada');
+  await p.locator('.qsave .btn.primary').dblclick(); await p.waitForTimeout(150); igual(await cuantos(), 4, 'dos toques seguidos en Guardar apuntan uno');
+  igual(await p.evaluate(() => { const m = App.state.movements.filter(m => m.desc === 'Peluquería').pop(); return [m.amount, m.date, m.subId, FF.memberName(App.state, m.personId), m.accountId]; }), [12.5, '2027-03-24', 'varios', 'Luis', 'cc_b'], 'lo apuntado');
+  await p.evaluate(() => { document.querySelector('#modal-root').innerHTML = ''; App.render(); }); await boton(p, 'Peluquería').click(); cierto(/Hoy ya hay uno de Peluquería: 12,50/.test(await p.innerText('#qya')), 'avisa de que hoy ya hay uno'); await p.locator('.qsave .btn.primary').click(); await p.waitForSelector('text=Posible duplicado'); igual(await cuantos(), 4, 'el repetido no se guarda sin preguntar');
+});
+prueba('habituales: un importe puesto solo no pasa a otro comercio, y el escrito se respeta', async () => {
+  const { p } = await habituales('luis', (g, a, b) => g('2027-03-19', 'Mercado', 33, b)); const v = () => p.inputValue('.quick [name=amount]');
+  await boton(p, 'Peluquería').click(); await p.locator('[data-act=q-change]').click(); await boton(p, 'Mercado').click(); igual(await v(), '', 'importe al cambiar de comercio');
+  await p.fill('.quick [name=amount]', '7'); await p.locator('[data-act=q-change]').click(); await boton(p, 'Peluquería').click(); igual(await v(), '7', 'el importe escrito a mano');
+});
+prueba('habituales: sin importe si cambia, y avisa de lo apuntado por la otra persona', async () => {
+  const { p } = await habituales('luis', (g, a) => { g('2027-03-24', 'Peluquería - corte', 15, a); g('2027-03-24', 'Mercado', 41.2, a); });
+  cierto(!/€/.test(await boton(p, 'Peluquería').innerText()), 'el último importe es otro: el botón va sin importe'); await boton(p, 'Mercado').click(); const t = await p.innerText('#qya'); cierto(/Hoy ya hay uno de Mercado: 41,20.*Ana/.test(t), 'aviso: ' + t);
+  await p.fill('.quick [name=amount]', '9'); await p.locator('.qsave .btn.primary').click(); await p.waitForTimeout(150); igual(await p.evaluate(() => App.state.movements.filter(m => m.desc === 'Mercado' && m.date === U.today()).length), 2, 'otra compra sí se puede guardar');
+});
+
 /* ---------- pantallas ---------- */
 for (const [ancho, dia] of [[390, '2027-03-24'], [1440, '2027-03-24'], [390, '2027-03-31'], [1440, '2027-04-06']]) prueba('pantallas: todas abren bien (' + ancho + ' px, ' + dia + ')', async () => {
   const ap = await aparato({ ancho, dia }), p = ap.p;

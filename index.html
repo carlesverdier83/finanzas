@@ -122,6 +122,7 @@ table.tbl{table-layout:auto}.tbl td,.tbl th{overflow-wrap:anywhere}.tbl .nowrap{
 .bigamount{display:flex;flex-direction:column;gap:5px;margin:0}.bigamount>span{font-size:13.5px;font-weight:600;color:var(--ink2)}
 .bigamount>div{display:flex;align-items:center;border:2px solid var(--primary);border-radius:10px;padding:0 16px;background:#fff}.bigamount>div:focus-within{box-shadow:0 0 0 3px rgba(15,76,92,.2)}
 .bigamount input{border:0;font-family:var(--serif);font-size:40px;font-weight:600;min-height:68px;padding:0 8px;text-align:right;outline:0;background:transparent}.bigamount b{font-size:28px;color:var(--muted)}
+.qya{background:#FBEFD5;border:1px solid #E3C987;border-radius:12px;padding:10px 13px;margin:0 0 14px;font-size:14.5px}.qya[hidden]{display:none}
 .suggest{background:var(--primary2);border-radius:8px;padding:9px 13px;margin:-4px 0 14px;font-size:14px}
 details.more{margin:6px 0 4px;border-top:1px solid var(--line2);padding-top:10px}details.more summary{cursor:pointer;color:var(--primary);font-weight:600}
 .btn.big{padding:11px 20px;font-size:15.5px}
@@ -358,14 +359,14 @@ input[data-chg="mem-name"]{min-width:9em}
   .qm{display:revert}.qd{display:none !important}
   .panel.qpanel{background:none;border:0;padding:0;margin:0}.qpanel>h2{display:none}
   .quick{display:flex;flex-direction:column;gap:11px}.quick>*{order:9}.quick .field{margin:0}
-  .quick .qtop{order:1;grid-template-columns:minmax(0,1fr);gap:11px;margin:0}.quick .qtop .field>span,.quick .bigamount>span,.quick .qpend>span,.quick .qfreq>span,.quick .qgrp>span,.quick .qdesc>span{display:none}
+  .quick .qtop{display:contents}.quick .bigamount{order:1}.quick .qtop>.field{order:3}.quick .qtop .field>span,.quick .bigamount>span,.quick .qpend>span,.quick .qfreq>span,.quick .qgrp>span,.quick .qdesc>span{display:none}
   .quick .bigamount>div{justify-content:center;border-radius:14px}.quick .bigamount input{width:auto;min-width:1.2ch;max-width:75%;field-sizing:content;text-align:center;font-size:42px;min-height:66px;padding:0 6px}.quick .bigamount input:placeholder-shown{min-width:4.4ch}
   .quick .qtop .chips{flex-wrap:nowrap}.quick .qtop input[type=date]{min-width:0;flex:0 1 auto}
   .quick .qtop .chips .qm{margin-left:auto;font-size:14px;text-align:right;white-space:nowrap}
-  .quick .more{order:2;margin:0;padding:0;border:0}.quick .more:not([open]),.quick .more>summary{display:none}
-  .quick .qcard{order:3}.quick .qwho{order:4;flex-direction:row;align-items:center;gap:10px}.quick .qpend{order:5}.quick .qfreq{order:6}.quick .qdesc{order:7}.quick #qsuggest{order:8;margin:0}
+  .quick .more{order:3;margin:0;padding:0;border:0}.quick .more:not([open]),.quick .more>summary{display:none}
+  .quick .qcard{order:4}.quick .qwho{order:4;flex-direction:row;align-items:center;gap:10px}.quick .qpend{order:5}.quick .qfreq{order:2}.quick .qdesc{order:7}.quick #qsuggest,.quick .qya{order:8;margin:0}
   .quick .qgrp{order:9}.quick #subbox{order:10}.quick #debtbox{order:11}.quick #movhint{order:12}
-  .quick .qfreq .chips{max-height:82px;overflow:hidden}.quick .qpend~.qfreq .chips{max-height:37px}#movhint:empty,#qleft:empty{display:none !important}
+  .quick .qfreq .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.quick .qfreq .chipbtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;min-height:58px;padding:7px 11px;border-radius:13px;font-size:14.5px;line-height:1.15;text-align:left}.quick .qfreq .chipbtn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}.quick .qfreq .chipbtn b{color:var(--primary);font-size:14px}#movhint:empty,#qleft:empty{display:none !important}
   .quick .qtop input[type=date].short{width:46px !important;height:38px;min-height:0;flex:none;padding:0;border-radius:99px;color:transparent;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%231D2A31' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E") center no-repeat}
   .quick .qtop input[type=date].short::-webkit-datetime-edit{opacity:0;width:0;padding:0}.quick .qtop input[type=date].short::-webkit-calendar-picker-indicator{opacity:0;width:44px;height:36px;margin:0;padding:0}
   .quick .catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.quick .catbtn{flex-direction:column;justify-content:center;gap:3px;text-align:center;font-size:13.5px;padding:8px 4px 7px;border-radius:13px;min-height:66px;overflow-wrap:anywhere}.quick .catbtn>i{display:none}.quick .catbtn svg{color:var(--c)}
@@ -378,7 +379,7 @@ input[data-chg="mem-name"]{min-width:9em}
   .quick input,.quick select{scroll-margin-bottom:100px}
   .qrecent:has(p.muted){display:none}.qrecent{margin-top:16px}
 }
-@media (max-width:380px){.top .monthbox select{font-size:15px}.top .monthbox .iconbtn{padding:6px 5px}body[data-route=registro] #toplink{font-size:13px;margin-right:0}header.top{padding-left:6px;padding-right:8px}.quick .chipbtn{padding:8px 11px}}
+@media (max-width:380px){.top .monthbox select{font-size:15px}.top .monthbox .iconbtn{padding:6px 5px}body[data-route=registro] #toplink{font-size:13px;margin-right:0}header.top{padding-left:6px;padding-right:8px}.quick .chipbtn{padding:8px 11px}.quick .qfreq .chipbtn{padding:7px 8px;font-size:13.5px}}
 /* ===== Presupuesto, Historial, Pagos futuros y Entre nosotros (24/12/2026, segunda tanda) ===== */
 .ocre{color:#8A5A00}.pbar i.over,.srow .mini i.over,.track .fill.de-mas{background:#D49A1E}
 .budbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.budbar .sp{flex:1}.budbar .muted{font-size:14px}
@@ -1238,17 +1239,22 @@ FF.subForEstab = (st, text) => {
   return null;
 };
 FF.estab = d => String(d || '').split(/\s+-\s+|\s+–\s+/)[0].trim();
-FF.frequentExpenses = (st, n) => {
+/* si se dice de quién es el aparato, primero lo que apunta esa persona; «amount» solo sale si las últimas veces el importe ha sido siempre el mismo */
+FF.frequentExpenses = (st, n, who) => {
   const map = {}; const today = U.today(); const since = U.addMonths(today.slice(0, 7), -4);
   st.movements.forEach(m => {
     if (m.type !== 'gasto' || !m.desc || !m.subId || m.month < since || m.recurringId) return; const e = FF.estab(m.desc); if (!e) return;
-    const k = U.norm(e); const o = map[k] || (map[k] = { desc: e, n: 0, score: 0, subs: {}, persons: {}, last: '' });
-    const age = Math.max(0, (Date.parse(today) - Date.parse(m.date)) / 864e5); o.n++; o.score += Math.exp(-age / 21);
+    const k = U.norm(e); const o = map[k] || (map[k] = { desc: e, n: 0, score: 0, subs: {}, persons: {}, last: '', own: 0, mine: 0, list: [] });
+    const age = Math.max(0, (Date.parse(today) - Date.parse(m.date)) / 864e5); const w = Math.exp(-age / 21); o.n++; o.score += w; if (who && m.personId === who) { o.own += w; o.mine++; } o.list.push(m);
     o.subs[m.subId] = (o.subs[m.subId] || 0) + 1; o.persons[m.personId] = (o.persons[m.personId] || 0) + 1; if (m.date > o.last) { o.last = m.date; o.lastSub = m.subId; o.lastPerson = m.personId; }
   });
   const top = o => Object.keys(o).sort((x, y) => o[y] - o[x])[0];
-  return Object.values(map).filter(o => o.n >= 2).sort((a, b) => b.score - a.score).slice(0, n || 8).map(o => ({ desc: o.desc, subId: top(o.subs) || o.lastSub, personId: top(o.persons) || o.lastPerson, n: o.n }));
+  const own = o => o.mine >= 2 ? o.own : 0;
+  const same = o => { const l = o.list.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).slice(0, 3); return l[0].date !== l[l.length - 1].date && l.every(m => Math.abs(m.amount - l[0].amount) < 0.005) ? l[0].amount : null; };
+  return Object.values(map).filter(o => o.n >= 2).sort((a, b) => own(b) - own(a) || b.score - a.score).slice(0, n || 8).map(o => ({ desc: o.desc, subId: top(o.subs) || o.lastSub, personId: top(o.persons) || o.lastPerson, n: o.n, amount: same(o) }));
 };
+/* gastos del mismo comercio ya apuntados ese día, los haya apuntado quien los haya apuntado */
+FF.sameDayExpenses = (st, text, date) => { const e = U.norm(FF.estab(text)); return e.length < 2 ? [] : st.movements.filter(m => m.type === 'gasto' && m.date === date && m.desc && U.norm(FF.estab(m.desc)) === e); };
 
 /* ===== 04 provisiones, liquidación, regla de ahorro, programados, previsiones ===== */
 
@@ -3343,7 +3349,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.1';
+const FF_APP_VERSION = '2026.12.27.2';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4131,7 +4137,7 @@ A['q-more'] = el => { const m = el.closest('form').querySelector('details.more')
 function quickFormHTML() {
   const st = App.state, keep = App.quickKeep || {}; App.quickKeep = null; const date = keep.date || U.today();
   if (!keep.personId) keep.personId = defaultPayer();
-  const freq = FF.frequentExpenses(st, 8); App._freq = freq;
+  const mob = isMob(), freq = FF.frequentExpenses(st, mob ? 6 : 8, mob ? defaultPayer() : ''); App._freq = freq;
   const pendUp = (st.upcoming || []).filter(u => !u.done && u.date <= todayShift(7)).sort((a, b) => a.date < b.date ? -1 : 1);
   const cats = st.categories.filter(c => st.subs.some(s => s.catId === c.id && s.active && (!s.debt || FF.debtOfSub(st, s))));
   const descs = [...new Set(st.movements.slice(-500).map(x => x.desc).filter(Boolean))].slice(-200);
@@ -4141,8 +4147,8 @@ function quickFormHTML() {
     (pendUp.length ? '<div class="field qpend"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
     '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
     '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"><button type="button" class="linkbtn qm" data-act="q-more">Más opciones</button></div></div></div><div class="qcard qm" hidden></div>' +
-    (freq.length ? '<div class="field qfreq"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '">' + esc(f.desc) + '</button>').join('') + '</div></div>' : '') +
-    '<label class="field qdesc"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div>' +
+    (freq.length ? '<div class="field qfreq"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '"><span>' + esc(f.desc) + '</span>' + (mob && f.amount ? '<b>' + U.eur(f.amount, f.amount % 1 ? 2 : 0) + '</b>' : '') + '</button>').join('') + '</div></div>' : '') +
+    '<label class="field qdesc"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div><div id="qya" class="qya" role="status" hidden></div>' +
     '<div class="field qgrp"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + c.color + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + catIcon(c, 29, 'qm') + esc(c.name) + '</button>').join('') + '</div></div>' +
     '<div class="field" id="subbox" hidden><span>Tipo de gasto</span><div class="chips" id="subchips"></div></div>' +
     '<div id="debtbox" hidden><p class="hint" id="debtinfo" style="margin:0 0 6px"></p><label class="row" id="debthp" style="gap:8px" hidden><input type="checkbox" name="fromDebtHucha"> <span id="debthptxt"></span></label></div>' +
@@ -4174,7 +4180,13 @@ function quickApply(f) {
       if (f.dataset.cover === '1') msgs.push('<span class="hint">' + (!f.elements.personId.value ? 'Elige quién paga: la hucha se lo compensará.' : (cvr && cvr.max >= 0.01 ? 'Lo paga ' + esc(FF.memberName(st, f.elements.personId.value)) + ' y, al guardar, la hucha cubre <b>' + eur(cvr.max, 2) + '</b>' + (cvr.want < amt - 0.005 ? ' (lo que pasa del presupuesto)' : '') + (cvr.max < cvr.want - 0.005 ? '. No llega a los ' + eur(cvr.want, 2) : '') + '. Se compensa a fin de mes, sin mover dinero ahora.' : 'La hucha no tiene dinero libre para cubrirlo: se guardará como un gasto normal.')) + ' <button type="button" class="linkbtn" data-act="q-hucha">Mejor no: con el dinero del mes</button></span>');
       else if (row && amt > left + 0.005 && hAcc) msgs.push('<span class="hint warn">Este gasto supera lo que queda del presupuesto de «' + esc(sub.name) + '» (' + eur(left, 0) + ').' + (Role.user() ? '' : ' Si es un imprevisto, lo puede cubrir la hucha, que hoy tiene ' + eur(hv, 0) + '. <button type="button" class="linkbtn" data-act="q-hucha">Que lo cubra la hucha (imprevisto)</button>') + '</span>'); }
   }
-  f.querySelector('#movhint').innerHTML = msgs.join('<br>'); quickCard(f, info);
+  f.querySelector('#movhint').innerHTML = msgs.join('<br>'); quickYa(f); quickCard(f, info);
+}
+/* aviso, sin impedir guardar: ese día ya hay un gasto en el mismo comercio (aunque lo haya apuntado la otra persona) */
+function quickYa(f) {
+  const st = App.state, box = f.querySelector('#qya'); if (!box) return; const d = f.elements.date.value, L = U.isDate(d) ? FF.sameDayExpenses(st, f.elements.desc.value, d) : [];
+  box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
+  box.innerHTML = (d === U.today() ? 'Hoy' : d === todayShift(-1) ? 'Ayer' : 'El ' + esc(U.dateEs(d).slice(0, 5))) + ' ya hay ' + (L.length === 1 ? 'uno' : L.length) + ' de <b>' + esc(FF.estab(L[0].desc)) + '</b>: ' + L.map(m => U.eur(m.amount, 2) + (m.personId ? ' (paga ' + esc(FF.memberName(st, m.personId)) + ')' : '')).join(' y ') + '. Si es otra compra, guárdalo igual.';
 }
 A['q-hucha'] = el => { const f = el.closest('form'); const on = f.dataset.cover !== '1'; f.dataset.cover = on ? '1' : ''; f.elements.planned.value = on ? 'extraordinario' : 'previsto'; quickApply(f); };
 /* lo que cubriría la hucha de un gasto que aún no está guardado */
@@ -4214,7 +4226,7 @@ function pickPerson(f, pid) {
   quickApply(f);
 }
 A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; selectCat(f, el.dataset.cat); };
-A['q-amount'] = el => quickApply(el.closest('form'));
+A['q-amount'] = el => { const f = el.closest('form'); f.dataset.autoAmt = ''; quickApply(f); };
 A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; pickSub(f, el.dataset.sub); };
 A['q-person'] = el => pickPerson(el.closest('form'), el.dataset.p);
 A['q-date'] = el => { const f = el.closest('form'); f.elements.date.value = todayShift(Number(el.dataset.d)); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', b === el)); quickApply(f); };
@@ -4223,12 +4235,14 @@ A['q-clear'] = el => { App.quickKeep = { date: el.closest('form').elements.date.
 A['q-freq'] = el => {
   const f = el.closest('form'); const it = App._freq[Number(el.dataset.i)]; if (!it) return; const s = FF.sub(App.state, it.subId);
   f.dataset.pick = '1'; const d = f.elements.desc; d.value = it.desc; if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
-  f.dataset.autoSub = '';
-  const a = f.elements.amount; a.focus(); try { a.select(); } catch (e) { }
+  f.dataset.autoSub = ''; const a = f.elements.amount;
+  if (f.dataset.autoAmt) { a.value = ''; f.dataset.autoAmt = ''; quickApply(f); }   // el importe que puso otro botón no se arrastra
+  if (isMob() && it.amount && !a.value.trim()) { a.value = it.amount.toFixed(2).replace('.', ','); f.dataset.autoAmt = '1'; quickApply(f); if (document.activeElement) document.activeElement.blur(); return; }   // importe de siempre: solo queda «Guardar»
+  a.focus(); try { a.select(); } catch (e) { }
   const box = f.querySelector('#qsuggest'); if (box) { box.hidden = false; box.innerHTML = 'Escribe el importe y pulsa <b>Intro</b> para guardar. Si quieres, añade el detalle aquí: <i>' + esc(it.desc) + ' - …</i>'; }
 };
 function quickDesc(f) {
-  const val = f.elements.desc.value; const box = f.querySelector('#qsuggest'); const st = App.state; if (!box) return;
+  const val = f.elements.desc.value; const box = f.querySelector('#qsuggest'); const st = App.state; if (!box) return; quickYa(f);
   // comercio ya usado: se pone solo su tipo de gasto (se puede cambiar); si se sigue escribiendo y ya no coincide, se quita
   const se = FF.subForEstab(st, val);
   if (f.dataset.autoSub && (!se || se.subId !== f.dataset.autoSub) && f.elements.subId.value === f.dataset.autoSub) { clearCat(f); f.dataset.autoSub = ''; }
