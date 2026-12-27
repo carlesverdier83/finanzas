@@ -481,11 +481,11 @@ body[data-route=inicio] .hero .btn{background:#fff;color:#154F9C;border-color:#f
 /* fin de mes: lo pendiente de antes y el aviso en Apuntar */
 .fma{display:flex;gap:10px;align-items:center;margin:10px 0 2px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}.fma input{width:20px;height:20px;flex:none;margin:0}
 .fmav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;padding:13px 15px;border-radius:14px;background:var(--surface);box-shadow:0 4px 14px rgba(20,32,58,.08);border-left:5px solid var(--primary);color:var(--ink);text-decoration:none}.fmav>b{color:var(--primary)}
-/* 27.7: la barra de arriba acaba donde acaba el contenido; tablas anchas con su propio desplazamiento; botones más fáciles de tocar */
+/* 27.8: la barra de arriba acaba donde acaba el contenido; tablas anchas con su propio desplazamiento; botones más fáciles de tocar */
 @media (min-width:901px){.top{padding-left:28px;padding-right:max(28px,calc(100% - 1252px))}}
 @media (min-width:701px) and (max-width:1280px){#view .panel details>.tbl{display:block;overflow-x:auto;max-width:100%}}
 @media (max-width:700px){.top .monthbox .iconbtn{min-height:44px;min-width:34px}#view .btn.small,#view .chipbtn{min-height:38px}#view .linkbtn.qm{padding-top:8px;padding-bottom:8px}}
-@media (max-width:350px){#bnav .bnl{font-size:9.5px;letter-spacing:-.35px}}
+@media (max-width:350px){#bnav .bnl{font-size:9.5px;letter-spacing:-.35px}#view .catbtn{font-size:12px;padding-left:2px;padding-right:2px}}
 </style>
 </head>
 <body>
@@ -3459,7 +3459,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.9';
+const FF_APP_VERSION = '2026.12.27.10';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3586,6 +3586,7 @@ App.nuevoDia = () => {
   const hoy = U.today(); if (!App.state || !App.ym || !App._dia || App._dia === hoy) return; App._dia = hoy; App.ym = App.defaultMonth();
   if (Sync.editing()) { Sync.pendingRender = true; const d = $('form.quick [name=date]'); if (d) A['q-date-change'](d); } else App.render();
 };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') App.nuevoDia(); }); setInterval(() => App.nuevoDia(), 60000);
 App.setMonth = function (ym) {
   App.ym = ym; App.guardaMes();
   if (App.rep) App.rep = { from: null, to: null };      // los informes siguen al mes elegido
@@ -5186,7 +5187,7 @@ function budgetAccountHTML(rows, s, ym, closed) {
   const dcell = (d, sign) => { const e = d * sign; return '<td class="r num ' + (Math.abs(d) < 0.5 ? 'dim' : (e > 0 ? 'pos' : 'ocre')) + '">' + (Math.abs(d) < 0.5 ? '—' : (d > 0 ? '+' : '−') + eur(Math.abs(d), 0)) + '</td>'; };
   const row = (op, label, k, sign, extra) => '<tr><td class="op">' + op + '</td><td>' + label + (extra || '') + '</td><td class="r num">' + eur(B[k], 0) + '</td>' + (future ? '' : '<td class="r num"><b>' + eur(F[k], 0) + '</b></td>' + dcell(D[k], sign)) + '</tr>';
   const RR = FF.budgetRows(st, ym, hoyP); const ordR = RR.filter(r => r.nature !== 'provisionable' && r.subId !== '_sin' && !(FF.sub(st, r.subId) || {}).debt);   /* las deudas personales van en su propia línea */ const iniS = O.inicial && O.inicial.subs; const CI = RR.comp;
-  const kindRows = () => { const kb = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => iniS && iniS[r.subId] != null ? Number(iniS[r.subId]) : r.current)); const kf = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => r.forecast));
+  const kindRows = () => { const kb = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => iniS && iniS[r.subId] != null ? Number(iniS[r.subId]) : r.current)); const kf = k => U.round2(U.sum(ordR.filter(r => r.kind === k), r => O.when === 'pasado' ? r.norm : r.forecast));
     const ks = Object.keys(FF.KINDS); const pb = U.round2(B.gastos - U.sum(ks, kb)), pf = U.round2(F.gastos - U.sum(ks, kf));
     const r2 = (label, b, f, k) => '<tr><td class="op">−</td><td>' + (k ? '<button type="button" class="linkbtn" data-act="bud-scroll" data-k="' + k + '">' + label + '</button>' : label) + '</td><td class="r num">' + eur(b, 0) + '</td>' + (future ? '' : '<td class="r num"><b>' + eur(f, 0) + '</b></td>' + dcell(U.round2(f - b), -1)) + '</tr>';
     /* subtotal: suma lo que se ve en las líneas de arriba, ya redondeado; no se resta otra vez, por eso no lleva signo */
@@ -5203,7 +5204,7 @@ function budgetAccountHTML(rows, s, ym, closed) {
   let why = '';
   if (!future && Math.abs(D.libre) >= 5) why = '<p class="hint">' + (O.inicial ? 'Al empezar el mes iban a quedar ' : 'Con el presupuesto iban a quedar ') + '<b>' + eur(B.libre, 0) + '</b>; ' + (O.when === 'pasado' ? 'quedaron' : 'ahora calculamos') + ' <b>' + eur(F.libre, 0) + '</b> (' + eur(Math.abs(D.libre), 0) + (D.libre > 0 ? ' más' : ' menos') + ').' + (O.causas.length ? ' Lo que más ha cambiado: ' + O.causas.map(c => esc(c.name) + ' <span class="' + (c.effect > 0 ? 'pos' : 'neg') + '">' + (c.change > 0 ? '+' : '−') + eur(Math.abs(c.change), 0) + '</span>').join(', ') + '.' : '') + '</p>';
   if (!O.inicial && !future) why += '<p class="hint">En este mes no se guardó el plan del primer día: se compara con el presupuesto de ahora. Desde diciembre la app lo guarda sola al empezar cada mes.</p>';
-  const sm0 = FF.monthSummary(st, ym); const notes = (sm0.pagadoDesdeAhorro > 0.5 ? '<p class="hint"><b>Pagado con ahorro: ' + eur(sm0.pagadoDesdeAhorro, 0) + '</b> (por ejemplo, con el efectivo). No resta del dinero del mes: baja el ahorro, y si era un gasto de los dos, la mitad va a lo que os debéis.</p>' : '') + (sm0.pagadoDesdeHucha > 0.5 ? '<p class="hint">Cubierto por la hucha: ' + eur(sm0.pagadoDesdeHucha, 0) + '. No resta del dinero del mes.</p>' : '') + (com.extraMes > 0.5 ? '<p class="hint">Los gastos incluyen <b>' + eur(com.extraMes, 0) + '</b> que ya sabemos que vienen y se pagarán con el dinero del mes.</p>' : '') + (com.extraRes > 0.5 ? '<p class="hint">Incluye <b>' + eur(com.extraRes, 0) + '</b> más para apartar, porque hay gastos que ya sabemos que vienen y se pagarán con la hucha.</p>' : '');
+  const sm0 = FF.monthSummary(st, ym); const notes = (sm0.pagadoDesdeAhorro > 0.5 ? '<p class="hint"><b>Pagado con ahorro: ' + eur(sm0.pagadoDesdeAhorro, 0) + '</b> (por ejemplo, con el efectivo). No resta del dinero del mes: baja el ahorro, y si era un gasto de los dos, la mitad va a lo que os debéis.</p>' : '') + (sm0.pagadoDesdeHucha > 0.5 ? '<p class="hint">Cubierto por la hucha: ' + eur(sm0.pagadoDesdeHucha, 0) + '. No resta del dinero del mes.</p>' : '') + (com.extraMes > 0.5 && O.when !== 'pasado' ? '<p class="hint">Los gastos incluyen <b>' + eur(com.extraMes, 0) + '</b> que ya sabemos que vienen y se pagarán con el dinero del mes.</p>' : '') + (com.extraRes > 0.5 && O.when !== 'pasado' ? '<p class="hint">Incluye <b>' + eur(com.extraRes, 0) + '</b> más para apartar, porque hay gastos que ya sabemos que vienen y se pagarán con la hucha.</p>' : '');
   return '<section class="panel cuenta"><h2>Así sale el mes</h2><div class="tscroll"><table class="tbl compact keep">' + head + '<tbody>' +
     row('', 'Entra <small class="dim">(nóminas y otros ingresos)</small>', 'entra', 1) + kindRows() + row('−', 'En la hucha', 'reserva', -1) +
     row('−', 'Ahorro e inversión', 'ahorro', -1, closed ? '' : ' <button class="linkbtn" data-act="sav-edit" data-m="' + ym + '">cambiar</button>') +
@@ -6777,8 +6778,8 @@ function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
 
 /* ponerse al día al volver a la app y cada minuto */
 function syncTimers() {
-  if (window.__syncT) return; window.__syncT = setInterval(() => { App.nuevoDia(); if (Sync.pendingRender && !Sync.editing()) { Sync.pendingRender = false; App.render(); } if (Sync.on() && document.visibilityState === 'visible') Sync.run(); else Sync.reconnect(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; App.nuevoDia(); if (Sync.on()) Sync.run(); else Sync.reconnect(); });
+  if (window.__syncT) return; window.__syncT = setInterval(() => { if (Sync.pendingRender && !Sync.editing()) { Sync.pendingRender = false; App.render(); } if (Sync.on() && document.visibilityState === 'visible') Sync.run(); else Sync.reconnect(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (Sync.on()) Sync.run(); else Sync.reconnect(); });
   window.addEventListener('online', () => { if (Sync.st === 'signedout') { Sync.reconnect(); return; } if (Sync.on() || Sync.st === 'offline') { Sync.st = 'idle'; Sync.run(); } });
   document.addEventListener('focusout', () => { if (Sync.pendingRender) setTimeout(() => { const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !Sync.editing()) { Sync.pendingRender = false; App.render(); } }, 300); });
 }
