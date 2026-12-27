@@ -347,6 +347,34 @@ prueba('inicio: los gráficos dicen lo mismo que las cifras', async () => {
 });
 
 /* ---------- archivos ---------- */
+/* saldo de la persona que pasa el dinero al ahorro y a la hucha: con los cobros de abril apuntados el día 28 */
+const conCobros = (p, saldo) => p.evaluate(saldo => { App.mutate(() => { const s = App.state; if (saldo != null) FF.account(s, 'cc_b').track = { date: '2027-03-30', balance: saldo, checked: '2027-03-30', min: 100 };
+  FF.adults(s).forEach((a, i) => FF.addMovement(s, { type: 'ingreso', incomeKind: 'nomina', date: '2027-03-28', month: '2027-04', amount: s.incomePlan['2027-04'][a.id].amount, personId: a.id, recurringId: i ? 'rec_nom_b' : 'rec_nom_a', desc: 'Nómina' }, { allowDuplicate: true })); }, null); location.hash = '#/inicio'; App.render(); }, saldo);
+const escribe = async (p, v) => { await p.fill('#sl-in', v); await p.locator('[data-act=sl-ok]').click(); await p.waitForTimeout(60); };
+prueba('saldo: el día del cierre se pregunta, dice si le llega y no cambia ningún importe', async () => {
+  const { p, errores } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio'); igual(await p.locator('#sl-in').count(), 0, 'sin los cobros apuntados no se pregunta'); await conCobros(p); const importes = () => p.locator('.fm .mv .a').allInnerTexts(); const antes = await importes();
+  await escribe(p, '2.280,00'); const t = await p.innerText('.fm .sl'); cierto(/A Luis le llega abril/.test(t) && /310 €/.test(t), 'le llega: ' + t); igual(await importes(), antes, 'importes');
+  igual(await p.evaluate(() => { const e = FF.ccAfterSteps(App.state, FF.account(App.state, 'cc_b'), '2027-04'); return [e.now, e.trans, e.ahorro, e.after, e.entra, e.gastos, e.end]; }), [2280, 245, -1490, 1035, 0, -725, 310], 'la cuenta hecha a mano');
+  for (const k of ['trans', 'hucha', 'ahorro']) { await p.locator('.fm .btn[data-act=ms-' + k + ']').click(); await p.waitForTimeout(40); igual(await p.evaluate(() => { const e = FF.ccAfterSteps(App.state, FF.account(App.state, 'cc_b'), '2027-04'); return e.end; }), 310, 'tras ' + k + ' sale lo mismo'); }
+  euros(await p.evaluate(() => FF.ccMonthEnd(App.state, FF.account(App.state, 'cc_b'), '2027-04-01').end), 310, 'lo que queda con todo hecho'); euros(await hucha(p), 1490, 'hucha'); igual(errores, [], 'errores');
+});
+prueba('saldo: si no llega lo avisa, y «Ahora no» deja seguir', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await conCobros(p); await p.locator('[data-act=sl-no]').click(); igual(await p.locator('.fm .sl').count(), 0, 'ahora no'); igual(await p.locator('.fm .btn[data-act^=ms-]').count(), 3, 'botones');
+  const o = await aparato({ dia: '2027-03-31', hora: '21:00' }); await conCobros(o.p, 1850); await escribe(o.p, '1850'); const t = await o.p.innerText('.fm .sl'); cierto(/faltarían 120 €/.test(t) && /Ana le pase 120 €/.test(t), t); igual(await o.p.evaluate(() => App.state.movements.filter(m => m.type === 'ajuste').length), 0, 'si cuadra no se apunta nada');
+});
+prueba('saldo: lo apuntan los dos a la vez y queda una vez; cada uno solo ve su botón', async () => {
+  const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }); await conCobros(a.p, 1850); await alDia(a.p); const b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' }); await ir(b.p, 'inicio');
+  await escribe(a.p, '1800'); await escribe(b.p, '1800'); for (const x of [a, b, a, b]) await alDia(x.p); for (const x of [a, b]) { igual(await x.p.evaluate(() => App.state.movements.filter(m => m.type === 'ajuste').map(m => m.amount)), [50], 'un ajuste'); euros(await x.p.evaluate(() => FF.ccBalance(App.state, FF.account(App.state, 'cc_b')).value), 1800, 'saldo'); igual(await x.p.locator('#sl-in').count(), 0, 'ya no se pregunta'); }
+});
+prueba('saldo: al empezar hoy, lo de hoy ya apuntado no se resta y lo de después sí', async () => {
+  const { p } = await aparato(); const g = n => p.evaluate(n => { FF.addMovement(App.state, { type: 'gasto', date: U.today(), subId: 'supermercado', amount: n, personId: App.state.members[1].id, accountId: 'cc_b', desc: 'Compra' + n }, { allowDuplicate: true }); return FF.ccBalance(App.state, FF.account(App.state, 'cc_b')); }, n);
+  await g(20); await p.evaluate(() => FF.ccStart(App.state, FF.account(App.state, 'cc_b'), 500, U.today())); euros((await g(30)).value, 470, 'saldo');
+});
+prueba('saldo: cuánto podría devolver, sin pasar de lo que debe ni bajar del mínimo', async () => {
+  const { p } = await aparato({ dia: '2027-04-15' }); for (const [saldo, debe] of [[5000, 'todo'], [1000, 'hasta'], [300, 'nada']]) { await p.evaluate(s => { FF.account(App.state, 'cc_b').track = { date: '2027-04-14', balance: s, min: 100 }; const A = App.state.members[0].id; FF.account(App.state, 'cc_a').track = { date: '2027-04-14', balance: s, min: 100 }; }, saldo); await ir(p, 'inicio'); await ir(p, 'liquidacion');
+    const t = await p.innerText('.sl.dv'); 
+    cierto(t.includes(debe), debe + ': ' + t); }
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
