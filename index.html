@@ -3462,7 +3462,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.12';
+const FF_APP_VERSION = '2026.12.27.13';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -6176,7 +6176,7 @@ function monthStartItems(viewYm) {
   if (sobL && sobL.total >= 1 && !sobIn && !Role.user()) out.push(todoItemHTML('Sobrante de ' + esc(U.monthName(M.sp.ym)) + ': va a la hucha', 'Entra en la transferencia y en lo que se pasa a la hucha. Si no queremos apartarlo, pulsa «No apartarlo» y la transferencia se recalcula.', eur(sobL.total, 2), sobBtn));
   if (!s1.done && T && Math.abs(withPrev) >= 0.5) {
     const tw = withPrev >= 0 ? [T.b.id, T.a.id] : [T.a.id, T.b.id];
-    const deb = T.prevNet > 0 ? T.b.id : T.a.id; App._fmAntes = Math.abs(T.prevNet) >= 0.5 && puedeMarcar(tw[0]) ? '<label class="fma"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '><span>Sumar <b class="num">' + eur(Math.abs(T.prevNet), 2) + '</b> que ' + nm(deb) + ' debe de antes</span></label>' : '';
+    const deb = T.prevNet > 0 ? T.b.id : T.a.id; App._fmAntes = Math.abs(T.prevNet) >= 0.5 && puedeMarcar(tw[0]) ? '<label class="fma"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '><span>Incluir <b class="num">' + eur(Math.abs(T.prevNet), 2) + '</b> que ' + nm(deb) + ' debe de antes</span></label>' : '';
     const d1 = (Math.abs(T.prevNet) >= 0.5 && !App._fmAntes ? '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tr-prev"' + (App._trPrev ? ' checked' : '') + '> Sumar lo que nos debemos de antes (compras, bares…): ' + eur(Math.abs(T.prevNet), 2) + ' (' + (T.prevNet > 0 ? nm(T.b.id) + ' → ' + nm(T.a.id) : nm(T.a.id) + ' → ' + nm(T.b.id)) + '). Si no, se queda acumulado.</label>' : '') +
       '<b>Por qué son ' + eur(Math.abs(withPrev), 2) + '</b>' + transferDetailHTML(T) +
       (T.loose && T.loose.length ? '<p class="hint">Ya hay apuntado un pago entre nosotros de ' + T.loose.map(m => '<b>' + eur(m.amount, 2) + '</b> (' + esc(U.dateEs(m.date)) + ') <button class="btn small" data-act="tr-link" data-id="' + m.id + '">Es esta transferencia</button>').join(' ') + '</p>' : '');
