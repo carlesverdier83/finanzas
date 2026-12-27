@@ -375,6 +375,20 @@ prueba('saldo: cuánto podría devolver, sin pasar de lo que debe ni bajar del m
     const t = await p.innerText('.sl.dv'); 
     cierto(t.includes(debe), debe + ': ' + t); }
 });
+prueba('saldo: un recibo apuntado con fecha de mañana no baja el saldo de hoy, pero sí el de final de mes', async () => {
+  const { p } = await aparato(); const ve = (cc, d) => p.evaluate(([cc, d]) => { const e = FF.ccMonthEnd(App.state, FF.account(App.state, cc), d); return [e.now, e.end]; }, [cc, d]);
+  const recibo = (cc, i, date, month) => p.evaluate(([cc, i, date, month]) => { FF.addMovement(App.state, { id: 'rm' + cc + date, type: 'gasto', date, month, subId: 'seguro', amount: 90, personId: App.state.members[i].id, accountId: cc, desc: 'Recibo' }, { allowDuplicate: true }); }, [cc, i, date, month]);
+  for (const [cc, i] of [['cc_b', 1], ['cc_a', 0]]) for (const orden of ['antes', 'después']) {
+    await p.evaluate(([cc]) => { App.state.movements = App.state.movements.filter(m => !/^rm/.test(m.id)); FF.ccStart(App.state, FF.account(App.state, cc), 1000, U.today()); }, [cc]); const [, sin] = await ve(cc);
+    await recibo(cc, i, '2027-03-25', '2027-03'); if (orden === 'antes') await p.evaluate(cc => FF.ccStart(App.state, FF.account(App.state, cc), 1000, U.today()), cc);
+    igual(await ve(cc), [1000, sin - 90], cc + ' hoy, saldo puesto ' + (orden === 'antes' ? 'después del recibo' : 'antes del recibo')); igual(await ve(cc, '2027-03-25'), [910, sin - 90], cc + ' mañana'); }
+  const [, e0] = await ve('cc_a'); await recibo('cc_a', 0, '2027-03-30', '2027-04'); await recibo('cc_a', 0, '2027-04-02', '2027-03'); igual((await ve('cc_a'))[1], e0, 'lo del mes que viene no cuenta en este');
+  await p.evaluate(() => ccAjustar(FF.account(App.state, 'cc_b'), U.today(), FF.ccBalance(App.state, FF.account(App.state, 'cc_b')).value - 990)); igual((await ve('cc_b'))[0], 990, 'al cuadrar no se cuenta el recibo de mañana'); euros(await p.evaluate(() => App.state.movements.find(m => m.type === 'ajuste').amount), 10, 'diferencia');
+});
+prueba('saldo: en fin de mes también cuenta un recibo apuntado para el mes que empieza', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await conCobros(p, 2280); const mira = () => p.evaluate(() => { const e = FF.ccAfterSteps(App.state, FF.account(App.state, 'cc_b'), '2027-04'); return [e.now, e.after, e.gastos, e.end]; }); igual(await mira(), [2280, 1035, -725, 310], 'sin recibo');
+  for (const [id, date] of [['r1', '2027-04-01'], ['r2', '2027-04-05']]) await p.evaluate(([id, date]) => FF.addMovement(App.state, { id, type: 'gasto', date, month: '2027-04', subId: 'seguro', amount: 50, personId: App.state.members[1].id, accountId: 'cc_b', desc: 'Recibo' }, { allowDuplicate: true }), [id, date]); igual(await mira(), [2280, 1035, -825, 210], 'con dos recibos');
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');

@@ -2732,6 +2732,8 @@ FF.ccMonthEnd = (st, acc, asOf) => {
   const b = FF.ccBalance(st, acc, asOf); if (!b) return null; asOf = asOf || U.today(); const own = acc.owner; const cur = asOf.slice(0, 7); const pend = [];
   /* lo que ya se ha cobrado o pagado y es del mes que viene (nómina, alquiler, transferencia…) no cuenta para saber si se llega a final de este */
   const next = U.round2(U.sum(FF.ccFlows(st, acc, acc.track.date, asOf).items.filter(([m]) => m.month > cur), x => x[1])); if (Math.abs(next) >= 0.5) pend.push({ desc: 'Lo ya apuntado del mes que viene (no cuenta aquí)', amount: U.round2(-next), month: cur, next: true });
+  /* lo ya apuntado con fecha de los próximos días: el banco aún no lo ha pasado, así que no está en el saldo de hoy, pero sí cuenta a final de mes */
+  FF.ccFlows(st, acc, asOf > acc.track.date ? asOf : acc.track.date, cur + '-' + U.pad(U.daysInMonth(cur))).items.filter(([m]) => m.month <= cur).sort((x, y) => x[0].date < y[0].date ? -1 : 1).forEach(([m, d]) => pend.push({ desc: (m.desc || (FF.sub(st, m.subId) || {}).name || 'Apunte') + ' (el ' + Number(m.date.slice(8, 10)) + ')', amount: U.round2(d), month: cur, dated: true }));
   const rec = FF.pendingRecurring(st, cur); rec.forEach(x => {
     if (x.personId !== own) return; if (x.debtId && FF.debtAccount(st, x.debtId)) return;   // se paga con la hucha personal
     const sign = x.type === 'ingreso' ? 1 : (['gasto', 'aportacion', 'cuota_deuda'].includes(x.type) ? -1 : 0); if (sign) pend.push({ desc: x.desc, amount: U.round2(sign * x.amount), month: cur });
@@ -2758,8 +2760,8 @@ FF.ccAfterSteps = (st, acc, ym, withPrev) => {
   M.steps.filter(x => !x.done || (x.k === 'trans' && withPrev && !M.T.done.length)).forEach(x => FF.startStep(c, ym, x.k, today, x.k === 'trans' && withPrev));
   const ids = new Set(FF.ccFlows(st, acc, acc.track.date, today).items.map(([m]) => m.id)); let trans = 0, ahorro = 0;
   FF.ccFlows(c, ca, ca.track.date, today).items.filter(([m]) => !ids.has(m.id)).forEach(([m, d]) => { if (m.type === 'aportacion' || FF.isHucha(FF.account(c, m.accountId) || {})) ahorro += d; else trans += d; });
-  const e = FF.ccMonthEnd(c, ca, today < ym + '-01' ? ym + '-01' : today); const P = f => U.round2(U.sum(e.pending.filter(f), x => x.amount));
-  return { now: b.value, trans: U.round2(trans), ahorro: U.round2(ahorro), after: e.now, entra: P(x => x.amount > 0), gastos: P(x => x.amount < 0), end: e.end, month: ym, due: e.due };
+  const e = FF.ccMonthEnd(c, ca, today < ym + '-01' ? ym + '-01' : today); const P = f => U.round2(U.sum(e.pending.filter(f), x => x.amount)); const after = U.round2(b.value + trans + ahorro);   // lo fechado el día 1 ya está en e.now: es gasto del mes
+  return { now: b.value, trans: U.round2(trans), ahorro: U.round2(ahorro), after, entra: P(x => x.amount > 0), gastos: U.round2(e.now - after + P(x => x.amount < 0)), end: e.end, month: ym, due: e.due };
 };
 FF.accKind = a => !a ? null : (a.fund ? 'dania' : (FF.isHucha(a) ? 'hucha' : (a.type === 'corriente' || FF.isPocket(a) ? 'personal' : (FF.isPool(a) ? 'ahorro' : 'otro'))));
 FF.planMove = (st, o) => {
@@ -3460,7 +3462,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.11';
+const FF_APP_VERSION = '2026.12.27.12';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -6014,7 +6016,7 @@ function ccMovesHTML(a) {
   items.forEach(([m, d]) => { run = U.round2(run + d); const sb = FF.sub(st, m.subId); h += row(dm(m.date), label(m), [sb && m.type !== 'liquidacion' ? esc(sb.name) : '', !m.accountId && ['gasto', 'ingreso', 'devolucion', 'cuota_deuda'].includes(m.type) ? 'apuntado sin cuenta: se cuenta en esta' : ''].filter(Boolean).join(' · '), d, run); });
   h += row(dm(today), '<b>Saldo hoy</b>', items.length ? items.length + (items.length === 1 ? ' apunte' : ' apuntes') + ' desde el cuadre' : 'sin apuntes desde el cuadre', null, run, 'tot');
   const e = FF.ccMonthEnd(st, a);
-  if (e && e.pending.length) { let r2 = e.now; e.pending.forEach(x => { r2 = U.round2(r2 + x.amount); h += row('', esc(x.desc), x.next ? 'nómina, alquiler, ahorro o traspasos' : x.est ? 'si se gasta todo lo que queda' : (/^Lo pendiente/.test(x.desc) ? 'lo que se debe entre nosotros, si se paga este mes' : x.month && x.month !== today.slice(0, 7) ? 'cuenta en ' + esc(U.monthName(x.month)) : 'falta por pasar'), x.amount, r2); });
+  if (e && e.pending.length) { let r2 = e.now; e.pending.forEach(x => { r2 = U.round2(r2 + x.amount); h += row('', esc(x.desc), x.next ? 'nómina, alquiler, ahorro o traspasos' : x.est ? 'si se gasta todo lo que queda' : x.dated ? 'ya apuntado; el banco aún no lo ha pasado' : (/^Lo pendiente/.test(x.desc) ? 'lo que se debe entre nosotros, si se paga este mes' : x.month && x.month !== today.slice(0, 7) ? 'cuenta en ' + esc(U.monthName(x.month)) : 'falta por pasar'), x.amount, r2); });
     h += row('', '<b>Previsto a final de ' + esc(U.monthShort(e.month)) + '</b>', '', null, e.end, 'tot'); }
   return h + '</tbody></table></div><p class="hint">Desde el cuadre se cuentan los apuntes con esta cuenta y los de ' + esc(FF.memberName(st, a.owner)) + ' sin cuenta. Lo pagado en efectivo no sale de aquí.</p>';
 }
