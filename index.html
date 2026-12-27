@@ -471,6 +471,7 @@ body[data-route=inicio] .hero .btn{background:#fff;color:#154F9C;border-color:#f
 @media (max-width:380px){.tiles4.casa .ti{width:30px;height:30px;border-radius:10px}.tiles4.casa .ti svg{width:17px}.tiles4.casa .tile4{padding:10px;column-gap:8px}.tiles4.casa .v{font-size:18px}}
 /* fin de mes */
 .fm{margin-bottom:16px}.fm h2{margin:0;font-size:21px}.fm .fs{margin:4px 0 0;color:var(--ink2)}.fm .fmok{color:var(--good)}.fm .chk{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--good)}.fm .chk.mal{color:var(--warn)}
+.sl{border-radius:18px;padding:14px;margin:14px 0 4px;background:#EEF3FC;color:var(--ink)}.sl.ok{background:#E4F6EF}.sl.no{background:#FFF1D9}.sl.dv{margin:0 0 16px;max-width:560px}.sl .t{display:block;font-size:17px;line-height:1.3}.sl p{margin:5px 0 0;font-size:14px;color:var(--ink2)}.sl .fl{display:flex;justify-content:space-between;gap:12px;color:var(--ink);margin-top:7px}.sl .fl.tt{border-top:1px solid rgba(20,32,58,.15);padding-top:8px;font-weight:700}.sl .f{display:flex;gap:10px;margin-top:10px;max-width:420px}.sl .f input{flex:1;min-width:0;font-weight:700;font-size:18px}
 .fm .who{font-weight:700;font-size:14px;color:var(--ink2);margin:16px 0 6px}.fmgs{display:flex;flex-wrap:wrap;gap:0 16px}.fmg{flex:1 1 300px;min-width:0}.fm .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px;align-items:start}
 .fm .mv{border-radius:18px;background:#F1F5FB;padding:14px 14px 8px;min-width:0}.fm .mv.d{background:#E4F6EF;padding-bottom:14px}.fm .mv>.r{display:flex;align-items:center;gap:12px}.fm .mv>.r>div{flex:1;min-width:0}.fm .mv>.r .t{font-weight:600}.fm .mv>.r .a{font-weight:800;font-size:25px;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}.fm .mv>.r .d2{font-size:13.5px;color:var(--ink2)}
 .fm .mv>.r>.ok{width:32px;height:32px;border-radius:50%;background:var(--good);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}.fml{background:none;border:0;padding:10px 0;font:600 14px var(--sans);color:#1B66C4;cursor:pointer;min-height:40px}
@@ -2700,7 +2701,7 @@ FF.sellRetention = (st, accId, amount, date) => {
 FF.ccFlows = (st, acc, from, to) => {
   const own = acc.owner; const inR = m => m.date > from && (!to || m.date <= to); let inn = 0, out = 0; const items = [];
   st.movements.forEach(m => {
-    if (!inR(m)) return; let d = 0;
+    if (!inR(m) || (m.defer && !m.compensado && !m.compT)) return; let d = 0;   // lo que la hucha compensará a fin de mes aún no se ha movido
     if (m.type === 'ajuste' && m.accountId === acc.id) d = m.dir === 'in' ? m.amount : -m.amount;
     else if ((m.type === 'gasto' || m.type === 'cuota_deuda') && (m.accountId === acc.id || (!m.accountId && m.personId === own))) d = -m.amount;
     else if (m.type === 'devolucion' && (m.accountId === acc.id || (!m.accountId && m.personId === own))) d = m.amount;
@@ -2735,6 +2736,21 @@ FF.ccMonthEnd = (st, acc, asOf) => {
   /* pagos grandes de este mes sin pagar: no se sabe quién los pagará, así que no se restan, pero se avisa */
   const due = st.provisions.filter(p => p.active !== false && FF.provNextDue(st, p, cur) === cur && !st.movements.some(x => x.month === cur && x.subId === p.subId && FF.isSpend(x)) && [null, own].includes(FF.usualPayer(st, p.subId))).map(p => ({ name: p.name, amount: FF.provAmount(st, p), month: cur }));
   return { now: b.value, pending: pend, end: U.round2(b.value + U.sum(pend, x => x.amount)), month: cur, due };
+};
+/* empezar a seguir hoy: lo que se apunte después, aunque sea de hoy, tiene que contar; lo de hoy ya apuntado está dentro del saldo */
+FF.ccStart = (st, acc, balance, d) => {
+  const t = { date: d, balance: U.round2(balance), checked: d };
+  if (d === U.today()) { t.date = todayShift(-1); const f = FF.ccFlows(st, acc, t.date, d); t.balance = U.round2(balance - f.inn + f.out); }
+  acc.track = Object.assign(t, acc.track && acc.track.min ? { min: acc.track.min } : {}); return t;
+};
+/* cómo quedará la cuenta a final del mes ym cuando se hagan los movimientos que faltan. Se hacen en una copia: aquí no cambia nada */
+FF.ccAfterSteps = (st, acc, ym, withPrev) => {
+  const b = FF.ccBalance(st, acc), M = b && FF.monthStart(st, ym); if (!M) return null; const today = U.today(), c = U.clone(st), ca = FF.account(c, acc.id);
+  M.steps.filter(x => !x.done || (x.k === 'trans' && withPrev && !M.T.done.length)).forEach(x => FF.startStep(c, ym, x.k, today, x.k === 'trans' && withPrev));
+  const ids = new Set(FF.ccFlows(st, acc, acc.track.date, today).items.map(([m]) => m.id)); let trans = 0, ahorro = 0;
+  FF.ccFlows(c, ca, ca.track.date, today).items.filter(([m]) => !ids.has(m.id)).forEach(([m, d]) => { if (m.type === 'aportacion' || FF.isHucha(FF.account(c, m.accountId) || {})) ahorro += d; else trans += d; });
+  const e = FF.ccMonthEnd(c, ca, today < ym + '-01' ? ym + '-01' : today); const P = f => U.round2(U.sum(e.pending.filter(f), x => x.amount));
+  return { now: b.value, trans: U.round2(trans), ahorro: U.round2(ahorro), after: e.now, entra: P(x => x.amount > 0), gastos: P(x => x.amount < 0), end: e.end, month: ym, due: e.due };
 };
 FF.accKind = a => !a ? null : (a.fund ? 'dania' : (FF.isHucha(a) ? 'hucha' : (a.type === 'corriente' || FF.isPocket(a) ? 'personal' : (FF.isPool(a) ? 'ahorro' : 'otro'))));
 FF.planMove = (st, o) => {
@@ -3435,7 +3451,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.7';
+const FF_APP_VERSION = '2026.12.27.9';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -5999,7 +6015,7 @@ A['cc-start'] = el => {
     onSubmit: E => { const b = U.parseAmount(E.b.value); if (isNaN(b)) { App.toast('Escribe el saldo de la cuenta.', 'bad'); return; } const d = E.d.value || U.today(); const mn = U.parseAmount(E.mn.value);
       let hb = null; if (E.h.checked) { hb = U.parseAmount(E.hb.value); if (isNaN(hb) || hb < 0) { App.toast('Escribe el saldo de la hucha.', 'bad'); return; } }
       App.closeModal(); App.mutate(() => {
-        a.track = { date: d, balance: U.round2(b), checked: d }; if (!isNaN(mn) && mn > 0) a.track.min = U.round2(mn);
+        FF.ccStart(st, a, b, d); if (!isNaN(mn) && mn > 0) a.track.min = U.round2(mn);
         if (hb != null) { const id = 'hp_' + a.owner; let h = FF.account(st, id); if (!h) { h = { id, name: E.hn.value.trim() || 'Hucha personal', entity: a.entity || '', owner: a.owner, type: 'ahorro', includeNetWorth: true, personal: true, purpose: 'Ahorro personal', defaultSplit: { [a.owner]: 1 } }; st.accounts.push(h); }
           const hm = U.parseAmount(E.hm.value); if (!isNaN(hm) && hm > 0) h.min = U.round2(hm);
           if (hb > 0) FF.addMovement(st, { type: 'aportacion', date: d, amount: U.round2(hb), toAccountId: id, personId: a.owner, origen: 'previo', split: { [a.owner]: 1 }, compensar: false, desc: 'Saldo inicial de ' + h.name }, { allowDuplicate: true }); }
@@ -6032,10 +6048,14 @@ A['cc-check'] = el => {
   App.modal({ title: 'Cuadrar ' + a.name + ' con el banco', body: '<p class="lead">Según lo apuntado, hoy debería haber <b>' + eur(b.value, 2) + '</b>. Escribe lo que dice el banco: la diferencia se apunta como «sin detallar» (solo de ' + esc(FF.memberName(st, a.owner)) + ', no cuenta en lo familiar).</p><div class="fgrid"><label class="field"><span>Saldo en el banco (€)</span><input name="r" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Cuadrar', primary: true, submit: true }],
     onSubmit: E => { const r = U.parseAmount(E.r.value); if (isNaN(r)) { App.toast('Escribe el saldo del banco.', 'bad'); return; } const d = E.d.value || U.today(); const calc = FF.ccBalance(st, a, d).value; const diff = U.round2(calc - r); App.closeModal();
-      if (Math.abs(diff) < 0.5) { App.mutate(() => { a.track.checked = d; }, null); App.toast('Cuadra con el banco. ✓', 'ok'); return; }
-      let id; App.mutate(() => { id = FF.addMovement(st, { type: 'ajuste', date: d, amount: Math.abs(diff), dir: diff > 0 ? 'out' : 'in', accountId: a.id, personId: a.owner, desc: diff > 0 ? 'Gastos personales sin detallar' : 'Entradas sin detallar' }, { allowDuplicate: true }).id; a.track.checked = d; }, null);
-      App.undoToast((diff > 0 ? 'Apuntados ' : 'Apuntadas ') + U.eur(Math.abs(diff), 2) + (diff > 0 ? ' de gastos personales sin detallar.' : ' de entradas sin detallar.'), [id]); } });
+      ccAjustar(a, d, diff); } });
 };
+/* el id sale de la cuenta y del día: si los dos lo apuntan a la vez, al juntarse queda uno */
+function ccAjustar(a, d, diff) {
+      const st = App.state; if (Math.abs(diff) < 0.5) { App.mutate(() => { a.track.checked = d; }, null); App.toast('Cuadra con el banco. ✓', 'ok'); return; }
+      let id = 'aj_' + a.id + '_' + d; if (st.movements.some(m => m.id === id)) id = U.uid('aj'); App.mutate(() => { id = FF.addMovement(st, { id, type: 'ajuste', date: d, amount: Math.abs(diff), dir: diff > 0 ? 'out' : 'in', accountId: a.id, personId: a.owner, desc: diff > 0 ? 'Gastos personales sin detallar' : 'Entradas sin detallar' }, { allowDuplicate: true }).id; a.track.checked = d; }, null);
+      App.undoToast((diff > 0 ? 'Apuntados ' : 'Apuntadas ') + U.eur(Math.abs(diff), 2) + (diff > 0 ? ' de gastos personales sin detallar.' : ' de entradas sin detallar.'), [id]);
+}
 /* botones de una ficha: el principal a la vista y el resto en «⋯ Más» */
 function cardActions(a, P) {
   const B = (act, label, extra, prim) => '<button class="btn small' + (prim ? ' primary' : '') + '" data-act="' + act + '" ' + extra + '>' + label + '</button>';
@@ -6187,8 +6207,33 @@ function finMesHTML() {
   const quien = [M.a.id, M.b.id].sort((x, y) => (y === me) - (x === me)); const grupos = quien.map(w => { const l = steps.filter(x => x.who === w); return l.length ? '<div class="fmg"><div class="who">' + (w === me ? 'Te toca a ti' : 'Le toca a ' + nm(w)) + '</div><div class="g">' + l.map(mv).join('') + '</div></div>' : ''; }).join('');
   const faltan = FF.adults(st).filter(p => ((st.incomePlan[ym] || {})[p.id] || {}).amount >= 1 && !st.movements.some(m => m.type === 'ingreso' && m.month === ym && m.personId === p.id)); const cobrado = U.sum(st.movements.filter(m => m.type === 'ingreso' && m.month === ym), m => m.amount);
   const n = steps.length; const antes = M.steps[1].done ? '' : faltan.length ? '<p class="chk mal">Primero apuntad lo que ' + (faltan.length > 1 ? 'han' : 'ha') + ' cobrado ' + faltan.map(p => esc(p.name)).join(' y ') + ' para ' + mesCorto(ym) + ': las cifras pueden cambiar.</p>' : '<p class="chk">✓ Cobros de ' + mesCorto(ym) + ' apuntados: ' + eur(cobrado, 0) + '</p>';
-  return card('<h2>Fin de mes: ' + (H0.length ? (n === 1 ? 'queda 1 movimiento' : 'quedan ' + n + ' movimientos') : n + (n === 1 ? ' movimiento' : ' movimientos')) + '</h2><p class="fs">' + (H0.length ? 'Podéis hacerlo otro día.' : 'Con todos los gastos de ' + mesCorto(prev) + ' apuntados, hacedlos en el banco y marcadlos aquí.') + '</p>' + antes + '<div class="fmgs">' + grupos + '</div>' +
+  return card('<h2>Fin de mes: ' + (H0.length ? (n === 1 ? 'queda 1 movimiento' : 'quedan ' + n + ' movimientos') : n + (n === 1 ? ' movimiento' : ' movimientos')) + '</h2><p class="fs">' + (H0.length ? 'Podéis hacerlo otro día.' : 'Con todos los gastos de ' + mesCorto(prev) + ' apuntados, hacedlos en el banco y marcadlos aquí.') + '</p>' + antes + saldoFinMesHTML(ym, M, faltan) + '<div class="fmgs">' + grupos + '</div>' +
     (H0.length ? '<div class="who">Ya está</div><div class="g">' + H0.map(hecho).join('') + '</div>' : '') + (n > 1 && !Role.user() ? '<button class="fml" data-act="ms-all">Marcar los ' + n + ' como hechos</button>' : ''));
+}
+/* ¿le llega el mes a quien pasa el dinero al ahorro y a la hucha? Una cifra al mes, antes de mover nada, y la cuenta de cómo queda. No cambia ningún importe */
+function saldoFinMesHTML(ym, M, faltan) {
+  const st = App.state, today = U.today(), prev = U.addMonths(ym, -1), who = M.steps[2].who || M.b.id; const a = st.accounts.find(x => x.type === 'corriente' && x.owner === who); if (!a || faltan.some(p => p.id === who)) return '';
+  const nm = esc(FF.memberName(st, who)), mes = mesCorto(ym), fin = prev + '-' + U.pad(U.daysInMonth(prev)); const box = (c, h) => '<div class="sl ' + c + '">' + h + '</div>';
+  if ((!a.track || (a.track.checked || a.track.date) < (today < fin ? today : fin)) && App._slNo !== ym) return box('', '<label for="sl-in"><b class="t">¿Cuánto hay hoy en la cuenta de ' + nm + '?</b></label><p>Lo que dice el banco' + (M.steps.some(x => x.done) ? ', con lo que ya hayáis movido.' : ', antes de mover nada.') + ' Así sabréis si le llega ' + mes + '.</p><div class="f"><input id="sl-in" inputmode="decimal" autocomplete="off" placeholder="0,00"><button class="btn primary" data-act="sl-ok" data-id="' + a.id + '">Guardar</button></div><button class="fml" data-act="sl-no" data-m="' + ym + '">Ahora no</button>');
+  const e = a.track && FF.ccAfterSteps(st, a, ym, !!App._trPrev); if (!e) return ''; const min = Number(a.track.min) || 0, mal = e.end < -0.5, justo = !mal && e.end < min - 0.5;
+  const ln = (t, v, c) => '<p class="fl' + (c ? ' tt' : '') + '"><span>' + t + '</span><b class="num">' + (c || t === 'Hay hoy' ? '' : v > 0 ? '+' : '') + eur(v, 0) + '</b></p>', si = (t, v) => Math.abs(v) >= 0.5 ? ln(t, v) : '';
+  const cuenta = ln('Hay hoy', e.now) + si(e.trans > 0 ? 'Le pasa ' + esc((who === M.a.id ? M.b : M.a).name) : 'Pasa a ' + esc((who === M.a.id ? M.b : M.a).name), e.trans) + si('Al ahorro y a la hucha', e.ahorro) + ln('Le quedan para ' + mes, e.after, 1) + si('Aún tiene que cobrar', e.entra) + si('Su parte de los gastos de ' + mes, e.gastos) + ln('A final de ' + mes, e.end, 1);
+  const otro = who === M.a.id ? M.b : M.a, falta = U.round2(-e.end), k = 'fm:saldo'; let sol = '';
+  if (mal) { const o = st.accounts.find(x => x.type === 'corriente' && x.owner === otro.id && x.track), oe = o && FF.ccAfterSteps(st, o, ym, !!App._trPrev);
+    sol = '<p>' + (oe && oe.end - falta < 0 ? 'A ' + esc(otro.name) + ' tampoco le sobra para cubrirlo. Podéis ahorrar menos en ' + mes + ' o usar la hucha.' : '<b>Una solución:</b> después de marcar los movimientos, que ' + esc(otro.name) + ' le pase ' + eur(falta, 0) + ' más. Se apunta en Entre nosotros y cuenta en lo que os debéis.') + ' Los movimientos de abajo no cambian.</p>'; }
+  return box(mal ? 'no' : justo ? 'no' : 'ok', '<b class="t">' + (mal ? 'A ' + nm + ' le faltarían ' + eur(falta, 0) + ' en ' + mes : (justo ? 'A ' + nm + ' le llega ' + mes + ', pero justo' : '✓ A ' + nm + ' le llega ' + mes)) + '</b>' + (mal ? '' : '<p>Después de estos movimientos y de su parte de los gastos, le quedarían <b>' + eur(e.end, 0) + '</b> a final de ' + mes + (justo ? ', por debajo de los ' + eur(min, 0) + ' que quiere guardar' : '') + '.</p>') + sol +
+    '<details class="fmd" data-valm="' + k + '"' + (App.valOpen[k] ? ' open' : '') + '><summary>Ver la cuenta</summary>' + cuenta + '</details>' + ccDueHTML(a, e));
+}
+A['sl-ok'] = el => { const st = App.state, a = FF.account(st, el.dataset.id), i = document.getElementById('sl-in'); if (!a || !i || (Role.user() && a.owner !== Role.member())) return; const v = U.parseAmount(i.value); if (!i.value.trim() || isNaN(v)) { App.toast('Escribe lo que dice el banco.', 'bad'); return; }
+  i.blur(); const d = U.today(); if (a.track) ccAjustar(a, d, U.round2(FF.ccBalance(st, a, d).value - v)); else App.mutate(() => FF.ccStart(st, a, v, d), 'Saldo guardado.'); };
+A['sl-no'] = el => { App._slNo = el.dataset.m; App.render(); };
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'sl-in') { ev.preventDefault(); const b = document.querySelector('[data-act="sl-ok"]'); if (b) b.click(); } });
+/* en «Lo que nos debemos»: cuánto podría devolver quien debe sin quedarse corto a final de mes. Solo orienta */
+function devolverHTML() {
+  const st = App.state, today = U.today(), rb = FF.balanceStatus(st, today).definitive; if (App.ym < today.slice(0, 7) || !rb || !rb.debtor || rb.amount < 1) return ''; const p = rb.debtor, a = st.accounts.find(x => x.type === 'corriente' && x.owner === p.id && x.track); if (!a) return '';
+  const e = (finMesListo(today) && FF.ccAfterSteps(st, a, FF.prepMonth(today) > today.slice(0, 7) ? FF.prepMonth(today) : today.slice(0, 7), false)) || FF.ccMonthEnd(st, a); const min = Number(a.track.min) || 0, v = Math.min(rb.amount, U.round2(e.end - min)), mes = mesCorto(e.month), otro = esc(FF.memberName(st, (FF.adults(st).find(x => x.id !== p.id) || {}).id));
+  const ln = (t, x) => '<p class="fl"><span>' + t + '</span><b class="num">' + eur(x, 0) + '</b></p>';
+  return '<div class="sl dv ' + (v >= 1 ? 'ok' : '') + '"><b class="t">' + (v >= 1 ? esc(p.name) + ' podría devolver hoy ' + (v < rb.amount ? 'hasta ' : 'todo: ') + eur(Math.floor(v), 0) : 'Ahora ' + esc(p.name) + ' no podría devolver nada sin quedarse corto de dinero') + '</b>' + ln('Tendrá a final de ' + mes, e.end) + (min ? ln('Mínimo que quiere guardar', -min) : '') + ln('Le debe a ' + otro + ', de meses terminados', rb.amount) + '<p>Solo es una orientación: no hay que hacer nada.</p>' + ccDueHTML(a, e) + '</div>';
 }
 A['fm-ya'] = el => { App._fmYa = el.dataset.m; App.render(); };
 A['fm-copia'] = async el => { const x = Number(el.dataset.a).toFixed(2).replace('.', ','); try { await navigator.clipboard.writeText(x); App.toast('Copiado: ' + x); } catch (e) { App.toast('No se ha podido copiar. Son ' + x + ' €.', 'warn'); } };
@@ -6401,10 +6446,10 @@ V.liquidacion = () => {
     '</div>' +
     (rb.payments.length ? '<section class="panel"><h2>Pagos entre nosotros</h2><table class="tbl compact"><thead><tr><th>Fecha</th><th>Quién paga</th><th>A quién</th><th>Nota</th><th class="r">Importe</th></tr></thead><tbody>' + rb.payments.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(m => '<tr><td>' + esc(U.dateEs(m.date)) + '</td><td>' + H.who(m.fromMember) + '</td><td>' + H.who(m.toMember) + '</td><td>' + esc(m.notes || m.desc || '') + '</td><td class="r num">' + eur(m.amount) + '</td></tr>').join('') + '</tbody></table></section>' : '');
   if (isMob()) { const tr = transferPanelHTML(S); const RR = (prov || rb).rows;
-    return '<h1 class="vh">Lo que nos debemos</h1>' + tr + (S < from || S > bs.cur ? state : '') + oweRestHTML(S, rb, prov, L, mPays) +
+    return '<h1 class="vh">Lo que nos debemos</h1>' + tr + devolverHTML() + (S < from || S > bs.cur ? state : '') + oweRestHTML(S, rb, prov, L, mPays) +
       moreDetails('owe:mes', 'Mes a mes y en total', oweSummaryHTML(S, rb, prov, L, mPays) + (RR.length ? '<table class="tbl compact keep"><tbody>' + RR.slice().reverse().map(r => '<tr><td>' + esc(U.monthLabel(r.ym)) + (prov && r.ym === bs.cur ? ' <small class="muted">en marcha</small>' : '') + '</td><td class="r num">' + (Math.abs(r.saldoA) < 0.5 ? 'en paz' : eur(Math.abs(r.saldoA), 2) + '<br><small class="muted">' + esc((r.saldoA > 0 ? rb.b : rb.a).name) + ' debe a ' + esc((r.saldoA > 0 ? rb.a : rb.b).name) + '</small>') + '</td></tr>').join('') + '</tbody></table><p class="hint">El total de cada mes incluye el alquiler, el ahorro y la hucha que aún no se habían ajustado con la transferencia.</p>' : '')) +
       apuntesH + '<p style="margin:12px 0"><button class="btn" data-act="trasp-new">Apuntar otro pago entre nosotros</button></p>'; }
-  return H.pageHead('Lo que nos debemos', 'Cada mes, una transferencia ajusta el alquiler, la inversión y los pagos futuros. El resto (compras, bares…) se va sumando aquí hasta que decidamos ajustarlo.', '<button class="btn" data-act="trasp-new">Apuntar otro pago entre nosotros</button>') + transferPanelHTML(S) + state +
+  return H.pageHead('Lo que nos debemos', 'Cada mes, una transferencia ajusta el alquiler, la inversión y los pagos futuros. El resto (compras, bares…) se va sumando aquí hasta que decidamos ajustarlo.', '<button class="btn" data-act="trasp-new">Apuntar otro pago entre nosotros</button>') + transferPanelHTML(S) + devolverHTML() + state +
     oweSummaryHTML(S, rb, prov, L, mPays) +
     (((prov || rb).rows.length) ? '<section class="panel"><h2>Cómo ha ido lo que nos debemos</h2><p class="sub">Por encima de cero es a favor de ' + esc(rb.a.name) + '; por debajo, a favor de ' + esc(rb.b.name) + '.' + (prov ? ' El último punto es el mes en curso y es provisional.' : '') + ' Cada pago que apuntemos lo acerca a cero.</p>' + Charts.line((prov || rb).rows.map(r => U.monthShort(r.ym) + ' ' + r.ym.slice(2, 4) + (prov && r.ym === bs.cur ? ' (en curso)' : '')), [{ name: 'A favor de ' + rb.a.name + ' (si es negativo, a favor de ' + rb.b.name + ')', color: '#257DE0', values: (prov || rb).rows.map(r => r.saldoA) }], { label: 'Lo que nos debemos', h: 220 }) + '</section>' : '') +
     apuntesH;
