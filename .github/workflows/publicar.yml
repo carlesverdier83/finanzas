@@ -1,0 +1,41 @@
+# Comprueba la app con datos inventados y, solo si todo va bien, la publica.
+# En las demás ramas comprueba, pero no publica.
+name: Comprobar y publicar
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-${{ github.ref }}
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.63.0
+      - run: node pruebas/comprobar.js
+      - name: Preparar lo que se publica (sin las pruebas)
+        run: |
+          mkdir _site
+          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png fondos-precios.json _site/
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+  publicar:
+    needs: comprobar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.p.outputs.page_url }}
+    steps:
+      - id: p
+        uses: actions/deploy-pages@v4

@@ -10,7 +10,7 @@ on:
     paths: ['.github/workflows/precios-fondos.yml']
 permissions:
   contents: write
-  pages: write
+  actions: write   # para pedir que se compruebe y se publique
 concurrency:
   group: precios-fondos
 jobs:
@@ -63,4 +63,4 @@ jobs:
       - name: Volver a publicar la app
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::No se ha podido pedir la publicación"
+        run: gh workflow run publicar.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::No se ha podido pedir la publicación"

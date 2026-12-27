@@ -1,0 +1,219 @@
+/* Comprobaciones antes de publicar. Todo con datos inventados y un OneDrive de mentira: no sale nada a internet.
+   Uso:  node pruebas/comprobar.js            comprueba la app de esta carpeta
+         node pruebas/comprobar.js otra.html  comprueba otra versión
+         SOLO=hucha node pruebas/comprobar.js solo las que llevan esa palabra
+   Hace falta Node, playwright-core y Chrome. Si algo falla, termina con error y no se publica. */
+const fs = require('fs'), path = require('path');
+const { chromium } = (() => { try { return require('playwright-core'); } catch (e) { return require(process.env.PLAYWRIGHT || 'playwright'); } })();
+const datos = require('./datos.js'), OneDrive = require('./onedrive-inventado.js');
+const raiz = path.join(__dirname, '..'), archivo = process.argv[2] || path.join(raiz, 'index.html');
+const HTML = fs.readFileSync(archivo, 'utf8');
+const URL0 = 'https://app.invalid/';
+
+const pruebas = []; const prueba = (nombre, fn) => pruebas.push({ nombre, fn });
+const igual = (a, b, que) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { let i = 0; while (x && y && x[i] === y[i]) i++; const c = z => String(z).slice(Math.max(0, i - 60), i + 120); throw new Error(que + ': sale ' + c(x) + ' y se esperaba ' + c(y)); } };
+const cierto = (c, que) => { if (!c) throw new Error(que); };
+const euros = (a, b, que) => { if (!(Math.abs(a - b) < 0.005)) throw new Error(que + ': salen ' + a + ' € y se esperaban ' + b + ' €'); };
+const espera = async (fn, que, ms = 8000) => { const t = Date.now(); for (;;) { if (await fn()) return; if (Date.now() - t > ms) throw new Error('No ha llegado a pasar: ' + que); await new Promise(r => setTimeout(r, 40)); } };
+let navegador, base = {};
+
+/* un aparato: navegador limpio con la app abierta. nube: OneDrive inventado compartido entre aparatos */
+async function aparato({ nube, quien = 'ana', dia = '2027-03-24', hora = '12:00', ancho = 390, estado, limpio, copia } = {}) {
+  const c = await navegador.newContext({ viewport: { width: ancho, height: 850 }, isMobile: ancho < 700, hasTouch: ancho < 700, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
+  const ap = { c, errores: [], retraso: null, sinRed: false };
+  await c.route('**/*', async r => {
+    const q = r.request(), u = q.url();
+    if (u === URL0) return r.fulfill({ contentType: 'text/html; charset=utf-8', body: HTML });
+    if (nube && /^https:\/\/(graph\.microsoft\.com|descarga\.invalid)\//.test(u)) {
+      if (ap.sinRed) return r.abort();
+      if (ap.retraso) await ap.retraso(q.method(), u);
+      const x = nube.atender(q.method(), u, q.headers(), q.postData());
+      return r.fulfill({ status: x.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: x.body }).catch(() => { });
+    }
+    return r.fulfill({ status: 404, body: '' });
+  });
+  await c.addInitScript(([con, loc]) => { window.__avisos = []; if (!con) return; window.FF_SYNC_GRAPH_TEST = con; try { if (!localStorage.getItem('ff.sync.loc')) localStorage.setItem('ff.sync.loc', JSON.stringify(loc)); } catch (e) { } }, [nube ? quien : null, nube ? nube.carpetaDe(quien) : null]);
+  ap.reloj = (d, h = '12:00') => Promise.all(c.pages().map(p => p.clock.setFixedTime(new Date(d + 'T' + h + ':00+0' + (d >= '2027-03-28' && d < '2027-10-31' ? 2 : 1) + ':00'))));
+  ap.ventana = async () => {
+    const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => ap.errores.push(e.message));
+    await p.clock.setFixedTime(new Date(dia + 'T' + hora + ':00+0' + (dia >= '2027-03-28' && dia < '2027-10-31' ? 2 : 1) + ':00')); await p.goto(URL0);
+    await p.waitForFunction(() => typeof App !== 'undefined' && document.querySelector('#view').innerHTML.length > 50); return p;
+  };
+  ap.p = await ap.ventana();
+  if (!limpio && !(nube && nube.leer('datos.json'))) { await ap.p.evaluate(s => finishStart(s), estado || await inventar(ap.p)); if (nube) await alDia(ap.p); }
+  else if (!limpio) await ap.p.waitForFunction(() => App.state && Sync.st === 'ok');
+  return ap;
+}
+const inventar = p => p.evaluate('(() => { ' + datos.toString() + '\nreturn datosInventados(FF); })()');
+const alDia = async p => { await espera(() => p.evaluate(async () => { if (Sync.busy) return false; clearTimeout(Sync.timer); await App.flush(); const ok = await Sync.run(); return ok && !Sync.again; }), 'sincronizar'); await p.waitForTimeout(30); };
+const gasto = (p, id, amount, mas) => p.evaluate(async ([id, amount, mas]) => { const m = FF.addMovement(App.state, Object.assign({ id, type: 'gasto', date: U.today(), subId: 'supermercado', amount, personId: App.state.members[0].id, accountId: 'cc_a', desc: 'Compra ' + id }, mas), { allowDuplicate: true }); await App.save(true); App.render(); return m.id; }, [id, amount, mas]);
+const tiene = (p, id) => p.evaluate(id => App.state.movements.some(m => m.id === id), id);
+const enNube = (nube, id) => nube.leer('datos.json').movements.some(m => m.id === id);
+const hucha = (p, d) => p.evaluate(d => FF.computePools(App.state, d || U.today()).hucha.value, d);
+const paso = (p, k, d = '2027-03-31') => p.evaluate(([k, d]) => { App.mutate(() => FF.startStep(App.state, '2027-04', k, d, false)); }, [k, d]);
+const ir = async (p, r) => { await p.evaluate(r => { location.hash = '#/' + r; }, r); await p.waitForTimeout(120); };
+
+/* ---------- cuentas ---------- */
+prueba('cuentas: las cifras del mes son las hechas a mano', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' });
+  const r = await p.evaluate(() => { const st = App.state, s = FF.monthSummary(st, '2027-03'), M = FF.monthStart(st, '2027-04'); return { entra: s.ingresos, gastos: s.consumo, sob: M.sp.amount, tr: M.steps[0].amount, quien: M.steps[0].who === st.members[0].id, h: M.steps[2].amount }; });
+  euros(r.entra, 3600, 'entra'); euros(r.gastos, 2110, 'gastos'); euros(await hucha(p), 600, 'hucha');
+  euros(r.sob, 790, 'sobrante (3600 − 2110 − 600 − 100)'); euros(r.h, 890, 'lo que va a la hucha (100 + 790)');
+  euros(r.tr, 245, 'transferencia (la mitad de 1000 + 600 + 890, menos los 1000 ya pagados)'); cierto(r.quien, 'la transferencia la hace Ana');
+});
+
+/* ---------- cierre ---------- */
+prueba('cierre: el orden de los pasos no cambia el resultado', async () => {
+  for (const orden of [['trans', 'ahorro', 'hucha'], ['trans', 'hucha', 'ahorro'], ['ahorro', 'trans', 'hucha'], ['ahorro', 'hucha', 'trans'], ['hucha', 'trans', 'ahorro'], ['hucha', 'ahorro', 'trans']]) {
+    const { p, c } = await aparato({ dia: '2027-03-31', hora: '21:00' }); for (const k of orden) await paso(p, k); const q = orden.join(', ');
+    euros(await hucha(p), 1490, 'hucha con el orden ' + q);
+    euros(await p.evaluate(() => FF.sobrantePendiente(App.state, '2027-04', U.today()).amount), 0, 'sobrante sin decidir con el orden ' + q);
+    const l = await p.evaluate(() => App.state.movements.filter(m => m.month === '2027-04').map(m => [m.type, m.amount]).sort((x, y) => x[1] - y[1]));
+    igual(l, [['aportacion', 100], ['aportacion', 200], ['liquidacion', 245], ['aportacion', 400], ['aportacion', 790]], 'lo apuntado con el orden ' + q); await c.close();
+  }
+});
+prueba('cierre: el botón «Hecho todo» apunta los tres pasos', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio');
+  await p.locator('[data-act=ms-all] >> visible=true').first().click(); await p.locator('#modal-root .btn.primary').click(); await p.waitForTimeout(200);
+  euros(await hucha(p), 1490, 'hucha'); cierto(await p.evaluate(() => FF.monthStart(App.state, '2027-04').allDone), 'los tres pasos quedan hechos');
+});
+prueba('cierre: solo se cierra cuando toca y no cambia ninguna cifra', async () => {
+  const { p } = await aparato({ nube: OneDrive(), dia: '2027-03-31', hora: '21:00' }); cierto(await p.evaluate(() => { try { FF.closeMonth(U.clone(App.state), '2027-03'); return false; } catch (e) { return true; } }), 'no deja cerrar un mes que no ha acabado');
+  for (const k of ['ahorro', 'hucha', 'trans']) await paso(p, k); await p.evaluate(() => App.flush());
+  const cifras = () => p.evaluate(() => { const s = FF.monthSummary(App.state, '2027-03'); return [s.ingresos, s.consumo, s.ahorro, s.reservas, FF.runningBalance(App.state, '2027-03', '2027-03').rows, FF.computePools(App.state, '2027-04-06').hucha.value]; });
+  igual(await p.evaluate(() => FF.autoCloseCandidates(App.state, '2027-04-04')), [], 'antes del día 5'); const antes = await cifras();
+  await p.clock.setFixedTime(new Date('2027-04-06T10:00:00+02:00')); await p.evaluate(() => App.render()); await p.waitForFunction(() => FF.isClosed(App.state, '2027-03'));
+  igual(await cifras(), antes, 'cifras de marzo antes y después de cerrar');
+  cierto(await p.evaluate(() => { try { FF.updateMovement(App.state, 'inv39', { amount: 1 }); return false; } catch (e) { return true; } }), 'un apunte de un mes terminado no se puede cambiar');
+});
+prueba('cierre: si falta decidir el sobrante, el mes no se cierra solo', async () => {
+  const { p } = await aparato({ dia: '2027-04-06' }); await p.waitForTimeout(400);
+  cierto(!await p.evaluate(() => FF.isClosed(App.state, '2027-03')), 'marzo sigue abierto');
+});
+
+/* ---------- hucha ---------- */
+prueba('hucha: no se toca si no se dice', async () => {
+  const { p } = await aparato(); await gasto(p, 'seg', 360, { subId: 'seguro', desc: 'Seguro del coche' });
+  euros(await hucha(p), 600, 'hucha tras pagar el seguro con la cuenta'); cierto(!await p.evaluate(() => App.state.movements.find(m => m.id === 'seg').coveredBy), 'el gasto no queda cubierto');
+  await p.clock.setFixedTime(new Date('2027-03-31T21:00:00+02:00')); euros(await p.evaluate(() => FF.sobrantePendiente(App.state, '2027-04', U.today()).amount), 430, 'sobrante (790 − 360)');
+});
+prueba('hucha: cubrir un gasto lo descuenta una vez, y borrar y deshacer lo deja igual', async () => {
+  const { p } = await aparato(); await gasto(p, 'seg', 360, { subId: 'seguro', desc: 'Seguro del coche' });
+  await p.evaluate(() => { App.mutate(() => FF.coverWithHucha(App.state, ['seg'], U.today())); }); euros(await hucha(p), 240, 'hucha tras cubrir 360 €');
+  igual(await p.evaluate(() => FF.auditState(App.state, ['2027-03'], U.today()).map(x => x.text)), [], 'descuadres'); await ir(p, 'movimientos');
+  await p.evaluate(() => A['mov-del']({ dataset: { id: 'seg' } })); await p.locator('#modal-root .btn.danger, #modal-root .btn.primary').first().click(); await p.waitForTimeout(150);
+  cierto(!await tiene(p, 'seg'), 'borrado'); euros(await hucha(p), 600, 'hucha tras borrar el gasto');
+  await p.locator('#toasts >> text=Deshacer').click(); await p.waitForTimeout(150); cierto(await tiene(p, 'seg'), 'vuelve con «Deshacer»'); euros(await hucha(p), 240, 'hucha tras deshacer');
+});
+
+/* ---------- sincronización ---------- */
+const dos = async () => { const nube = OneDrive(); const a = await aparato({ nube }), b = await aparato({ nube, quien: 'luis' }); return { nube, a, b }; };
+prueba('sincronización: lo apuntado a la vez en dos aparatos se junta', async () => {
+  const { nube, a, b } = await dos(); await gasto(a.p, 'g-ana', 11); await gasto(b.p, 'g-luis', 12);
+  await Promise.all([alDia(a.p), alDia(b.p)]); await alDia(a.p); await alDia(b.p);
+  for (const id of ['g-ana', 'g-luis']) cierto(await tiene(a.p, id) && await tiene(b.p, id) && enNube(nube, id), id + ' está en los dos y en OneDrive');
+});
+prueba('sincronización: dos ventanas en el mismo aparato no se borran nada', async () => {
+  const nube = OneDrive(), a = await aparato({ nube }), v2 = await a.ventana(); await v2.waitForFunction(() => App.state && Sync.st === 'ok');
+  await gasto(a.p, 'g-v1', 21); await alDia(a.p); await alDia(v2); cierto(enNube(nube, 'g-v1'), 'sigue tras ponerse al día la segunda');
+  await gasto(v2, 'g-v2', 22); await alDia(v2); await alDia(a.p); for (const id of ['g-v1', 'g-v2']) cierto(enNube(nube, id) && await tiene(a.p, id) && await tiene(v2, id), id + ' sigue en todas partes');
+});
+prueba('sincronización: lo apuntado mientras se sube no se pierde', async () => {
+  const { nube, a, b } = await dos(); await gasto(b.p, 'g-otro', 31); await alDia(b.p); await gasto(a.p, 'g-antes', 32);
+  let suelta; const puerta = new Promise(r => { suelta = r; }); let subiendo = false; a.retraso = async m => { if (m === 'PUT') { subiendo = true; await puerta; } };
+  const run = a.p.evaluate(async () => { clearTimeout(Sync.timer); await Sync.run(); }); await espera(() => subiendo, 'empezar a subir'); await gasto(a.p, 'g-durante', 33); suelta(); await run; a.retraso = null; await alDia(a.p);
+  for (const id of ['g-otro', 'g-antes', 'g-durante']) cierto(await tiene(a.p, id) && enNube(nube, id), id + ' está aquí y en OneDrive');
+});
+prueba('sincronización: confirmar una ventana cuando acaban de llegar cambios sí apunta', async () => {
+  const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }), b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' });
+  await a.p.evaluate(() => App.setMonth('2027-04')); await ir(a.p, 'liquidacion'); await a.p.evaluate(() => A['tr-reg']({ dataset: { m: '2027-04', ym: '2027-04' } })); await a.p.waitForSelector('#modal-root .modal');
+  await gasto(b.p, 'g-llega', 41); await alDia(b.p); await a.p.evaluate(() => Sync.run()); cierto(await tiene(a.p, 'g-llega'), 'han llegado los cambios');
+  await a.p.locator('#modal-root button[type=submit]').click(); await a.p.waitForTimeout(200);
+  cierto(await a.p.evaluate(() => App.state.movements.some(m => m.type === 'liquidacion' && m.month === '2027-04')), 'la transferencia queda apuntada'); await alDia(a.p); cierto(nube.leer('datos.json').movements.some(m => m.type === 'liquidacion'), 'y en OneDrive');
+});
+prueba('sincronización: no se borra el gasto que se está escribiendo', async () => {
+  const { a, b } = await dos(); await ir(a.p, 'registro'); await a.p.fill('#view [name=amount]', '23,40'); await a.p.evaluate(() => document.activeElement.blur());
+  await gasto(b.p, 'g-entra', 51); await alDia(b.p); await a.p.evaluate(() => Sync.run()); await a.p.waitForTimeout(100); cierto(await tiene(a.p, 'g-entra'), 'han llegado los cambios');
+  igual(await a.p.inputValue('#view [name=amount]'), '23,40', 'importe a medio escribir');
+});
+prueba('sincronización: sin conexión se guarda aquí y se sube después', async () => {
+  const nube = OneDrive(), a = await aparato({ nube }); a.sinRed = true; await gasto(a.p, 'g-metro', 61); await a.p.evaluate(() => Sync.run()); cierto(!enNube(nube, 'g-metro'), 'aún no está en OneDrive');
+  await a.p.reload(); await a.p.waitForFunction(() => App.state); cierto(await tiene(a.p, 'g-metro'), 'sigue al cerrar y abrir'); a.sinRed = false; await alDia(a.p); cierto(enNube(nube, 'g-metro'), 'se sube al volver la conexión');
+});
+prueba('sincronización: el mismo pago fijo apuntado en los dos queda una vez', async () => {
+  const { nube, a, b } = await dos(); for (const [x, id] of [[a, 'alq-1'], [b, 'alq-2']]) await gasto(x.p, id, 1000, { subId: 'alquiler', month: '2027-04', recurringId: 'rec_alq', desc: 'Alquiler' });
+  await alDia(a.p); await alDia(b.p); await alDia(a.p); igual(nube.leer('datos.json').movements.filter(m => m.recurringId === 'rec_alq' && m.month === '2027-04').length, 1, 'alquileres de abril');
+});
+prueba('sincronización: un archivo dañado en OneDrive no estropea lo del aparato', async () => {
+  const nube = OneDrive(), a = await aparato({ nube }), n = await a.p.evaluate(() => App.state.movements.length); nube.poner('datos.json', '{"version":1,"movements":"roto"}'); igual(await a.p.evaluate(() => Sync.run()), false, 'no da por buena la sincronización');
+  igual(await a.p.evaluate(() => App.state.movements.length), n, 'apuntes en el aparato'); igual(nube.leer('datos.json').movements, 'roto', 'tampoco pisa lo de OneDrive a ciegas');
+});
+
+/* ---------- copias en OneDrive ---------- */
+const COPIA = 'Copias/copia-2027-03.json';
+const conCopia = (nube, n = COPIA) => espera(() => !!nube.leer(n), 'guardar la copia ' + n);
+prueba('copias: se guarda una al mes, sola, y se puede abrir', async () => {
+  const nube = OneDrive(), a = await aparato({ nube }); await conCopia(nube); const c = nube.leer(COPIA); igual(c.data, nube.leer('datos.json'), 'contenido de la copia');
+  const v = nube.D.archivos['Finanzas familiares/' + COPIA].v; await gasto(a.p, 'g-1', 5); await alDia(a.p); await a.p.reload(); await a.p.waitForFunction(() => App.state && Sync.st === 'ok'); await a.p.waitForTimeout(200);
+  igual(nube.D.archivos['Finanzas familiares/' + COPIA].v, v, 'la copia del mes no se reescribe');
+  await a.p.clock.setFixedTime(new Date('2027-04-01T09:00:00+02:00')); await alDia(a.p); await conCopia(nube, 'Copias/copia-2027-04.json'); cierto(nube.leer('Copias/copia-2027-04.json').data.movements.some(m => m.id === 'g-1'), 'la de abril lleva lo nuevo'); cierto(nube.leer(COPIA), 'la de marzo sigue');
+});
+prueba('copias: dos aparatos a la vez no se pisan', async () => {
+  const nube = OneDrive(); const x = await aparato({ nube, dia: '2027-02-27', limpio: true }); nube.poner('datos.json', await x.p.evaluate(s => FF.migrate(s), await inventar(x.p))); await x.c.close();
+  const llegan = []; const abre = async quien => { const ap = await aparato({ nube, quien, limpio: true }); llegan.push(ap); return ap; }; await Promise.all([abre('ana'), abre('luis'), abre('luis')]);
+  await conCopia(nube); await espera(async () => (await Promise.all(llegan.map(a => a.p.evaluate(() => FFCopias.hecha())))).every(Boolean), 'los tres saben que ya está'); igual(nube.D.archivos['Finanzas familiares/' + COPIA].v > 0 && nube.peticiones.filter(q => /^DELETE/.test(q)).length, 0, 'nada borrado');
+  // y con los dos subiendo justo a la vez: vale la primera
+  const n2 = OneDrive(), a = await aparato({ nube: n2 }); await conCopia(n2); const c0 = JSON.stringify(n2.leer(COPIA)); const r = n2.atender('PUT', 'https://graph.microsoft.com/v1.0/drives/disco-inventado/items/carpeta-inventada:/Copias/copia-2027-03.json:/content?@microsoft.graph.conflictBehavior=fail', { authorization: 'Bearer tok-luis' }, '{}'); igual(r.status, 409, 'la segunda se rechaza'); igual(JSON.stringify(n2.leer(COPIA)), c0, 'queda la primera');
+  cierto(n2.peticiones.filter(q => /^PUT .*Copias/.test(q)).every(q => /conflictBehavior=fail/.test(q)), 'siempre se pide no pisar'); await a.c.close();
+});
+prueba('copias: si falla, los datos se sincronizan igual y se reintenta', async () => {
+  const nube = OneDrive(); nube.fallar = (m, ruta) => /Copias|children/.test(ruta) ? 403 : 0; const a = await aparato({ nube }); await gasto(a.p, 'g-si', 7); await alDia(a.p);
+  cierto(enNube(nube, 'g-si'), 'el gasto está en OneDrive'); igual(await a.p.evaluate(() => Sync.st), 'ok', 'estado'); cierto(!nube.leer(COPIA), 'sin copia'); cierto(/no se ha podido/.test(await a.p.evaluate(() => FFCopias.texto())), 'Ajustes lo dice');
+  await a.p.clock.setFixedTime(new Date('2027-03-28T12:00:00+02:00')); await alDia(a.p); await a.p.waitForSelector('#toasts >> text=La copia mensual en OneDrive no se puede guardar');
+  nube.fallar = null; await a.p.clock.setFixedTime(new Date('2027-03-28T12:11:00+02:00')); await alDia(a.p); await conCopia(nube); await espera(() => a.p.evaluate(() => FFCopias.hecha()), 'darla por hecha');
+});
+prueba('copias: una copia dañada se rehace y nunca se puede recuperar', async () => {
+  const nube = OneDrive(); nube.D.carpetas['Finanzas familiares/Copias'] = 1; nube.poner(COPIA, '{"a medio'); nube.poner('Copias/copia-2027-01.json', '{"data":{"version":1}}'); const a = await aparato({ nube });
+  await espera(() => { const t = nube.D.archivos['Finanzas familiares/' + COPIA].texto; return t.length > 1000 && JSON.parse(t).data.movements.length; }, 'rehacer la copia');
+  await a.p.evaluate(() => A['copia-abrir']({ dataset: { n: 'copia-2027-01.json' } })); await a.p.waitForSelector('#toasts >> text=no se puede usar'); cierto(!await a.p.$('#modal-root .modal'), 'no ofrece recuperarla');
+});
+prueba('copias: recuperar la de OneDrive deja todo como estaba, en los dos aparatos', async () => {
+  const { nube, a, b } = await dos(); await conCopia(nube); const antes = nube.leer(COPIA).data;
+  await a.p.evaluate(async () => { App.state.movements = App.state.movements.filter(m => m.type !== 'gasto'); App.state.provisions = []; await App.save(true); }); await gasto(a.p, 'g-malo', 9999); await alDia(a.p); await alDia(b.p); igual(await b.p.evaluate(() => App.state.provisions.length), 0, 'el destrozo ha llegado al otro');
+  await ir(a.p, 'ajustes'); await a.p.locator('[data-act=snap-list]').click(); await a.p.locator('#copias-od [data-act=copia-abrir]').click(); await a.p.waitForSelector('text=La copia está bien');
+  await a.p.locator('#modal-root .btn.primary').click(); await a.p.waitForTimeout(100); cierto(await tiene(a.p, 'g-malo'), '«Dejarlo como está» no cambia nada');
+  await a.p.evaluate(() => A['snap-list']()); await a.p.locator('#copias-od [data-act=copia-abrir]').click(); await a.p.locator('#modal-root .btn.danger').click(); await a.p.waitForSelector('#toasts >> text=recuperada'); await alDia(a.p); await alDia(b.p);
+  for (const s of [await a.p.evaluate(() => App.state), await b.p.evaluate(() => App.state), nube.leer('datos.json')]) { const o = l => l.map(x => JSON.stringify(x)).sort(); igual(o(s.movements), o(antes.movements), 'apuntes'); igual(o(s.provisions), o(antes.provisions), 'pagos futuros'); igual([s.budget.current, s.closed, s.accounts], [antes.budget.current, antes.closed, antes.accounts], 'presupuesto, meses y cuentas'); }
+  cierto(await a.p.evaluate(async () => { for (const k of (await Store.keys()).filter(k => String(k).startsWith('snap:'))) { const s = await Store.get(k); if (/Antes de recuperar/.test(s.reason) && s.state.movements.some(m => m.id === 'g-malo')) return true; } return false; }), 'lo que había antes queda guardado en el aparato');
+});
+prueba('copias: recuperar una copia del aparato no llena de avisos los meses terminados', async () => {
+  const { nube, a, b } = await dos(); await a.p.evaluate(() => App.snapshot('de prueba')); await a.p.evaluate(async () => { App.state.movements = App.state.movements.filter(m => m.type !== 'gasto'); await App.save(true); }); await alDia(a.p); await alDia(b.p); await gasto(b.p, 'g-luis', 8);   // el otro, además, tiene algo sin subir
+  await a.p.evaluate(async () => { const k = (await Store.keys()).filter(k => String(k).startsWith('snap:')); for (const x of k) if ((await Store.get(x)).reason === 'de prueba') await A['snap-restore']({ dataset: { k: x } }); }); await a.p.locator('#modal-root .btn.danger').click(); await a.p.waitForSelector('#toasts >> text=restaurada'); await alDia(a.p); await alDia(b.p); await alDia(a.p);
+  const m = nube.leer('datos.json').movements; igual(m.filter(x => x.lateClosed || x.dupOf).length, 0, 'apuntes marcados para revisar'); igual(m.filter(x => x.type === 'gasto').length, 34, 'gastos (33 de la copia y el que tenía el otro)');
+});
+prueba('sincronización: lo que llega tarde a un mes terminado se marca para decidir', async () => {
+  const { nube, a, b } = await dos(); for (const x of [a, b]) await x.reloj('2027-04-02'); await gasto(b.p, 'g-tarde', 9, { date: '2027-03-30' }); await a.p.evaluate(async () => { App.mutate(() => FF.closeMonth(App.state, '2027-03')); await App.flush(); }); await alDia(a.p); await alDia(b.p);
+  cierto(nube.leer('datos.json').movements.find(m => m.id === 'g-tarde').lateClosed, 'el gasto de marzo queda marcado');
+});
+prueba('copias: sin OneDrive no se intenta nada', async () => { const { p } = await aparato(); await ir(p, 'ajustes'); cierto(/viven solo en este navegador/.test(await p.innerText('#view')), 'el texto lo explica'); cierto(!await p.evaluate(() => FFCopias.puede()), 'no hay copias en OneDrive'); });
+
+/* ---------- pantallas ---------- */
+for (const [ancho, dia] of [[390, '2027-03-24'], [1440, '2027-03-24'], [390, '2027-03-31'], [1440, '2027-04-06']]) prueba('pantallas: todas abren bien (' + ancho + ' px, ' + dia + ')', async () => {
+  const ap = await aparato({ ancho, dia }), p = ap.p;
+  for (const r of await p.evaluate(() => App.ROUTES.map(x => x[0]))) { await ir(p, r); const t = await p.innerText('#view'); cierto(t.length > 30 && !/NaN|undefined|No se ha podido mostrar/.test(t), 'pantalla «' + r + '»: ' + ((t.match(/.{0,40}(NaN|undefined|No se ha podido mostrar).{0,80}/) || [t])[0])); cierto(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'pantalla «' + r + '» se sale por la derecha'); }
+  igual(await p.evaluate(() => FF.auditState(App.state, U.monthRange('2027-01', '2027-12'), U.today())), [], 'descuadres'); igual(ap.errores, [], 'errores');
+});
+
+/* ---------- archivos ---------- */
+prueba('archivos: la versión coincide y no van datos dentro', async () => {
+  const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
+  cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
+  const F = JSON.parse(fs.readFileSync(path.join(raiz, 'fondos-precios.json'), 'utf8')); cierto(F.v === 1 && Array.isArray(F.fondos) && F.precios, 'fondos-precios.json se puede leer');
+});
+
+(async () => {
+  navegador = await chromium.launch(process.env.CI ? { channel: 'chrome' } : {}); const lista = pruebas.filter(t => !process.env.SOLO || t.nombre.includes(process.env.SOLO)); let mal = 0; const t0 = Date.now(); const cola = lista.slice();
+  const obrero = async () => { let t; while ((t = cola.shift())) { try { await t.fn(); console.log('✓ ' + t.nombre); } catch (e) { mal++; console.log('✗ ' + t.nombre + '\n    ' + String(e.message).split('\n').slice(0, 4).join('\n    ')); } } };
+  await Promise.all([1, 2, 3, 4].map(obrero)); await navegador.close();
+  console.log('\n' + (lista.length - mal) + ' de ' + lista.length + ' comprobaciones bien (' + Math.round((Date.now() - t0) / 1000) + ' s)' + (mal ? '. NO SE PUEDE PUBLICAR.' : '.')); process.exit(mal ? 1 : 0);
+})();

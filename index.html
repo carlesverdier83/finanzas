@@ -2834,7 +2834,8 @@ FF.mergeStates = (b, l, r) => {
   nl.forEach(x => { const k = FF.sameKey(x); if (!k) return; const y = nr.find(z => !drop.has(z.id) && FF.sameKey(z) === k); if (y && !drop.has(x.id)) { const d = older(x, y) ? y : x; drop.set(d.id, d); } });
   nl.forEach(x => { if (drop.has(x.id) || FF.sameKey(x) || x.covers) return; const y = nr.find(z => !drop.has(z.id) && !FF.sameKey(z) && !z.covers && FF.dupKey(z) === FF.dupKey(x)); if (y) dup.push(older(x, y) ? [y.id, x.id] : [x.id, y.id]); });
   const F = ['amount', 'month', 'type', 'subId', 'personId', 'accountId', 'toAccountId']; const cl = new Set(out.closed || []); const late = [];
-  if (cl.size) out.movements.forEach(m => { if (!cl.has(m.month) || drop.has(m.id)) return; const foreign = (side, mm) => (side.closed || []).includes(m.month) && (() => { const o = mm.get(m.id); return !o || F.some(f => (o[f] == null ? null : o[f]) !== (m[f] == null ? null : m[f])); })(); if (foreign(l, ml) || foreign(r, mr)) late.push(m.id); });
+  const rec = x => (x.meta || {}).recuperada; const recuperada = rec(l) !== rec(b) || rec(r) !== rec(b);   // se ha recuperado una copia: sus apuntes de meses terminados no son nuevos
+  if (cl.size && !recuperada) out.movements.forEach(m => { if (!cl.has(m.month) || drop.has(m.id)) return; const foreign = (side, mm) => (side.closed || []).includes(m.month) && (() => { const o = mm.get(m.id); return !o || F.some(f => (o[f] == null ? null : o[f]) !== (m[f] == null ? null : m[f])); })(); if (foreign(l, ml) || foreign(r, mr)) late.push(m.id); });
   const twice = out.movements.some(t => t.covers && t.covers.some(id => { const e = out.movements.find(x => x.id === id); return e && e.coveredBy !== t.id; }));
   if (!drop.size && !dup.length && !late.length && !twice) return out;
   const o = U.clone(out); o.movements = o.movements.filter(m => !drop.has(m.id)); const by = new Map(o.movements.map(m => [m.id, m])); let cov = 0;
@@ -3251,7 +3252,7 @@ const Sync = {
         }
         this.st = 'ok'; this.msg = ''; this.lastOk = new Date(); const td = FF.lastTidy; FF.lastTidy = null;
         if (td && (td.drop.length || td.cov)) App.toast('Estaba apuntado en los dos aparatos y se ha dejado una sola vez: ' + (td.drop.length ? td.drop.slice(0, 3).join(', ') : 'lo cubierto con la hucha') + '.', 'ok', { ms: 9000 });
-        setTimeout(() => App.autoClose().catch(e => console.warn(e)), 0); return true;
+        setTimeout(() => App.autoClose().catch(e => console.warn(e)), 0); setTimeout(() => Copias.mensual(), 0); return true;
       }
       throw new Error('OneDrive está cambiando a la vez desde otro dispositivo; se reintentará.');
     } catch (e) { this.st = e.needloc ? 'needloc' : (this.st === 'signedout' ? 'signedout' : ((typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'error')); this.msg = e.message || String(e); return false; }
@@ -3278,6 +3279,51 @@ const Sync = {
   }
 };
 window.FFSync = Sync;
+/* ===== una copia al mes en OneDrive, en la carpeta «Copias», al lado de los datos =====
+   Se hace sola, la primera vez que un aparato sincroniza en el mes, y no se borra ninguna. Si dos aparatos llegan a la vez, vale la del primero.
+   Nunca toca datos.json: si algo falla, los datos y la sincronización siguen igual y se vuelve a intentar. */
+const Copias = {
+  carpeta: 'Copias', busy: false, tried: 0,
+  nombre: ym => 'copia-' + ym + '.json',
+  ruta(n) { const L = Sync.loc; return '/drives/' + encodeURIComponent(L.driveId) + '/items/' + encodeURIComponent(L.folderId) + ':/' + this.carpeta + (n ? '/' + encodeURIComponent(n) : ''); },
+  clave() { return U.today().slice(0, 7) + '|' + ((Sync.loc || {}).folderId || ''); },
+  hecha() { return Sync.ls('ff.copia.hecha') === this.clave(); },
+  puede() { return Sync.api === Sync.graph && !!Sync.loc && Sync.on(); },
+  /* lee una copia y comprueba que se puede abrir; null si no existe */
+  async leer(n) {
+    const r = await Sync.graph.call(this.ruta(n)); if (r.status === 404) return null; if (!r.ok) throw new Error('OneDrive respondió ' + r.status);
+    const meta = await r.json(); const d = await fetch(meta['@microsoft.graph.downloadUrl'], { cache: 'no-store' }); if (!d.ok) throw new Error('No se pudo descargar la copia (' + d.status + ')');
+    const o = await d.json().catch(() => null); const v = FF.validateState(o && o.data); return { eTag: meta.eTag, at: (o && o.exportedAt) || meta.lastModifiedDateTime, data: v.ok ? o.data : null, errors: v.errors };
+  },
+  async guardar(ym, data) {
+    const n = this.nombre(ym);
+    for (let i = 0; i < 4; i++) {
+      const c = await this.leer(n); if (c && c.data) return true;   // ya está, y se ha vuelto a leer entera
+      if (!c) { const f = await Sync.graph.call('/drives/' + encodeURIComponent(Sync.loc.driveId) + '/items/' + encodeURIComponent(Sync.loc.folderId) + '/children', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: this.carpeta, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) }); if (!f.ok && f.status !== 409) throw new Error('No se pudo crear la carpeta de copias (' + f.status + ')'); }
+      const w = await Sync.graph.call(this.ruta(n) + ':/content' + (c ? '' : '?@microsoft.graph.conflictBehavior=fail'), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, c ? { 'If-Match': c.eTag } : {}), body: JSON.stringify({ app: 'finanzas-familiares', exportedAt: new Date().toISOString(), data }) });
+      if (!w.ok && w.status !== 409 && w.status !== 412) throw new Error('OneDrive respondió ' + w.status);
+    }
+    throw new Error('La copia no se ha podido comprobar');
+  },
+  async mensual() {
+    if (this.busy || !this.puede() || this.hecha() || !Sync.base || !Sync.base.movements.length || Date.now() - this.tried < 6e5) return; this.busy = true; this.tried = Date.now(); const k = this.clave();
+    try { await this.guardar(k.slice(0, 7), U.clone(Sync.base)); Sync.ls('ff.copia.hecha', k); Sync.ls('ff.copia.fallo', null); }
+    catch (e) {
+      console.warn('Copia mensual:', e.message); const hoy = U.today(); const f = (Sync.ls('ff.copia.fallo') || '').split('|'); const desde = f[0] || hoy;
+      const avisa = FF.dayDiff(desde, hoy) >= 3 && f[1] !== hoy && !Role.user(); Sync.ls('ff.copia.fallo', desde + '|' + (avisa ? hoy : f[1] || ''));
+      if (avisa) App.toast('La copia mensual en OneDrive no se puede guardar desde el ' + U.dateEs(desde) + '. Se sigue intentando sola.', 'warn', { ms: 9000 });
+    } finally { this.busy = false; }
+  },
+  async lista() {
+    const r = await Sync.graph.call(this.ruta() + ':/children?$top=200'); if (r.status === 404) return []; if (!r.ok) throw new Error('OneDrive respondió ' + r.status);
+    return ((await r.json()).value || []).filter(x => /^copia-\d{4}-\d{2}\.json$/.test(x.name)).sort((x, y) => x.name < y.name ? 1 : -1);
+  },
+  texto() {
+    if (!this.puede()) return ''; if (this.hecha()) return 'La copia de este mes ya está en OneDrive.';
+    return Sync.ls('ff.copia.fallo') ? 'La copia de este mes aún no se ha podido guardar en OneDrive: se sigue intentando sola.' : 'La copia de este mes se guardará en OneDrive al sincronizar.';
+  }
+};
+window.FFCopias = Copias;
 /* ===== móvil: barra de navegación abajo ===== */
 const BNAV = [['inicio', 'Inicio', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>'], ['presupuesto', 'Presupuesto', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>'], ['registro', 'Apuntar', '+'], ['liquidacion', 'Entre nosotros', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>'], ['mas', 'Más', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>']];
 const BNAV_GROUP = { inicio: 'inicio', presupuesto: 'presupuesto', anual: 'presupuesto', informes: 'presupuesto', registro: 'registro', movimientos: 'registro', liquidacion: 'liquidacion', liquidez: 'liquidacion' };
@@ -3297,7 +3343,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.26.6';
+const FF_APP_VERSION = '2026.12.27.1';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3374,6 +3420,11 @@ App.toast = function (msg, kind, opts) {
   root.appendChild(el);
   if (opts && opts.undo) el.querySelector('button').onclick = () => { opts.undo(); el.remove(); };
   setTimeout(() => el.remove(), (opts && opts.ms) || (kind === 'bad' ? 7000 : 3800));
+};
+/* cambiar los datos de ahora por los de una copia; antes se guarda en el aparato lo que hay */
+App.recuperar = async function (data, motivo) {
+  await App.snapshot(motivo || 'Antes de restaurar'); App.state = FF.migrate(data); App.state.meta = Object.assign({}, App.state.meta, { recuperada: new Date().toISOString() });
+  await App.save(true); App.ym = App.defaultMonth(); App.render();
 };
 App.fail = function (e) { console.warn(e); App.toast(e && e.message ? e.message : String(e), 'bad'); };
 App.try = function (fn) { try { return fn(); } catch (e) { App.fail(e); return null; } };
@@ -5333,7 +5384,7 @@ V.ajustes = () => {
     st.subs.filter(s => s.catId === c.id).map(s => '<tr class="sub"><td><input type="text" value="' + esc(s.name) + '" data-chg="sub-name" data-id="' + s.id + '" aria-label="Nombre del tipo de gasto"></td><td class="c"><input type="checkbox" ' + (s.liquidable ? 'checked' : '') + ' data-chg="sub-flag" data-k="liquidable" data-id="' + s.id + '" aria-label="Se reparte a medias"></td><td class="c"><input type="checkbox" ' + (s.advance ? 'checked' : '') + ' data-chg="sub-flag" data-k="advance" data-id="' + s.id + '" aria-label="Se paga a final del mes anterior"></td><td><select data-chg="sub-nature" data-id="' + s.id + '" aria-label="Tipo">' + H.options([['ordinaria', 'Ordinaria'], ['provisionable', 'Es un pago futuro']], s.nature) + '</select></td><td>' + (s.nature === 'provisionable' ? '<span class="muted">Pago futuro</span>' : '<select data-chg="sub-kind" data-id="' + s.id + '" aria-label="Clase">' + H.options(Object.entries(FF.KINDS), FF.kindOf(s)) + '</select>') + '</td><td><select data-chg="sub-need" data-id="' + s.id + '" aria-label="Qué es">' + H.options(Object.entries(FF.NEEDS), FF.needOf(st, s)) + '</select></td><td class="c"><input type="checkbox" ' + (FF.isRecibo(st, s.id) ? 'checked' : '') + ' data-chg="sub-track" data-id="' + s.id + '" aria-label="Recibo cada 2 meses"></td><td class="c"><input type="checkbox" ' + (s.active ? 'checked' : '') + ' data-chg="sub-flag" data-k="active" data-id="' + s.id + '" aria-label="Activa"></td></tr>').join('')).join('');
   const closed = st.closed.slice().reverse();
   return H.pageHead('Ajustes', 'Personas, grupos de gasto, reglas y datos.', '<a class="btn" href="#/importar">Traer de Excel</a>') + moreDetails('aj:res', 'Quién pone el dinero de la hucha cada mes', reserveCardHTML()) +
-    '<section class="panel"><h2>Copias de seguridad</h2><p class="sub">Tus datos viven solo en este navegador. Descarga una copia cada cierto tiempo y antes de cambiar de ordenador o limpiar el navegador.</p><div class="row"><button class="btn primary" data-act="backup-download">Descargar copia completa</button><label class="btn" style="cursor:pointer">Restaurar una copia…<input type="file" accept=".json,application/json" data-chg="backup-file" style="display:none"></label><button class="btn" data-act="snap-list">Copias automáticas</button><button class="btn" data-act="export-all">Exportar todo a Excel</button></div>' +
+    '<section class="panel"><h2>Copias de seguridad</h2><p class="sub">' + (Copias.puede() ? 'Se guardan solas: las últimas 8 en este aparato y una al mes en la carpeta «Copias» de OneDrive, junto a los datos. ' + esc(Copias.texto()) : 'Tus datos viven solo en este navegador. Descarga una copia cada cierto tiempo y antes de cambiar de ordenador o limpiar el navegador.') + '</p><div class="row"><button class="btn primary" data-act="backup-download">Descargar copia completa</button><label class="btn" style="cursor:pointer">Restaurar una copia…<input type="file" accept=".json,application/json" data-chg="backup-file" style="display:none"></label><button class="btn" data-act="snap-list">Copias automáticas</button><button class="btn" data-act="export-all">Exportar todo a Excel</button></div>' +
     '<p class="hint">Almacenamiento: ' + (Store.mode === 'indexeddb' ? 'IndexedDB (recomendado)' : Store.mode === 'localstorage' ? 'localStorage (limitado)' : 'ninguno: los cambios se pierden al cerrar') + '. Última modificación: ' + esc(st.meta.updatedAt.replace('T', ' ').slice(0, 16)) + '.</p></section>' +
     '<div class="grid2" style="margin-bottom:18px"><section class="panel"><h2>Personas</h2><div class="tscroll"><table class="tbl compact"><thead><tr><th>Nombre</th><th>Papel</th><th>Color</th></tr></thead><tbody>' + members + '</tbody></table></div><p class="row"><button class="btn small" data-act="mem-add">Añadir persona o mascota</button></p></section>' +
     '<section class="panel"><h2>Reglas de la familia</h2><div class="fgrid">' +
@@ -5381,7 +5432,7 @@ A['backup-file'] = el => {
     let obj; try { obj = JSON.parse(rd.result); } catch (e) { App.toast('El archivo no es una copia válida (no se puede leer).', 'bad'); return; }
     const data = obj && obj.data ? obj.data : obj; const v = FF.validateState(data);
     if (!v.ok) { App.modal({ title: 'No se puede restaurar esta copia', body: '<p class="lead">El archivo tiene problemas y no se ha tocado ningún dato:</p><ul>' + v.errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul>', actions: [{ label: 'Entendido', act: 'modal-close', primary: true }] }); return; }
-    App.confirm('Restaurar la copia', 'Se reemplazarán TODOS los datos actuales por los de la copia (' + data.movements.length + ' apuntes). Antes se guarda una copia automática de lo que hay ahora.', async () => { await App.snapshot('Antes de restaurar'); App.state = FF.migrate(data); await App.save(true); App.ym = App.defaultMonth(); App.toast('Copia restaurada.'); App.render(); }, { ok: 'Restaurar', danger: true });
+    App.confirm('Restaurar la copia', 'Se reemplazarán TODOS los datos actuales por los de la copia (' + data.movements.length + ' apuntes). Antes se guarda una copia automática de lo que hay ahora.', async () => { await App.recuperar(data); App.toast('Copia restaurada.'); }, { ok: 'Restaurar', danger: true });
   };
   rd.readAsText(f);
 };
@@ -5394,9 +5445,20 @@ A['cambio-open'] = () => App.modal({ title: 'Pegar un cambio preparado', body: '
 A['snap-list'] = async () => {
   const keys = (await Store.keys()).filter(k => String(k).startsWith('snap:')).sort().reverse(); const items = [];
   for (const k of keys.slice(0, 8)) { const s = await Store.get(k); if (s) items.push({ k, s }); }
-  App.modal({ title: 'Copias automáticas', body: items.length ? '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Cuándo</th><th>Motivo</th><th class="r">Lo apuntado</th><th></th></tr></thead><tbody>' + items.map(x => '<tr><td>' + esc(x.s.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(x.s.reason || '') + '</td><td class="r">' + x.s.state.movements.length + '</td><td class="r"><button class="btn small" data-act="snap-restore" data-k="' + esc(x.k) + '">Restaurar</button></td></tr>').join('') + '</tbody></table></div><p class="hint">Se guardan solas al abrir la aplicación cada día, al dar un mes por terminado y antes de restaurar o borrar. Se conservan las últimas 8.</p>' : '<p class="muted">Todavía no hay copias automáticas.</p>', actions: [{ label: 'Cerrar', act: 'modal-close' }] });
+  App.modal({ title: 'Copias automáticas', body: '<h3>En este aparato</h3>' + (items.length ? '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Cuándo</th><th>Motivo</th><th class="r">Lo apuntado</th><th></th></tr></thead><tbody>' + items.map(x => '<tr><td>' + esc(x.s.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(x.s.reason || '') + '</td><td class="r">' + x.s.state.movements.length + '</td><td class="r"><button class="btn small" data-act="snap-restore" data-k="' + esc(x.k) + '">Restaurar</button></td></tr>').join('') + '</tbody></table></div><p class="hint">Se guardan solas al abrir la aplicación cada día, al dar un mes por terminado y antes de restaurar o borrar. Se conservan las últimas 8.</p>' : '<p class="muted">Todavía no hay copias automáticas.</p>') + (Copias.puede() ? '<h3>Una al mes, en OneDrive</h3><div id="copias-od"><p class="muted">Buscando…</p></div>' : ''), actions: [{ label: 'Cerrar', act: 'modal-close' }] });
+  const box = document.getElementById('copias-od'); if (!box) return;
+  try { const l = await Copias.lista(); box.innerHTML = l.length ? '<div class="tscroll"><table class="tbl compact"><thead><tr><th>Copia</th><th>Guardada</th><th></th></tr></thead><tbody>' + l.map(x => '<tr><td>' + esc(U.monthLabel(x.name.slice(6, 13))) + '</td><td>' + esc(new Date(x.lastModifiedDateTime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })) + '</td><td class="r"><button class="btn small" data-act="copia-abrir" data-n="' + esc(x.name) + '">Abrir</button></td></tr>').join('') + '</tbody></table></div><p class="hint">«Abrir» comprueba la copia y enseña qué tiene. No cambia nada hasta que lo confirmes.</p>' : '<p class="muted">Todavía no hay ninguna.</p>'; }
+  catch (e) { box.innerHTML = '<p class="muted">Ahora no se pueden ver: ' + esc(e.message) + '</p>'; }
 };
-A['snap-restore'] = async el => { const s = await Store.get(el.dataset.k); if (!s) { App.toast('No se encuentra la copia.', 'bad'); return; } const v = FF.validateState(s.state); if (!v.ok) { App.toast('La copia está dañada.', 'bad'); return; } App.closeModal(); App.confirm('Restaurar la copia automática', 'Se reemplazarán los datos actuales por los del ' + s.at.replace('T', ' ').slice(0, 16) + '.', async () => { await App.snapshot('Antes de restaurar'); App.state = FF.migrate(s.state); await App.save(true); App.ym = App.defaultMonth(); App.toast('Copia restaurada.'); App.render(); }, { danger: true, ok: 'Restaurar' }); };
+A['copia-abrir'] = async el => {
+  const n = el.dataset.n; let c; try { c = await Copias.leer(n); } catch (e) { App.toast('No se ha podido abrir: ' + e.message, 'bad'); return; }
+  if (!c) { App.toast('Esa copia ya no está en OneDrive.', 'bad'); return; } if (!c.data) { App.toast('Esa copia no se puede usar: ' + c.errors[0], 'bad'); return; }
+  const last = c.data.movements.map(m => m.date).sort().pop(); const mes = U.monthName(n.slice(6, 13));
+  App.closeModal(); App.modal({ title: 'Copia de ' + mes, body: '<p class="lead">La copia está bien. Se guardó el ' + esc(new Date(c.at).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' })) + ' y tiene ' + c.data.movements.length + ' apuntes' + (last ? ', el último del ' + esc(U.dateEs(last)) : '') + '. Ahora hay ' + App.state.movements.length + '.</p><p>Si la recuperas, los datos de ahora se cambian por los de la copia <b>en todos vuestros aparatos</b>. Antes se guarda aquí una copia de lo que hay ahora.</p>',
+    actions: [{ label: 'Dejarlo como está', act: 'modal-close', primary: true }, { label: 'Recuperar esta copia', danger: true, submit: true }],
+    onSubmit: async () => { App.closeModal(); await App.recuperar(c.data, 'Antes de recuperar la copia de ' + mes); App.toast('Copia de ' + mes + ' recuperada.'); } });
+};
+A['snap-restore'] = async el => { const s = await Store.get(el.dataset.k); if (!s) { App.toast('No se encuentra la copia.', 'bad'); return; } const v = FF.validateState(s.state); if (!v.ok) { App.toast('La copia está dañada.', 'bad'); return; } App.closeModal(); App.confirm('Restaurar la copia automática', 'Se reemplazarán los datos actuales por los del ' + s.at.replace('T', ' ').slice(0, 16) + '.', async () => { await App.recuperar(s.state); App.toast('Copia restaurada.'); }, { danger: true, ok: 'Restaurar' }); };
 A['export-all'] = () => {
   if (typeof XLSX === 'undefined') { App.toast('La librería de Excel no está disponible.', 'bad'); return; }
   const st = App.state; const wb = XLSX.utils.book_new(); const prev = App.filters; App.filters = { q: '', type: '', cat: '', person: '', account: '', from: '', to: '', page: 0 };
@@ -6397,7 +6459,7 @@ const Role = {
 FF.currentUser = () => (Sync.who() && Sync.who().username && Sync.st !== 'off') ? Sync.who().username : null;
 const ADMIN_ACTS = ('fx-file short-do rev-skip rev-raise sub-kind sub-need acc-del acc-edit anual-edit approve-year bud-edit cap-apply cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit gen-recurring ' +
   'imp-commit imp-def imp-dup imp-file imp-map imp-sheet imp-undo load-demo mem-add mem-color mem-name proposal-open prov-del prov-edit rec-new reset-all res-pct res-who rule-propose sav-edit sav-mode sav-pct sav-split ' +
-  'cc-start set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register ' +
+  'cc-start set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore copia-abrir sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register ' +
   'val-del short-skip cover-open cover-defer ms-trans ms-ahorro ms-hucha ms-all comp-o comp-one sob-skip month-reopen tr-link tr-reg cut-order late-ok late-move dup-same dup-two q-hucha cambio-open').split(' ');
 ADMIN_ACTS.forEach(n => { const f = A[n]; if (!f) return; A[n] = function () { if (Role.user()) { App.toast('Esto solo lo puede cambiar ' + Role.owner() + '.', 'warn'); App.render(); return; } return f.apply(this, arguments); }; });
 ['mov-edit', 'mov-del', 'mov-dup', 'mov-correct'].forEach(n => { const f = A[n]; if (!f) return; A[n] = function (el) { if (Role.user()) { const m = (App.state.movements || []).find(x => x.id === (el && el.dataset.id)); if (!Role.canEdit(m)) { App.toast('Solo puedes cambiar o borrar tus apuntes.', 'warn'); return; } } return f.apply(this, arguments); }; });
