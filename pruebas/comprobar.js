@@ -80,7 +80,7 @@ prueba('cierre: el botón «Hecho todo» apunta los tres pasos', async () => {
 const pasos = (p, ym = '2027-04') => p.evaluate(ym => App.state.movements.filter(m => m.month === ym && m.type !== 'gasto').map(m => [m.type, m.amount, m.personId]).sort((x, y) => x[1] - y[1]), ym);
 const PASOS = p => p.evaluate(() => { const [a, b] = App.state.members.map(m => m.id); return [['aportacion', 100, b], ['aportacion', 200, b], ['liquidacion', 245, a], ['aportacion', 400, b], ['aportacion', 790, b]]; });
 prueba('fin de mes: antes del último día no hay nada que marcar, y se puede adelantar a propósito', async () => {
-  const { p } = await aparato({ dia: '2027-03-28' }); await ir(p, 'inicio'); cierto(/aún no mováis nada/.test(await p.innerText('.fm')), 'lo dice'); igual(await p.locator('[data-act^=ms-]').count(), 0, 'botones');
+  const { p } = await aparato({ dia: '2027-03-28' }); await ir(p, 'inicio'); cierto(/todavía no hay que mover nada/.test(await p.innerText('.fm')), 'lo dice'); igual(await p.locator('[data-act^=ms-]').count(), 0, 'botones');
   await p.locator('.fm summary').click(); await p.locator('[data-act=fm-ya]').click(); igual(await p.locator('.fm .btn[data-act^=ms-]').count(), 3, 'botones al adelantarlo');
 });
 prueba('fin de mes: se marca uno a uno, a medias y otro día, con las mismas cifras', async () => {
