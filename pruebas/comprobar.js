@@ -263,6 +263,14 @@ for (const [ancho, dia] of [[390, '2027-03-24'], [1440, '2027-03-24'], [390, '20
   igual(await p.evaluate(() => FF.auditState(App.state, U.monthRange('2027-01', '2027-12'), U.today())), [], 'descuadres'); igual(ap.errores, [], 'errores');
 });
 
+/* ---------- gráficos de Inicio ---------- */
+prueba('inicio: los gráficos dicen lo mismo que las cifras', async () => {
+  const { p, errores } = await aparato({ ancho: 1440 }); const avisos = []; p.on('console', m => { if (m.type() === 'warning') avisos.push(m.text()); });
+  const mira = () => p.evaluate(() => { const n = x => Number(String(x).replace(/[^0-9]/g, '')), q = s => document.querySelector(s); const tips = [...document.querySelectorAll('.homeg .hit')].map(e => e.dataset.tip).filter(t => /Gastado/.test(t)); return { barra: n(q('.rleg b').textContent), ritmo: n(tips[tips.length - 1].split('|')[1]), casilla: n(q('.tiles4 .tile4:nth-child(2) .v').textContent), anillo: n(q('.donut .dnum').textContent), partes: [...document.querySelectorAll('.dlegend b')].reduce((s, e) => s + n(e.textContent), 0), hucha: [...document.querySelectorAll('.grid2 .hit')].map(e => n(e.dataset.tip.split('|')[1])), prev: FF.forecast12(App.state, {}).rows.map(r => Math.round(r.hucha)) }; });
+  await ir(p, 'inicio'); await p.evaluate(() => App.render()); for (let i = 0; i < 2; i++) { const r = await mira(); igual(r.ritmo, r.barra, 'cómo va el gasto'); igual(r.anillo, r.casilla, 'en qué se va el dinero'); igual(r.partes, r.casilla, 'las partes'); igual(r.hucha, r.prev, 'la hucha mes a mes'); await gasto(p, 'mas' + i, 137); await p.evaluate(() => App.render()); }
+  await p.locator('.homeg .hit').nth(4).hover(); cierto(/Día 5/.test(await p.innerText('#gtip')), 'la cifra del día'); igual(avisos, [], 'avisos'); igual(errores || [], [], 'errores');
+});
+
 /* ---------- archivos ---------- */
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
