@@ -197,6 +197,33 @@ prueba('sincronización: lo que llega tarde a un mes terminado se marca para dec
 });
 prueba('copias: sin OneDrive no se intenta nada', async () => { const { p } = await aparato(); await ir(p, 'ajustes'); cierto(/viven solo en este navegador/.test(await p.innerText('#view')), 'el texto lo explica'); cierto(!await p.evaluate(() => FFCopias.puede()), 'no hay copias en OneDrive'); });
 
+/* ---------- cifras fieles ---------- */
+prueba('inicio: manda la cifra más baja, y lo que ya se sabe que viene no se puede gastar', async () => {
+  const { p } = await aparato(); const M = () => p.evaluate(() => { const m = FF.monthStatus(App.state, '2027-03', U.today()); return { queda: m.spend, mes: m.fin0, tope: m.tope }; }), ver = async () => { await ir(p, 'inicio'); return p.innerText('.hero2'); };
+  const a = await M(); euros(a.tope, a.queda, 'sin adelantos, lo que queda del presupuesto');
+  await p.evaluate(() => App.mutate(() => FF.addUpcoming(App.state, { desc: 'Regalo', date: '2027-03-28', amount: 40, source: 'mes', subId: 'varios' }))); const b = await M(); euros(b.tope, a.tope - 40, 'descuenta el gasto previsto con el dinero del mes'); euros(b.mes, a.mes - 40, 'y también del dinero del mes');
+  igual(await p.evaluate(() => FF.auditState(App.state)), [], 'las pantallas cuadran');
+  const falta = Math.round(b.mes - b.queda) + 100; await gasto(p, 'viaje', falta, { subId: 'viajes', desc: 'Hotel' }); const c = await M(); euros(c.queda, b.queda, 'un pago futuro adelantado no toca el presupuesto'); euros(c.tope, b.mes - falta, 'pero sí el dinero del mes');
+  let t = await ver(); cierto(t.includes(await p.evaluate(v => U.eur(v, 0), c.tope)) && /hemos adelantado/.test(t) && /Último gasto apuntado: hoy/.test(t), 'Inicio lo explica: ' + t);
+  await gasto(p, 'viaje2', Math.round(c.tope) + 50, { subId: 'viajes', desc: 'Tren' }); t = await ver(); cierto(/Dinero del mes[^]*adelantado por nosotros[^]*Del presupuesto/.test(t), 'si no llega, las dos cifras: ' + t);
+  await p.clock.setFixedTime(new Date('2027-03-29T12:00:00+02:00')); await p.evaluate(() => App.render()); t = await ver(); cierto(/hace 5 días[^]*Falta alguno/.test(t), 'avisa si hace días que no se apunta: ' + t);
+});
+prueba('hucha: la previsión resta lo que no tiene fecha, sigue los recibos y espera al que se retrasa', async () => {
+  const { p } = await aparato(); const r = await p.evaluate(() => { const s = U.clone(App.state), o = {}, P = id => s.provisions.find(x => x.id === id);
+    o.iguales = FF.provEsperado(s, P('p_imprevistos'), '2027-05'); o.agosto = [FF.provEsperado(s, P('p_viajes'), '2027-08'), FF.provEsperado(s, P('p_viajes'), '2027-07')];
+    s.provisions.push({ id: 'p_luz', kind: 'recibo', name: 'Luz', subId: 'internet2', accountId: 'hucha', baseAmount: 100, indexPct: 0, dueMonth: '2027-02', periodMonths: 2, active: true }); s.subs.push({ id: 'internet2', catId: 'vivienda', name: 'Luz', kind: 'fijo', nature: 'provisionable', aliases: [], liquidable: true, active: true });
+    o.fijo = [FF.provEsperado(s, P('p_luz'), '2027-04'), FF.provEsperado(s, P('p_luz'), '2027-05')]; o.tarde = FF.provFalta(s, P('p_luz'), '2027-03');
+    const cuota = FF.provStdCuota(s, P('p_luz')); FF.applyCambio(s, FF.readCambio('{"cambio":1,"id":"meses-x","titulo":"Meses","meses":[{"pago":"p_luz","meses":{"09":300,"02":90}}]}')); o.meses = [FF.provEsperado(s, P('p_luz'), '2027-09'), FF.provEsperado(s, P('p_luz'), '2027-10')]; o.cuota = FF.provStdCuota(s, P('p_luz')) - cuota;
+    FF.addMovement(s, { type: 'gasto', date: '2027-03-10', amount: 120, subId: 'internet2', personId: s.members[0].id, accountId: 'cc_a', desc: 'Luz' }); o.pagado = FF.provFalta(s, P('p_luz'), '2027-03'); o.aprende = FF.provEsperado(s, P('p_luz'), '2028-03', '2028-01-10'); return o; });
+  igual(r, { iguales: 20, agosto: [600, 0], fijo: [100, 0], tarde: 100, meses: [300, 0], cuota: 0, pagado: 0, aprende: 120 }, 'lo esperado cada mes');
+});
+prueba('hucha: si no llega propone cuánto apartar, y solo cambia si se confirma', async () => {
+  const { p } = await aparato(); await p.evaluate(() => App.mutate(() => { App.state.provisions.find(x => x.id === 'p_viajes').baseAmount = 2400; })); const cuota = () => p.evaluate(() => FF.provisionStatus(App.state, '2027-03', U.today()).cuotaStdTotal); await ir(p, 'provisiones');
+  const v = await p.evaluate(() => FF.huchaPrevision(App.state).sube), antes = await cuota(); cierto(v > 0, 'hay propuesta'); await p.click('[data-act="hucha-subir"]'); euros(await cuota(), antes, 'sin confirmar no cambia');
+  await p.locator('#modal-root button', { hasText: 'Subir' }).click(); await p.waitForTimeout(150); euros(await cuota(), antes + v, 'sube lo propuesto'); cierto(await p.evaluate(() => !FF.huchaPrevision(App.state).falta), 'y con eso llega'); igual(await p.evaluate(() => FF.auditState(App.state)), [], 'las pantallas cuadran');
+  await p.click('[data-act="hucha-quitar"]'); euros(await cuota(), antes, 'se puede quitar');
+});
+
 /* ---------- apuntar lo habitual ---------- */
 const habituales = async (quien, mas) => {   // el aparato de cada persona, con tres gastos de importe fijo de Luis
   const nube = OneDrive(), x = await aparato({ nube, limpio: true }); const s = await inventar(x.p); const [a, b] = s.members.map(m => m.id); let n = 0;
