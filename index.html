@@ -385,7 +385,7 @@ input[data-chg="mem-name"]{min-width:9em}
 .budbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.budbar .sp{flex:1}.budbar .muted{font-size:14px}
 .budnow>.k{padding-right:112px}.budnow .k{font-weight:600;color:var(--ink2);font-size:14px}.budnow .herov{font-family:var(--serif);font-size:46px}.budnow .d{color:var(--muted);font-size:14px}.budnow.panel{border-left:6px solid var(--good);position:relative;margin-bottom:14px}.budnow.warn{border-left-color:#D49A1E}.budnow.bad{border-left-color:var(--bad)}.budnow.bad .herov{color:var(--bad)}
 .budnow .cts>summary{position:absolute;top:20px;right:22px;color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;list-style:none;font-size:14px}.cts>summary::-webkit-details-marker{display:none}.budnow .cts[open]{margin-top:12px;padding-top:6px;border-top:1px solid var(--line2)}
-.budnow+.tiles4{margin-bottom:14px}.tile4 .v small{font:400 13.5px var(--sans);color:var(--muted)}
+.budnow+.tiles4{margin-bottom:10px}.sumalin{margin:0 2px 16px}@media (min-width:1101px){.tiles4.cinco{grid-template-columns:repeat(5,minmax(0,1fr))}}@media (min-width:1101px) and (max-width:1450px){.tiles4.cinco .tile4{padding-left:14px;padding-right:10px}.tiles4.cinco .v{font-size:22px}}.tiles4.cinco .v small,.sumalin .nw{white-space:nowrap}@media (max-width:1100px){.tiles4.cinco .tile4:last-child{grid-column:1/-1}}.tile4 .v small{font:400 13.5px var(--sans);color:var(--muted)}
 .ccard.bgrp{border-top:1px solid var(--line);border-radius:12px;padding:0 18px;margin-bottom:10px}
 .ccard.bgrp>.chead{padding-top:13px}.ccard.bgrp>.hint{padding-bottom:12px}
 .gfold>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;grid-template-areas:'n q c' 'b b b' 'l l l';gap:6px 8px;align-items:center;padding:13px 0;cursor:pointer;list-style:none}.gfold>summary::-webkit-details-marker{display:none}
@@ -418,7 +418,7 @@ input[data-chg="mem-name"]{min-width:9em}
   body.m2 #view{padding-top:12px}body.m2 .panel{padding:14px 15px;margin-bottom:11px;border-radius:14px}body.m2 .panel h2{font-size:19px}
   body.m2 .sectabs{gap:2px;flex-wrap:nowrap;margin-bottom:12px}body.m2 .stab{padding:7px 8px 8px;font-size:15px;white-space:nowrap}body.m2 .segsub{margin:0 0 11px}
   .budbar .dk{display:none}.budbar{margin-bottom:10px}.budbar .btn.small{padding:7px 13px;border-radius:99px;font-size:14px}.budend{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
-  .budnow+.tiles4{display:none}.budnow .herov{font-size:38px}.budnow .cts>summary{top:14px;right:15px}
+  .budnow+.tiles4,.sumalin{display:none}.budnow .herov{font-size:38px}.budnow .cts>summary{top:14px;right:15px}
   .ccard.bgrp{padding:0 15px;border-radius:14px}
 }
 /* ===== pantallas resumidas del móvil (26/12/2026) ===== */
@@ -2981,6 +2981,12 @@ FF.monthStatus = (st, ym, today) => {
   const tope = U.round2(Math.min(spend, fin0));   /* la cifra de Inicio: la más baja entre lo que queda del presupuesto y el dinero del mes */
   return { v, OL, R, CI: R.comp, pend, fin0, fin, tope, gastado, previsto, queda, sure, sureRows, can, margin, spend, extra: U.round2(Math.max(0, margin)) };
 };
+/* de qué sale el «dinero del mes»: las partidas suman exactamente MS.fin0. Cuenta también lo que aún falta por cobrar, apartar o pagar */
+FF.monthSuma = (st, ym, MS) => {
+  const A = MS.OL.acabar; const nom = st.subs.filter(x => x.debt && FF.budgetVal(st, ym, x.id, 'current') > 0.005).map(x => x.name.replace(/ \(.*\)$/, '')).join(' y ') || 'Deudas personales';
+  return [['entra', 'Entra', A.entra], ['gastos', 'Gastos del presupuesto', -MS.gastado], ['adelantado', 'Pagos futuros adelantados', -MS.pend], ['sure', 'Pagos seguros que faltan', -MS.sure], ['hucha', 'A la hucha', -A.reserva], ['ahorro', 'Ahorro', -A.ahorro], ['dania', 'Para los hijos', -(A.paraDania || 0)], ['deudas', nom, -(A.deudas || 0)]]
+    .map(([k, name, v]) => ({ k, name, v: U.round2(v) })).filter(x => x.k === 'entra' || Math.abs(x.v) >= 0.005);
+};
 FF.coverPlan = (st, ym, asOf) => {   // lo que se podría cubrir si se eligiera todo
   const C = FF.coverable(st, ym, asOf); const A = FF.coverAlloc(st, ym, C.items.filter(m => m.grp === 'pf').map(m => m.id), asOf);
   return { items: A.rows.map(r => ({ m: r.m, from: r.short < 0.005 ? (r.col > 0 ? 'colchon' : 'own') : null })), colchon: A.colchon };
@@ -3422,7 +3428,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.27.4';
+const FF_APP_VERSION = '2026.12.27.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -5118,15 +5124,19 @@ function budgetNowHTML(st, ym) {   // mes en curso: previsto, hecho y lo que que
   if (sm0.pagadoDesdeAhorro > 0.5) notes.push('pagado con ahorro (por ejemplo, el efectivo): ' + eur(sm0.pagadoDesdeAhorro, 0) + ', no resta del dinero del mes');
   const ok = sp >= 0.5, mid = !ok && can >= -0.5; const gQ = MS.queda;
   const top = '<div class="k">' + (ok ? (MS.tope >= 0.5 ? 'Podemos gastar hasta' : 'Dinero del mes') : mid ? 'Nos hemos pasado del presupuesto' : 'Llevamos más de lo que daba el mes') + '</div><div class="herov num">' + (ok && MS.tope < 0.5 ? '<span class="ocre">' + signed(MS.tope) + '</span>' : eur(ok ? MS.tope : mid ? -sp : -can, 0)) + '</div><div class="d">' + (isMob() ? 'Han entrado ' + eur(entraReal, 0) + '. Gastado ' + eur(MS.gastado, 0) + ' de ' + nb(eur(MS.previsto, 0)) + '.' + (baja ? ' Del presupuesto quedan ' + nb(eur(sp, 0)) + ', pero hemos adelantado ' + nb(eur(MS.pend, 0)) + ' de pagos futuros.' : '') : ok ? 'Quedan ' + eur(gQ, 0) + ' del presupuesto' + (MS.sure >= 0.5 ? ', menos ' + eur(MS.sure, 0) + ' de pagos seguros' : '') + (MS.margin <= -0.5 ? ', menos ' + eur(-MS.margin, 0) + ' que faltan entre lo que entra y lo que se aparta' : '') + '.' + (baja ? ' Hemos adelantado ' + eur(MS.pend, 0) + ' de pagos futuros.' : '') : 'Contando los pagos seguros que faltan.') + '</div>' + (ok ? '' : '<div class="hline ' + (mid ? 'ok' : SM.tone) + '" style="margin-top:10px">' + (mid ? 'Lo cubre el dinero que entra este mes sin presupuestar (' + eur(MS.extra, 0) + '): no se toca la hucha.' : SM.msg) + '</div>');
-  const tl = (k, c, v2, d) => '<div class="tile4" style="--c:' + c + '"><div class="k"><i></i>' + k + '</div><div class="v num">' + eur(v2, 0) + ' <small>' + d + '</small></div></div>'; const de = (d, p) => p - d >= 0.5 ? 'de ' + U.eur(p, 0) : '';
-  const tiles = '<div class="tiles4">' + tl('Entra', '#257DE0', entraReal, de(entraReal, MS.OL.acabar.entra)) + tl('Gastos', '#F47230', MS.gastado, 'de ' + U.eur(MS.previsto, 0)) + tl('A la hucha', '#6A4CE2', v.reservaReal || 0, de(v.reservaReal || 0, B.reserva)) + tl('Ahorro', '#00A383', ahorroReal, de(ahorroReal, B.ahorro)) + '</div>';
+  const tl = (k, c, v2, d, mas) => '<div class="tile4" style="--c:' + c + '"><div class="k"><i></i>' + k + '</div><div class="v num">' + eur(v2, 0) + ' <small>' + d + '</small></div>' + (mas ? '<div class="d">' + mas + '</div>' : '') + '</div>';
+  const suma = FF.monthSuma(st, ym, MS), deu = suma.find(x => x.k === 'deudas'); const sg = v => (v < 0 ? '− ' : '') + eur(Math.abs(v), 0);
+  const otra = Math.abs((ok ? MS.tope : mid ? sp : can) - MS.fin0) < 0.5 ? '' : '. ' + (ok || mid ? 'La cifra grande es lo que queda del presupuesto.' : 'La cifra grande no cuenta lo adelantado.');
+  const sumaLin = '<p class="hint sumalin">' + suma.map(x => sg(x.v) + ' <span>' + esc(x.k === 'deudas' ? x.name : ({ gastos: 'gastos', adelantado: 'adelantados' }[x.k] || x.name.toLowerCase())) + '</span>').join(' ') + ' = <b class="nw">' + signed(MS.fin0) + ' de dinero del mes</b>' + otra + '</p>';
+  const sumaTab = '<h3 style="margin:14px 0 4px;font-size:15px">De dónde sale el dinero del mes</h3><table class="tbl compact keep"><tbody>' + suma.map(x => '<tr><td>' + esc(x.name) + '</td><td class="r num">' + sg(x.v) + '</td></tr>').join('') + '<tr class="tot"><td><b>Dinero del mes</b></td><td class="r num"><b>' + signed(MS.fin0) + '</b></td></tr></tbody></table>' + (otra ? '<p class="hint">' + otra.slice(2) + '</p>' : ''); const de = (d, p) => p - d >= 0.5 ? 'de ' + U.eur(p, 0) : '';
+  const tiles = '<div class="tiles4' + (deu ? ' cinco' : '') + '">' + tl('Entra', '#257DE0', entraReal, de(entraReal, MS.OL.acabar.entra)) + tl('Gastos', '#F47230', MS.gastado, 'de ' + U.eur(MS.previsto, 0), MS.pend >= 0.5 ? '+ ' + eur(MS.pend, 0) + ' adelantados' : '') + tl('A la hucha', '#6A4CE2', v.reservaReal || 0, de(v.reservaReal || 0, B.reserva)) + tl('Ahorro', '#00A383', ahorroReal, de(ahorroReal, B.ahorro)) + (deu ? tl(esc(deu.name), '#8A94A6', -deu.v, '', 'deuda personal') : '') + '</div>' + sumaLin;
   return '<section class="panel cuenta budnow ' + (ok ? (MS.tope < 0.5 ? 'warn' : '') : mid ? 'warn' : 'bad') + '">' + top + '<details class="cts" data-valm="bud:cuentas"' + (App.valOpen['bud:cuentas'] ? ' open' : '') + '><summary>Ver las cuentas</summary><div class="tscroll"><table class="tbl compact keep"><thead><tr><th></th><th class="r">Previsto</th><th class="r">Real</th><th class="r">Queda</th></tr></thead><tbody>' +
     (() => { const exp = MS.OL.acabar.entra; const left = U.round2(exp - entraReal); const d = U.round2(entraReal - B.entra);
       return '<tr><td>Entra <small class="dim">(nóminas y otros ingresos)</small></td><td class="r num">' + eur(B.entra, 0) + '</td><td class="r num">' + eur(entraReal, 0) + '</td><td class="r num">' + (left >= 0.5 ? eur(left, 0) + ' <small class="dim">por cobrar</small>' : (Math.abs(d) < 0.5 ? '<span class="dim">—</span>' : (Math.abs(d) < Math.max(20, B.entra * 0.01) ? '<span class="dim" title="' + eur(Math.abs(d), 2) + ' ' + (d < 0 ? 'menos' : 'más') + ' de lo previsto">' + (d < 0 ? '−' : '+') + eur(Math.abs(d), 0) + '</span>' : '<span class="' + (d < 0 ? 'neg' : 'pos') + '">' + eur(Math.abs(d), 0) + ' ' + (d < 0 ? 'menos' : 'más') + ' de lo previsto</span>'))) + '</td></tr>'; })() +
     row('<b>Gastos del mes</b>', MS.previsto, MS.gastado, '', 'de más', true) +
     row('A la hucha', B.reserva, v.reservaReal || 0, 'por apartar') +
     row('Ahorro e inversión' + ' <button class="linkbtn" data-act="sav-edit" data-m="' + ym + '">cambiar</button>', B.ahorro, ahorroReal, 'por aportar') +
-    '</tbody></table></div><div class="hline ' + (sp >= 0.5 || can >= -0.5 ? 'ok' : SM.tone) + '">' + head + (sp >= 0.5 || can >= -0.5 ? (sp >= 0.5 && MS.extra < 5 ? leftGoes(MS) : '') + (sp >= 0.5 && MS.fin < -0.5 ? ' Si los gastamos, el mes acaba en <b>' + signed(MS.fin) + '</b>, sin tocar la hucha.' : '') : SM.msg) + '</div>' + (notes.length ? '<details class="hint" style="margin:8px 0 0"><summary class="linkbtn" style="display:inline-block">Ver detalle</summary>' + notes.join(' · ').replace(/^./, c => c.toUpperCase()) + '.</details>' : '') + '</details></section>' + tiles;
+    '</tbody></table>' + (isMob() ? sumaTab : '') + '</div><div class="hline ' + (sp >= 0.5 || can >= -0.5 ? 'ok' : SM.tone) + '">' + head + (sp >= 0.5 || can >= -0.5 ? (sp >= 0.5 && MS.extra < 5 ? leftGoes(MS) : '') + (sp >= 0.5 && MS.fin < -0.5 ? ' Si los gastamos, el mes acaba en <b>' + signed(MS.fin) + '</b>, sin tocar la hucha.' : '') : SM.msg) + '</div>' + (notes.length ? '<details class="hint" style="margin:8px 0 0"><summary class="linkbtn" style="display:inline-block">Ver detalle</summary>' + notes.join(' · ').replace(/^./, c => c.toUpperCase()) + '.</details>' : '') + '</details></section>' + tiles;
 }
 function budgetAccountHTML(rows, s, ym, closed) {
   { const cur = U.today().slice(0, 7); const lastNight = ym === cur && Number(U.today().slice(8, 10)) === U.daysInMonth(cur); if (ym === cur && !closed && !lastNight) return budgetNowHTML(st0(), ym); }

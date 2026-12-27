@@ -208,6 +208,16 @@ prueba('inicio: manda la cifra más baja, y lo que ya se sabe que viene no se pu
   await gasto(p, 'viaje2', Math.round(c.tope) + 50, { subId: 'viajes', desc: 'Tren' }); t = await ver(); cierto(/Dinero del mes[^]*adelantado por nosotros[^]*Del presupuesto/.test(t), 'si no llega, las dos cifras: ' + t);
   await p.clock.setFixedTime(new Date('2027-03-29T12:00:00+02:00')); await p.evaluate(() => App.render()); t = await ver(); cierto(/hace 5 días[^]*Falta alguno/.test(t), 'avisa si hace días que no se apunta: ' + t);
 });
+prueba('presupuesto: los recuadros suman el dinero del mes, con adelantos, deuda, lo pendiente y lo cubierto', async () => {
+  for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); await ir(p, 'presupuesto'); cierto(!/adelantados/.test(await p.innerText('#view .tiles4').catch(() => '')), 'sin adelantos no sale');
+    const cuadra = async que => { const x = await p.evaluate(() => { const M = FF.monthStatus(App.state, '2027-03', U.today()), s = FF.monthSuma(App.state, '2027-03', M); return [U.round2(U.sum(s, y => y.v)), M.fin0, s.map(y => y.k)]; }); euros(x[0], x[1], que); return x[2]; };
+    await cuadra('mes normal'); await gasto(p, 'viaje', 90, { subId: 'viajes', desc: 'Hotel' }); await gasto(p, 'seg', 50, { subId: 'seguro', desc: 'Seguro' }); cierto((await cuadra('con adelantos')).includes('adelantado'), 'lleva lo adelantado');
+    await p.evaluate(() => { const st = App.state, a = st.members[0].id; App.mutate(() => { st.debts = [{ id: 'prestamo', name: 'Préstamo (Ana)', ownerId: a, fee: 75, baseBalance: 900, baseDate: '2026-12-31' }]; st.subs.push({ id: 'prestamo', catId: 'otros', name: 'Préstamo (Ana)', kind: 'fijo', nature: 'ordinaria', aliases: [], debt: true, liquidable: false, active: true }); st.settings.debtFromIncome = true; FF.addUpcoming(st, { desc: 'Regalo', date: '2027-03-28', amount: 40, source: 'mes', subId: 'varios' }); st.movements = st.movements.filter(m => !(m.month === '2027-03' && m.recurringId === 'rec_ahorro_car')); }); });
+    const k = await cuadra('con deuda, un gasto previsto y ahorro por hacer'); cierto(['deudas', 'sure', 'ahorro'].every(x => k.includes(x)), 'lleva todo: ' + k);
+    if (ancho > 700) { const t = await p.innerText('.tiles4'); cierto(/\+ 140\s€ adelantados/.test(t) && /Préstamo\s+75\s€/.test(t), 'recuadros: ' + t); } else { await p.click('.budnow .cts>summary'); cierto(/Préstamo\s+− 75\s€[^]*Dinero del mes/.test(await p.innerText('.budnow')), 'en el móvil, en «Ver las cuentas»'); }
+    await p.evaluate(() => { const m = App.state.movements.find(x => x.id === 'seg'); App.mutate(() => FF.coverWithHucha(App.state, [m.id], U.today())); }); await cuadra('con un gasto cubierto por la hucha');
+  }
+});
 prueba('hucha: la previsión resta lo que no tiene fecha, sigue los recibos y espera al que se retrasa', async () => {
   const { p } = await aparato(); const r = await p.evaluate(() => { const s = U.clone(App.state), o = {}, P = id => s.provisions.find(x => x.id === id);
     o.iguales = FF.provEsperado(s, P('p_imprevistos'), '2027-05'); o.agosto = [FF.provEsperado(s, P('p_viajes'), '2027-08'), FF.provEsperado(s, P('p_viajes'), '2027-07')];
