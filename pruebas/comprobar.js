@@ -478,6 +478,67 @@ prueba('saldo: en fin de mes también cuenta un recibo apuntado para el mes que 
   const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await conCobros(p, 2280); const mira = () => p.evaluate(() => { const e = FF.ccAfterSteps(App.state, FF.account(App.state, 'cc_b'), '2027-04'); return [e.now, e.after, e.gastos, e.end]; }); igual(await mira(), [2280, 1035, -725, 310], 'sin recibo');
   for (const [id, date] of [['r1', '2027-04-01'], ['r2', '2027-04-05']]) await p.evaluate(([id, date]) => FF.addMovement(App.state, { id, type: 'gasto', date, month: '2027-04', subId: 'seguro', amount: 50, personId: App.state.members[1].id, accountId: 'cc_b', desc: 'Recibo' }, { allowDuplicate: true }), [id, date]); igual(await mira(), [2280, 1035, -825, 210], 'con dos recibos');
 });
+/* ---------- compras del supermercado: la tienda, los productos y los importes son inventados ---------- */
+const TIENDA = { nombre: 'Súper Uno', busca: 's[uú]per uno', desde: '2027-03', base: 'supermercado', bolsa: ['supermercado', 'bebe', 'gato'], otro: 'resto', opciones: ['ropa', 'regalo'],
+  grupos: [{ id: 'bebe', n: 'Bebé', sub: 'bebe' }, { id: 'gato', n: 'Gato', sub: 'gato' }, { id: 'resto', n: 'Lo demás' }, { id: 'ropa', n: 'Ropa', suelto: true }, { id: 'regalo', n: 'Regalo', sub: 'varios', suelto: true }, { id: 'bazar', n: 'Bazar', pide: true }], reglas: [['bazar', '-0\\d{6}$'], ['bebe', 'BOLQUERS'], ['gato', '\\bGAT\\b']] };
+const CAMBIO = { cambio: 1, id: 'compras-1', titulo: 'Compras', tipos: [{ id: 'bebe', cat: 'otros', como: 'supermercado', nombre: 'Bebé' }, { id: 'gato', cat: 'otros', como: 'bares', nombre: 'Gato' }],
+  presupuesto: [{ tipo: 'supermercado', desde: '2027-03', de: 800, a: 650 }, { tipo: 'bebe', desde: '2027-03', de: 0, a: 110 }, { tipo: 'gato', desde: '2027-03', de: 0, a: 40 }],
+  compras: { cfg: TIENDA, tickets: [{ d: '2027-01-10', h: '10:00', t: 500, l: [['PA', 200, 50, 250], ['LLET', 300, 0, 300]] }] } };
+const activa = p => p.evaluate(c => { App.mutate(() => FF.applyCambio(App.state, FF.readCambio(JSON.stringify(c))), null); }, CAMBIO);
+const TICKET = (prod, total, pie = '0001   000001/01          24.03.27   11.18') => [' '.repeat(39) + 'EUR', ...prod, '-'.repeat(42), 'Total' + total.padStart(33), '', pie];
+const linea = (n, v, l = 'B') => n.padEnd(40 - v.length) + v + ' ' + l;
+const COMPRA = TICKET([linea('BOLQUERS TALLA 2', '30,00', 'C'), linea('PINSO GAT', '12,00'), linea('LÍNEA 0% SABORS  1,50x   2', '3,00', 'A'), '     Desc.'.padEnd(35) + '-0,50', linea('BANANA', '5,50', 'A')], '50,00');
+/* dibuja un ticket con las letras de muestra de la app, como la imagen que da la tienda */
+const dibuja = (p, L, esc = 1) => p.evaluate(([L, esc]) => { const c = document.createElement('canvas'); c.width = 1080; c.height = 400 + L.length * 46 + 300; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); const D = x.getImageData(0, 0, c.width, c.height), b = atob(FF.LETRAS.d), K = Array.from(FF.LETRAS.k);
+  L.forEach((l, k) => Array.from(l).forEach((ch, i) => { const q = K.indexOf(ch); if (q < 0) return; const X = Math.round(57.4 + i * 23.524 - 4), Y = Math.round(300 + k * 45.815); for (let j = 0; j < 576; j++) { const v = b.charCodeAt(q * 576 + j); [v >> 4, v & 15].forEach((t, z) => { const n = 2 * j + z, o = 4 * ((Y + Math.floor(n / 24)) * c.width + X + n % 24), g = 255 - t * 17; for (const r of [0, 1, 2]) D.data[o + r] = Math.min(D.data[o + r], g); }); } })); x.putImageData(D, 0, 0);
+  const e = document.createElement('canvas'); e.width = Math.round(c.width * esc); e.height = Math.round(c.height * esc); const y = e.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, e.width, e.height); return e.toDataURL('image/png').split(',')[1]; }, [L, esc]);
+const carga = async (p, L, esc) => { await ir(p, 'compras'); await p.setInputFiles('#comfile', [{ name: 'ticket.png', mimeType: 'image/png', buffer: Buffer.from(await dibuja(p, L, esc), 'base64') }]); await p.waitForFunction(() => !App._comLee && (App.com.cola.length || App.com.fallos.length || document.querySelector('.toast'))); await p.waitForTimeout(80); };
+const comp = p => p.evaluate(() => App.state.movements.filter(m => m.month === '2027-03' && (m.id === 'c1' || m.tkDe || m.id.startsWith('h'))).map(m => [m.subId, m.amount, m.personId === App.state.members[0].id]).sort());
+const dinero = p => p.evaluate(() => { const st = App.state, t = U.today(), M = FF.monthStatus(st, '2027-03', t); return [M.tope, M.spend, M.gastado, FF.monthLibre(st, '2027-03', t), FF.monthTransfer(st, '2027-04').net, FF.auditState(st).length]; });
+prueba('compras: sin los datos de la tienda, la app es la de siempre', async () => {
+  const { p } = await aparato({ ancho: 1200 }); cierto(!/Compras/.test(await p.innerText('#nav')), 'no sale en el menú'); igual(await p.evaluate(() => FF.budgetRows(App.state, '2027-03', U.today()).some(r => r.juntos || r.lim != null)), false, 'sin bolsa común');
+  await activa(p); cierto(/Compras del Súper Uno/.test(await p.innerText('#nav')), 'con ellos, sí');
+});
+prueba('compras: el cambio preparado reparte el presupuesto sin cambiar el total ni los meses terminados', async () => {
+  const { p } = await aparato(); const ve = () => p.evaluate(() => ['2027-01', '2027-02', '2027-03', '2027-12'].map(m => FF.monthSummary(App.state, m).presupuestoVigente)); const a = await ve(), d = await dinero(p); await activa(p); igual(await ve(), a, 'total del presupuesto'); igual(await dinero(p), d, 'dinero del mes');
+  igual(await p.evaluate(() => ['supermercado', 'bebe', 'gato'].map(x => [FF.budgetVal(App.state, '2027-02', x, 'current'), FF.budgetVal(App.state, '2027-03', x, 'current')])), [[800, 650], [0, 110], [0, 40]], 'importes'); igual(await p.evaluate(() => App.state.tickets.length), 1, 'historial');
+  igual(await p.evaluate(c => { try { FF.readCambio(JSON.stringify(c)); return 'vale'; } catch (e) { return 'no'; } }, Object.assign({}, CAMBIO, { compras: { cfg: TIENDA, tickets: [{ d: '2027-01-10', t: 1, l: [['PA', 2]] }] } })), 'no', 'un historial que no cuadra');
+});
+prueba('compras: lee el ticket de la imagen, también a otro tamaño, y no acepta uno que no cuadra', async () => {
+  const { p, errores } = await aparato(); await activa(p);
+  for (const e of [1, 0.75]) { await carga(p, COMPRA, e); igual(await p.evaluate(() => App.com.cola.map(t => [t.d, t.h, t.t, t.l])), [['2027-03-24', '11:18', 5000, [['BOLQUERS TALLA 2', 3000, 0, 3000, 0], ['PINSO GAT', 1200, 0, 1200, 0], ['LÍNEA 0% SABORS', 250, 50, 150, 0], ['BANANA', 550, 0, 550, 0]]]], 'lo leído a tamaño ' + e); }
+  await carga(p, TICKET([linea('BANANA', '5,50', 'A')], '5,60')); igual(await p.evaluate(() => [App.com.cola.length, App.state.tickets.length]), [0, 1], 'no se guarda nada'); cierto(/suman 5,50.€ y el total es 5,60/.test(await p.innerText('#view')), 'dice por qué'); igual(errores, [], 'errores');
+});
+prueba('compras: repartir no cambia el total, quién paga ni el dinero del mes, y se puede deshacer', async () => {
+  const { p } = await aparato(); await activa(p); await gasto(p, 'c1', 50, { desc: 'Súper Uno' }); const d = await dinero(p); await ir(p, 'presupuesto'); cierto(/Falta un ticket, 50,00.€ por repartir/.test(await p.innerText('#view')), 'aviso de que falta');
+  await carga(p, COMPRA); await p.click('[data-act=com-si]'); igual(await comp(p), [['bebe', 30, true], ['gato', 12, true], ['supermercado', 8, true]], 'el reparto'); igual(await dinero(p), d, 'dinero del mes'); await ir(p, 'presupuesto'); cierto(!/por repartir/.test(await p.innerText('#view')), 'ya no falta');
+  igual(await p.evaluate(() => [FF.suggestFromDesc(App.state, 'Súper Uno').subId, FF.subForEstab(App.state, 'Súper Uno').subId]), ['supermercado', 'supermercado'], 'Apuntar sigue proponiendo el supermercado');
+  await carga(p, COMPRA); igual(await p.evaluate(() => [App.com.cola.length, App.state.tickets.length]), [0, 2], 'el mismo ticket no entra dos veces');
+  await p.evaluate(() => A['com-ver']({ dataset: { id: App.state.tickets.find(t => t.mv).id } })); await p.waitForTimeout(100); await p.evaluate(() => A['com-g']({ dataset: { i: '3', g: 'gato' } })); await p.click('[data-act=com-si]'); igual(await comp(p), [['bebe', 30, true], ['gato', 17.5, true], ['supermercado', 2.5, true]], 'corregido a mano'); igual(await p.evaluate(() => FF.tkClas(App.state)('BANANA')), 'gato', 'se recuerda');
+  await p.evaluate(() => App.mutate(() => FF.tkQuitar(App.state, App.state.tickets.find(t => t.mv)), null)); igual(await comp(p), [['supermercado', 50, true]], 'deshecho'); igual(await dinero(p), d, 'dinero del mes');
+});
+prueba('compras: con tickets sin cargar, los tipos de la bolsa se cubren entre ellos y solo avisa si se pasan juntos', async () => {
+  const { p } = await aparato(); await activa(p); const ve = () => p.evaluate(() => { const R = FF.budgetRows(App.state, '2027-03', U.today()).filter(r => r.juntos); return [R.map(r => [r.subId, r.norm, r.lim, r.status]), FF.alerts(App.state, '2027-03', U.today()).filter(a => /Supermercado/.test(a.title)).map(a => a.title), FF.auditState(App.state).length, FF.coverable(App.state, '2027-03', U.today()).items.filter(x => x.grp === 'extra').length]; });
+  await gasto(p, 'c1', 20, { desc: 'Súper Uno' }); const [r, a, au, ex] = await ve(); igual(r.map(x => x.slice(0, 3)).sort(), [['bebe', 0, 58.67], ['gato', 0, 21.33], ['supermercado', 720, 720]], '720 de 650: lo cubren los otros'); igual([a.filter(x => /supera/.test(x)), au, ex], [[], 0, 0], 'sin avisos de más');
+  await ir(p, 'presupuesto'); await p.evaluate(() => { App.valOpen['bgrp:diario'] = true; App.render(); }); cierto(/70.€ los cubre lo que queda en los otros/.test(await p.innerText('#bg-diario')), 'se explica');
+  await gasto(p, 'c2', 180, { desc: 'Súper Uno' }); const [r2, a2, au2] = await ve(); euros(r2.reduce((s, x) => s + x[2], 0), 800, 'la suma sigue siendo el presupuesto'); igual(a2.length, 1, 'un solo aviso'); cierto(/juntos, supera/.test(a2[0]), a2[0]); igual(au2, 0, 'cuentas');
+});
+prueba('compras: lo apartado a mano se respeta, lo dudoso se pregunta y un mes terminado no cambia', async () => {
+  const { p } = await aparato(); await activa(p); await gasto(p, 'c1', 30, { desc: 'Súper Uno' }); await gasto(p, 'h1', 20, { desc: 'Súper Uno - regalo', subId: 'varios' }); const B = (n, v) => linea(n, v, 'C');
+  await carga(p, TICKET([B('JOGUINES-0523711', '20,00'), B('SAMARRETA-0523712', '10,00'), B('BOLQUERS TALLA 2', '15,00'), B('BANANA', '5,00')], '50,00')); igual(await p.locator('.cpreg').count(), 2, 'preguntas'); cierto(await p.locator('[data-act=com-si]').isDisabled(), 'no reparte sin respuesta'); igual(await p.locator('.cpreg .chipbtn.on').allInnerTexts(), ['Regalo'], 'lo apartado ya está contestado');
+  await p.locator('.cpreg').nth(1).locator('[data-g=ropa]').click(); await p.click('[data-act=com-si]'); igual(await comp(p), [['bebe', 15, true], ['supermercado', 15, true], ['varios', 20, true]], 'reparto'); igual(await p.evaluate(() => Object.keys(App.state.ticketCfg.prod)), [], 'los regalos no se recuerdan');
+  await p.evaluate(() => { App.state.closed.push('2027-03'); }); const antes = await comp(p); igual(await p.evaluate(() => { try { FF.tkQuitar(App.state, App.state.tickets.find(t => t.mv)); return 'cambia'; } catch (e) { return 'no'; } }), 'no', 'mes terminado');
+  await carga(p, TICKET([B('BOLQUERS TALLA 2', '9,00')], '9,00')); await p.click('[data-act=com-si]'); igual(await comp(p), antes, 'un ticket tarde no cambia el mes'); igual(await p.evaluate(() => App.state.tickets.length), 3, 'pero queda para mirar');
+});
+prueba('compras: una compra apuntada entera en otro tipo de gasto se queda ahí', async () => {
+  const { p } = await aparato(); await activa(p); await gasto(p, 'h1', 50, { desc: 'Súper Uno - regalo', subId: 'varios' }); await carga(p, COMPRA); cierto(/ya está apuntada entera en «Otros gastos»/.test(await p.innerText('#view')), 'lo dice'); await p.click('[data-act=com-si]'); igual(await comp(p), [['varios', 50, true]], 'no cambia');
+  await p.evaluate(() => App.mutate(() => FF.tkQuitar(App.state, App.state.tickets.find(t => t.mv)), null)); igual(await comp(p), [['varios', 50, true]], 'ni al quitar el ticket');
+});
+prueba('compras: los dos móviles cargan el mismo ticket a la vez y se reparte una vez', async () => {
+  const nube = OneDrive(); const a = await aparato({ nube }); await activa(a.p); await gasto(a.p, 'c1', 50, { desc: 'Súper Uno' }); await alDia(a.p); const b = await aparato({ nube, quien: 'luis' }); await alDia(b.p);
+  for (const x of [a, b]) { await carga(x.p, COMPRA); await x.p.click('[data-act=com-si]'); } await alDia(a.p); await alDia(b.p); await alDia(a.p);
+  for (const x of [a, b]) { igual(await comp(x.p), [['bebe', 30, true], ['gato', 12, true], ['supermercado', 8, true]], 'reparto'); igual(await x.p.evaluate(() => App.state.tickets.length), 2, 'tickets'); }
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
