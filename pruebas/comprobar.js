@@ -478,6 +478,15 @@ prueba('detalle: uno dentro de otro vuelve paso a paso, y desde un enlace no que
     await p.locator('#view .tiles4 .tile4:nth-child(2)').click(); await gasto(p, 'nuevo', 40); await p.waitForTimeout(60); cierto(/2\.?150 €/.test(await p.innerText('.modal.ficha .fv')), 'si llega un gasto con el detalle abierto, se pone al día'); igual(errores || [], [], 'errores'); }
 });
 
+/* ---------- colores ---------- */
+prueba('colores: la tarjeta de Inicio dice cómo vamos sin marrón, y los avisos se leen bien', async () => {
+  const rgb = t => (t.match(/rgba?\([^)]*\)/g) || []).map(x => x.match(/[\d.]+/g).map(Number)), luz = c => c.slice(0, 3).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0), marron = ([r, g, b, a = 1]) => a > 0.5 && r > 80 && r < 190 && g > 45 && g < 125 && b < 45;
+  for (const [g, color] of [[[], 'verde'], [['viajes', 900], 'marino'], [['varios', 1900], 'granate']]) for (const ancho of [390, 1440]) { const { p, c, errores } = await aparato({ ancho, dia: '2027-03-28' }); if (g.length) await gasto(p, 'col', g[1], { subId: g[0] }); await ir(p, 'inicio');
+    const f = rgb(await p.evaluate(() => getComputedStyle(document.querySelector('.hero')).backgroundImage)), [r, v, b] = f[0]; igual(r > v && r > b ? 'granate' : b > v && b > r ? 'marino' : 'verde', color, 'fondo con ' + JSON.stringify(g)); for (const x of f) cierto(1.05 / (luz(x) + 0.05) >= 4.5, 'el texto blanco se lee sobre ' + x);
+    for (const r of await p.evaluate(() => App.ROUTES.map(x => x[0]))) { await ir(p, r); const m = await p.evaluate(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); return [...document.querySelectorAll('#view *')].filter(e => e.offsetParent && !e.closest('svg')).map(e => { const s = getComputedStyle(e); return [e.className + ' «' + e.textContent.trim().slice(0, 30) + '»', s.color, s.backgroundColor, s.backgroundImage]; }); }); const mal = m.filter(x => x.slice(1).some(t => rgb(t).some(marron))); cierto(!mal.length, 'marrón en «' + r + '»: ' + mal.slice(0, 3).map(x => x.join(' ')).join(' | ')); }
+    igual(errores || [], [], 'errores'); await c.close(); }
+});
+
 /* ---------- gráficos de Inicio ---------- */
 prueba('inicio: los gráficos dicen lo mismo que las cifras', async () => {
   const { p, errores } = await aparato({ ancho: 1440 }); const avisos = []; p.on('console', m => { if (m.type() === 'warning') avisos.push(m.text()); });
