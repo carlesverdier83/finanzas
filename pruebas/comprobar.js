@@ -83,6 +83,9 @@ const contradicciones = (T, { mes, movil, caso }) => {
   const debe = t => { const m = /(\S+) debe (?:a (\S+) )?([\d.,]+) €(?: a ([^\s.]+))?/.exec(t); return m ? m[1] + ' → ' + (m[2] || m[4]) + ' ' + m[3] : 'en paz'; }, d1 = /Mirar lo que nos debemos (.{60})/.exec(I), d2 = /(En paz|\S+ debe a \S+ [\d.,]+ €)/.exec(T.liquidacion);
   if (!d1 || !d2) mal.push('Lo que nos debemos: no encuentro la cifra en ' + (d1 ? 'su pantalla' : 'Inicio')); else if (debe(d1[1]) !== debe(d2[1])) mal.push('Lo que nos debemos: Inicio dice «' + debe(d1[1]) + '» y su pantalla «' + debe(d2[1]) + '»');
   const hu = lee(T.provisiones, movil ? 'En la hucha(?: Apartar dinero)? EUR' : 'Dinero en la hucha EUR'); c('Hucha', 'Hucha', hu, 'Cuentas', lee(T.cuentas, 'Hucha de pagos futuros (?!y huchas)[^€]{0,60}?EUR')); c('Hucha', 'Hucha', hu, 'Inicio', lee(I, 'Hucha EUR guardados para pagos futuros'));
+  /* pasar dinero al ahorro: el mes que manda no puede tener otra cifra en la previsión de la hucha */
+  const ma = /El mes más justo es (\S+), con (−?[\d.]+) €/.exec(T.provisiones), lb = /El mes que manda (\S+)/.exec(T.provisiones), qd = /En (\S+) de \d+ quedarán (−?[\d.]+) €/.exec(T.provisiones);
+  if (!lb || lee(T.provisiones, 'Hoy podemos pasar EUR') == null) mal.push('Pasar al ahorro: no encuentro la cifra en Hucha'); else if (ma && qd && ma[1] === qd[1]) c('Mes que manda', 'La previsión de la hucha', aNum(ma[2]), 'Pasar al ahorro', aNum(qd[2]));
   c('Saldo previsto', 'Le queda a cada uno', lee(T.liquidez, 'Disponible a final de \\S+ EUR'), 'Cuentas', lee(T.cuentas, 'Previsto a final de \\S+ EUR')); return mal;
 };
 prueba('coherencia: las cifras importantes dicen lo mismo en todas las pantallas', async () => {
@@ -97,6 +100,42 @@ prueba('coherencia: las cifras importantes dicen lo mismo en todas las pantallas
 });
 prueba('coherencia: marcar el fin de mes no cambia la previsión de la hucha ni del ahorro', async () => {
   const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }), ver = () => p.evaluate(() => FF.forecast12(App.state).rows.slice(1).map(r => [r.hucha, r.ahorrado])), antes = await ver(); for (const k of ['trans', 'ahorro', 'hucha']) await paso(p, k); (await ver()).forEach((x, i) => x.forEach((v, k) => cierto(Math.abs(v - antes[i][k]) < 25, 'el mes ' + (i + 1) + ' pasa de ' + antes[i][k] + ' a ' + v)));   // cambia algo: los pasos apartan 100 € y el presupuesto pide 80, y los intereses empiezan antes
+});
+
+/* ---------- de la hucha al ahorro ---------- */
+prueba('ahorro desde la hucha: la cifra deja su margen y pasarla no deja corto ningún mes', async () => {
+  const { p } = await aparato(); const r = await p.evaluate(() => { const S = App.state, o = {}, mas = (s, v) => FF.addMovement(s, { type: 'aportacion', date: U.today(), amount: v, toAccountId: 'hucha', personId: s.members[0].id, origen: 'personal', desc: 'x' }, { allowDuplicate: true });
+    const A = FF.huchaLibre(S), min = Math.min(A.hoy, ...FF.forecast12(S, { to: U.addMonths('2027-03', 23) }).rows.map(x => x.hucha)); o.margen = A.margen; o.min = Math.abs(A.min.hucha - min) < 0.01; o.justa = A.libre === Math.max(0, Math.floor(min - A.pend - 120 + 0.005));
+    const s = U.clone(S); mas(s, 1000); const B = FF.huchaLibre(s); o.sube = Math.round(B.min.hucha - A.min.hucha); o.libre = B.libre > 0;
+    FF.passToSavings(s, B.libre, 'remunerada', U.today()); const C = FF.huchaLibre(s); o.nada = C.libre; o.queda = C.min.hucha >= C.margen - 0.01;
+    /* un pago grande a más de un año: la vista de 12 meses no lo ve, pero no puede salir dinero libre */
+    const l = U.clone(S); mas(l, 1000); l.provisions.push({ id: 'p_lejos', name: 'Pago lejano', subId: 'seguro', accountId: 'hucha', baseAmount: 20000, indexPct: 0, dueMonth: '2028-08', periodMonths: 240, active: true }); const D = FF.huchaLibre(l); o.lejos = D.libre === 0 && B.libre > 500 && D.min.ym >= '2028-08' && !FF.huchaPrevision(l).falta;
+    /* lo pagado con nuestras cuentas y sin recuperar aún se descuenta */
+    const q = U.clone(s); FF.addMovement(q, { type: 'aportacion', date: U.today(), amount: 1000, toAccountId: 'hucha', personId: q.members[0].id, origen: 'personal', desc: 'x' }, { allowDuplicate: true }); const e0 = FF.huchaLibre(q); FF.addMovement(q, { type: 'gasto', date: U.today(), amount: 50, subId: 'viajes', personId: q.members[0].id, accountId: 'cc_a', desc: 'Tren' }); const e1 = FF.huchaLibre(q); o.pend = e1.pend - e0.pend; o.baja = e0.libre - e1.libre;
+    const sin = U.clone(S); sin.accounts = sin.accounts.filter(a => a.id !== 'hucha'); sin.movements = sin.movements.filter(m => m.toAccountId !== 'hucha' && m.accountId !== 'hucha'); o.sin = FF.huchaLibre(sin); return o; });
+  igual(r, { margen: 120, min: true, justa: true, sube: 1000, libre: true, nada: 0, queda: true, lejos: true, pend: 50, baja: 50, sin: null }, 'la cifra');
+});
+prueba('ahorro desde la hucha: el traspaso, desde donde se apunte, sale de sus partes y no toca el dinero del mes', async () => {
+  const { p } = await aparato(); const r = await p.evaluate(() => { const o = {}, ver = s => { const S = FF.monthSummary(s, '2027-03'), P = FF.computePools(s); return [FF.monthLibre(s, '2027-03', U.today()), S.normalizado, S.ahorro, FF.deudaHoy(s, U.today()).net, U.round2(P.hucha.value + P.remunerada.value)]; };
+    const suma = s => { const T = U.sum(s.provisions, x => FF.provTagged(s, x)), v = FF.computePools(s).hucha.value, ps = FF.provisionStatus(s, '2027-03', U.today()); return T <= v + 0.01 && Math.abs(U.sum(ps.list, x => x.reserved) + ps.unallocated - v) < 0.02; };
+    const s = U.clone(App.state), a = ver(s), h0 = FF.computePools(s).hucha.value; const m = FF.passToSavings(s, 400, 'remunerada', U.today()); o.igual = ver(s).every((v, i) => Math.abs(v - a[i]) < 0.01); o.sale = U.round2(h0 - FF.computePools(s).hucha.value); o.suma = suma(s); o.limpio = FF.auditState(s).length; o.mes = FF.huchaContrib(s, null, '2027-03').ahorro;
+    FF.updateMovement(s, m.id, { amount: 450 }); o.cambiado = suma(s) && U.sum(Object.values(s.movements.find(x => x.id === m.id).reparto), x => x) <= 450.01; FF.deleteMovement(s, m.id); o.borrado = ver(s).every((v, i) => Math.abs(v - a[i]) < 0.01) && suma(s);
+    const t = U.clone(App.state), M = FF.planMove(t, { from: 'hucha', to: 'cartera', amount: 400 }); o.avisa = /conviene/.test(M.warn); M.movs.forEach(x => FF.addMovement(t, x, { allowDuplicate: true })); o.mover = t.movements.slice(-1)[0].aAhorro === true && suma(t);
+    o.tope = [[99999, U.today()], [0, U.today()], [10, '2027-04-10']].map(([v, d]) => { try { FF.passToSavings(U.clone(App.state), v, 'remunerada', d); return 'pasa'; } catch (e) { return 'no'; } }); return o; });
+  igual(r, { igual: true, sale: 400, suma: true, limpio: 0, mes: 400, cambiado: true, borrado: true, avisa: true, mover: true, tope: ['no', 'no', 'no'] }, 'el traspaso');
+});
+prueba('ahorro desde la hucha: si es más de lo que conviene avisa, pide confirmarlo y se puede deshacer', async () => {
+  for (const ancho of [390, 1440]) { const { p, errores } = await aparato({ ancho }); const n = () => p.evaluate(() => App.state.movements.length), h = () => p.evaluate(() => FF.computePools(App.state).hucha.value); await ir(p, 'provisiones'); const n0 = await n(), h0 = await h(), libre = await p.evaluate(() => FF.huchaLibre(App.state).libre);
+    cierto(await p.locator('.hlb').isVisible(), 'la cifra se ve'); euros(aNum(/([\d.]+) €/.exec(await p.innerText('.hlb'))[1]), libre, 'dice la de la app'); cierto(!/seis meses/i.test(await p.innerText('#view')), 'ya no hay revisión cada seis meses');
+    await p.click('.hlib [data-act=rev-pass]'); await p.fill('#modal-root [name=a]', String(libre + 50)); cierto(await p.locator('[data-w=revmas]').isVisible(), 'avisa'); const ok = p.locator('#modal-root button', { hasText: 'Pasar al ahorro' }); await ok.click(); await p.waitForTimeout(80); igual(await n(), n0, 'sin confirmar no pasa');
+    await p.check('#modal-root [name=ok]'); await ok.click(); await p.waitForTimeout(150); euros(h0 - await h(), libre + 50, 'pasa lo elegido'); await p.locator('.toast button', { hasText: 'Deshacer' }).click(); await p.waitForTimeout(150); euros(await h(), h0, 'se deshace'); igual(errores || [], [], 'errores'); }
+});
+prueba('ahorro desde la hucha: un solo aviso al año, a finales de noviembre y con los recibos pagados', async () => {
+  const { p } = await aparato(); const r = await p.evaluate(() => { const s = U.clone(App.state), hay = (ym, d) => FF.monthTasks(s, ym, d).tasks.some(t => t.key === 'hucha-ahorro'), o = {};
+    o.otros = U.monthRange('2027-04', '2028-02').filter(m => m !== '2027-11' && (hay(m, m + '-28') || FF.monthTasks(s, m, m + '-28').tasks.some(t => /seis meses/.test(t.title + t.detail)))); o.dias = ['05', '19', '20', '30'].map(d => hay('2027-11', '2027-11-' + d));
+    s.provisions.push({ id: 'p_luz', kind: 'recibo', name: 'Luz', subId: 'internet2', accountId: 'hucha', baseAmount: 100, indexPct: 0, dueMonth: '2027-11', periodMonths: 2, active: true }); s.subs.push({ id: 'internet2', catId: 'vivienda', name: 'Luz', kind: 'fijo', nature: 'provisionable', aliases: [], liquidable: true, active: true });
+    o.sinRecibo = [hay('2027-11', '2027-11-22'), hay('2027-11', '2027-11-28')]; s.movements.push({ id: 'luz', type: 'gasto', date: '2027-11-18', month: '2027-11', amount: 100, subId: 'internet2', accountId: 'hucha', personId: s.members[0].id, desc: 'Luz' }); o.pagado = hay('2027-11', '2027-11-22'); return o; });
+  igual(r, { otros: [], dias: [false, false, true, true], sinRecibo: [false, true], pagado: true }, 'cuándo avisa');
 });
 
 /* ---------- cierre ---------- */
