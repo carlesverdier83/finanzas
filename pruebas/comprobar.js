@@ -62,6 +62,43 @@ prueba('cuentas: las cifras del mes son las hechas a mano', async () => {
   euros(r.tr, 245, 'transferencia (la mitad de 1000 + 600 + 890, menos los 1000 ya pagados)'); cierto(r.quien, 'la transferencia la hace Ana');
 });
 
+/* ---------- coherencia: lo que se lee en cada pantalla, comparado con las demás. Si una pantalla deja de enseñar la cifra, también falla ---------- */
+const IMP = '([−-]?[\\d.]+(?:,\\d+)?) €', aNum = t => Number(t.replace(/\./g, '').replace(',', '.').replace('−', '-'));
+const lee = (t, ...res) => { for (const re of res) { const m = new RegExp(re.replace(/EUR/g, IMP)).exec(t); if (m) return aNum(m[m.length - 1]); } return null; };
+const pantallas = async p => { const o = {}; for (const r of ['inicio', 'presupuesto', 'liquidez', 'liquidacion', 'cuentas', 'ahorro', 'provisiones', 'previsiones', 'informes']) o[r] = await p.evaluate(async r => { App.go(r, { todo: 1 }); await new Promise(f => setTimeout(f, 40)); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); return document.querySelector('#view').innerText.replace(/\s+/g, ' '); }, r); return o; };
+const contradicciones = (T, { mes, movil, caso }) => {
+  const mal = [], I = T.inicio, P = T.presupuesto, N = mes.split(' ')[0], c = (que, a, va, b, vb) => { if (va == null || vb == null) mal.push(que + ': no encuentro la cifra en ' + (va == null ? a : b)); else if (Math.abs(va - vb) > 1.01) mal.push(que + ': ' + a + ' dice ' + va + ' € y ' + b + ' dice ' + vb + ' €'); };
+  /* cómo va o cómo acaba el mes */
+  const va = lee(I, 'Dinero del mes EUR', N + ' de \\d+ acaba en EUR', 'Sobra en ' + N.toLowerCase() + ' de \\d+ EUR'), pr = lee(P, '= EUR de dinero del mes', 'Ahorro − [\\d.]+ €(?: [^−]+ − [\\d.]+ €)* Dinero del mes EUR', 'Queda libre [−\\d.]+ € EUR');
+  if (pr == null) mal.push('Cómo va el mes: no encuentro la cifra en Presupuesto');
+  if (va != null || pr < -1) {
+    c('Cómo va el mes', 'Presupuesto', pr, 'Inicio', va); if (pr < -1) { const g = lee(P.slice(0, 200), 'Dinero del mes EUR'); if (g != null || !/Así sale el mes/.test(P)) c('Cómo va el mes', 'Presupuesto', pr, 'su cifra grande', g); }
+    c('Cómo va el mes', 'Inicio', va, 'Le queda a cada uno', lee(T.liquidez, 'Entre los dos quedan libres EUR'));
+    const h = new RegExp(mes + '(?: en marcha| terminado)? (Falta|Sobra)[a-z]* ' + IMP).exec(T.informes); if (movil) c('Cómo va el mes', 'Inicio', va, 'Historial', h ? (h[1] === 'Falta' ? -1 : 1) * aNum(h[2]) : null);
+    if (!movil) { const f = new RegExp(mes + ' en curso((?: (?:[−\\d.]+ €|—))+)').exec(T.previsiones.slice(T.previsiones.lastIndexOf('Queda libre'))), v = f && f[1].match(/[−\d.]+ €|—/g).map(x => x === '—' ? 0 : aNum(x.replace(' €', ''))); c('Cómo va el mes', 'Inicio', va, 'Mirar adelante', v && v[v.length - 4]); }
+    if (va < -1 && /Salen: /.test(I)) mal.push('Pasos del mes dice «Salen» y el mes va en ' + va + ' €'); }
+  if (/en negativo por lo adelantado/.test(caso) && /no les? llega/.test(T.liquidez)) mal.push('Le queda a cada uno avisa de que no llega, y es solo lo adelantado, que sigue en la hucha');
+  if (/No hay que hacer nada más/.test(I) && /(Qué toca ahora|sin prisa) \S+ (?:de \d+ )?acaba en/.test(I)) mal.push('Inicio dice que no hay que hacer nada más y ofrece mover dinero');
+  /* lo que se debe, la hucha y el saldo previsto de cada cuenta */
+  const debe = t => { const m = /(\S+) debe (?:a (\S+) )?([\d.,]+) €(?: a ([^\s.]+))?/.exec(t); return m ? m[1] + ' → ' + (m[2] || m[4]) + ' ' + m[3] : 'en paz'; }, d1 = /Mirar lo que nos debemos (.{60})/.exec(I), d2 = /(En paz|\S+ debe a \S+ [\d.,]+ €)/.exec(T.liquidacion);
+  if (!d1 || !d2) mal.push('Lo que nos debemos: no encuentro la cifra en ' + (d1 ? 'su pantalla' : 'Inicio')); else if (debe(d1[1]) !== debe(d2[1])) mal.push('Lo que nos debemos: Inicio dice «' + debe(d1[1]) + '» y su pantalla «' + debe(d2[1]) + '»');
+  const hu = lee(T.provisiones, movil ? 'En la hucha(?: Apartar dinero)? EUR' : 'Dinero en la hucha EUR'); c('Hucha', 'Pagos futuros', hu, 'Lo que tenemos', lee(T.cuentas, 'Hucha de pagos futuros (?!y huchas)[^€]{0,60}?EUR')); c('Hucha', 'Pagos futuros', hu, 'Inicio', lee(I, 'Pagos futuros EUR en la hucha'));
+  c('Saldo previsto', 'Le queda a cada uno', lee(T.liquidez, 'Disponible a final de \\S+ EUR'), 'Lo que tenemos', lee(T.cuentas, 'Previsto a final de \\S+ EUR')); return mal;
+};
+prueba('coherencia: las cifras importantes dicen lo mismo en todas las pantallas', async () => {
+  const J = [], mal = new Set(), pasos = ['trans', 'ahorro', 'hucha']; for (const [caso, gastos] of [['mes que sobra', []], ['mes en negativo por lo adelantado', [['viajes', 900]]], ['pasados del presupuesto y con adelantado', [['viajes', 500], ['varios', 500]]]])
+    for (const [cuando, dia, hechos, antes] of [['día 28', '2027-03-28', []], ['último día', '2027-03-31', []], ['a medias', '2027-03-31', ['trans']], ['todo hecho', '2027-03-31', pasos], ['todo hecho y lo de antes al ahorro', '2027-03-31', pasos, 1]])
+      for (const [quien, ancho] of [['ana', 390], ['ana', 1440], ['luis', 390]]) J.push({ caso, gastos, cuando, dia, hechos, antes, quien, ancho });
+  await Promise.all([1, 2, 3, 4].map(async () => { let j; while (j = J.shift()) {
+    const nube = OneDrive(), x = await aparato({ nube }); for (const [sub, eur] of j.gastos) await gasto(x.p, 'c-' + sub, eur, { subId: sub });
+    if (j.hechos.length) { await x.reloj(j.dia, '20:00'); await x.p.evaluate(([antes, hechos]) => { App.mutate(() => { if (antes) App.state.settings.antesFm = { '2027-04': 'ahorro' }; }); App.go('inicio'); App.render(); for (const k of hechos) A['ms-' + k](); }, [j.antes, j.hechos]); } await alDia(x.p); await x.c.close();
+    const a = await aparato({ nube, quien: j.quien, dia: j.dia, hora: '20:00', ancho: j.ancho }); for (const m of contradicciones(await pantallas(a.p), { mes: 'Marzo 2027', movil: j.ancho < 700, caso: j.caso })) mal.add(m + ' (' + [j.caso, j.cuando, j.quien, j.ancho].join(', ') + ')'); igual(a.errores, [], 'errores de la página'); await a.c.close(); } }));
+  cierto(!mal.size, mal.size + ' contradicciones:\n   ' + [...mal].sort().slice(0, 12).join('\n   '));
+});
+prueba('coherencia: marcar el fin de mes no cambia la previsión de la hucha ni del ahorro', async () => {
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }), ver = () => p.evaluate(() => FF.forecast12(App.state).rows.slice(1).map(r => [r.hucha, r.ahorrado])), antes = await ver(); for (const k of ['trans', 'ahorro', 'hucha']) await paso(p, k); (await ver()).forEach((x, i) => x.forEach((v, k) => cierto(Math.abs(v - antes[i][k]) < 25, 'el mes ' + (i + 1) + ' pasa de ' + antes[i][k] + ' a ' + v)));   // cambia algo: los pasos apartan 100 € y el presupuesto pide 80, y los intereses empiezan antes
+});
+
 /* ---------- cierre ---------- */
 prueba('cierre: el orden de los pasos no cambia el resultado', async () => {
   for (const orden of [['trans', 'ahorro', 'hucha'], ['trans', 'hucha', 'ahorro'], ['ahorro', 'trans', 'hucha'], ['ahorro', 'hucha', 'trans'], ['hucha', 'trans', 'ahorro'], ['hucha', 'ahorro', 'trans']]) {
