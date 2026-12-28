@@ -74,16 +74,16 @@ const contradicciones = (T, { mes, movil, caso }) => {
   if (va != null || pr < -1) {
     c('Cómo va el mes', 'Presupuesto', pr, 'Inicio', va); if (pr < -1) { const g = lee(P.slice(0, 200), 'Dinero del mes EUR'); if (g != null || !/Así sale el mes/.test(P)) c('Cómo va el mes', 'Presupuesto', pr, 'su cifra grande', g); }
     c('Cómo va el mes', 'Inicio', va, 'Le queda a cada uno', lee(T.liquidez, 'Entre los dos quedan libres EUR'));
-    const h = new RegExp(mes + '(?: en marcha| terminado)? (Falta|Sobra)[a-z]* ' + IMP).exec(T.informes); if (movil) c('Cómo va el mes', 'Inicio', va, 'Historial', h ? (h[1] === 'Falta' ? -1 : 1) * aNum(h[2]) : null);
-    if (!movil) { const f = new RegExp(mes + ' en curso((?: (?:[−\\d.]+ €|—))+)').exec(T.previsiones.slice(T.previsiones.lastIndexOf('Queda libre'))), v = f && f[1].match(/[−\d.]+ €|—/g).map(x => x === '—' ? 0 : aNum(x.replace(' €', ''))); c('Cómo va el mes', 'Inicio', va, 'Mirar adelante', v && v[v.length - 4]); }
+    const h = new RegExp(mes + '(?: en marcha| terminado)? (Falta|Sobra)[a-z]* ' + IMP).exec(T.informes); if (movil) c('Cómo va el mes', 'Inicio', va, 'Meses pasados', h ? (h[1] === 'Falta' ? -1 : 1) * aNum(h[2]) : null);
+    if (!movil) { const f = new RegExp(mes + '(?: ›)? en curso((?: (?:[−\\d.]+ €|—))+)').exec(T.previsiones.slice(T.previsiones.lastIndexOf('Queda libre'))), v = f && f[1].match(/[−\d.]+ €|—/g).map(x => x === '—' ? 0 : aNum(x.replace(' €', ''))); c('Cómo va el mes', 'Inicio', va, 'Previsión', v && v[v.length - 4]); }
     if (va < -1 && /Salen: /.test(I)) mal.push('Pasos del mes dice «Salen» y el mes va en ' + va + ' €'); }
   if (/en negativo por lo adelantado/.test(caso) && /no les? llega/.test(T.liquidez)) mal.push('Le queda a cada uno avisa de que no llega, y es solo lo adelantado, que sigue en la hucha');
   if (/No hay que hacer nada más/.test(I) && /(Qué toca ahora|sin prisa) \S+ (?:de \d+ )?acaba en/.test(I)) mal.push('Inicio dice que no hay que hacer nada más y ofrece mover dinero');
   /* lo que se debe, la hucha y el saldo previsto de cada cuenta */
   const debe = t => { const m = /(\S+) debe (?:a (\S+) )?([\d.,]+) €(?: a ([^\s.]+))?/.exec(t); return m ? m[1] + ' → ' + (m[2] || m[4]) + ' ' + m[3] : 'en paz'; }, d1 = /Mirar lo que nos debemos (.{60})/.exec(I), d2 = /(En paz|\S+ debe a \S+ [\d.,]+ €)/.exec(T.liquidacion);
   if (!d1 || !d2) mal.push('Lo que nos debemos: no encuentro la cifra en ' + (d1 ? 'su pantalla' : 'Inicio')); else if (debe(d1[1]) !== debe(d2[1])) mal.push('Lo que nos debemos: Inicio dice «' + debe(d1[1]) + '» y su pantalla «' + debe(d2[1]) + '»');
-  const hu = lee(T.provisiones, movil ? 'En la hucha(?: Apartar dinero)? EUR' : 'Dinero en la hucha EUR'); c('Hucha', 'Pagos futuros', hu, 'Lo que tenemos', lee(T.cuentas, 'Hucha de pagos futuros (?!y huchas)[^€]{0,60}?EUR')); c('Hucha', 'Pagos futuros', hu, 'Inicio', lee(I, 'Pagos futuros EUR en la hucha'));
-  c('Saldo previsto', 'Le queda a cada uno', lee(T.liquidez, 'Disponible a final de \\S+ EUR'), 'Lo que tenemos', lee(T.cuentas, 'Previsto a final de \\S+ EUR')); return mal;
+  const hu = lee(T.provisiones, movil ? 'En la hucha(?: Apartar dinero)? EUR' : 'Dinero en la hucha EUR'); c('Hucha', 'Hucha', hu, 'Cuentas', lee(T.cuentas, 'Hucha de pagos futuros (?!y huchas)[^€]{0,60}?EUR')); c('Hucha', 'Hucha', hu, 'Inicio', lee(I, 'Hucha EUR guardados para pagos futuros'));
+  c('Saldo previsto', 'Le queda a cada uno', lee(T.liquidez, 'Disponible a final de \\S+ EUR'), 'Cuentas', lee(T.cuentas, 'Previsto a final de \\S+ EUR')); return mal;
 };
 prueba('coherencia: las cifras importantes dicen lo mismo en todas las pantallas', async () => {
   const J = [], mal = new Set(), pasos = ['trans', 'ahorro', 'hucha']; for (const [caso, gastos] of [['mes que sobra', []], ['mes en negativo por lo adelantado', [['viajes', 900]]], ['pasados del presupuesto y con adelantado', [['viajes', 500], ['varios', 500]]]])
@@ -121,8 +121,8 @@ prueba('fin de mes: antes del último día no hay nada que marcar, y se puede ad
   await p.locator('.fm summary').click(); await p.locator('[data-act=fm-ya]').click(); igual(await p.locator('.fm .btn[data-act^=ms-]').count(), 3, 'botones al adelantarlo');
 });
 prueba('fin de mes: se marca uno a uno, a medias y otro día, con las mismas cifras', async () => {
-  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio'); const t = await p.innerText('.fm'); cierto(/3 movimientos/.test(t) && /245,00/.test(t) && /600,00/.test(t) && /890,00/.test(t), 'los tres importes: ' + t);
-  await p.locator('.fm [data-act=ms-trans]').click(); cierto(/quedan 2 movimientos/.test(await p.innerText('.fm')), 'quedan dos');
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'inicio'); const t = await p.innerText('.fm'); cierto(/3 transferencias/.test(t) && /245,00/.test(t) && /600,00/.test(t) && /890,00/.test(t), 'los tres importes: ' + t);
+  await p.locator('.fm [data-act=ms-trans]').click(); cierto(/quedan 2 transferencias/.test(await p.innerText('.fm')), 'quedan dos');
   await p.clock.setFixedTime(new Date('2027-04-03T10:00:00+02:00')); await p.evaluate(() => { App.ym = '2027-04'; App.render(); });
   await p.locator('.fm [data-act=ms-hucha]').click(); await p.locator('.fm [data-act=ms-ahorro]').click(); const f = await p.innerText('.fm'); cierto(/Fin de mes hecho/.test(f) && /Marzo se cerrará solo el día 5/.test(f), 'hecho: ' + f);
   igual(await pasos(p), await PASOS(p), 'lo apuntado'); euros(await hucha(p), 1490, 'hucha');
@@ -130,7 +130,7 @@ prueba('fin de mes: se marca uno a uno, a medias y otro día, con las mismas cif
 prueba('fin de mes: deshacer y volver a marcar lo deja igual', async () => {
   const { p } = await aparato({ dia: '2027-04-02' }); await ir(p, 'inicio'); for (const k of ['ms-trans', 'ms-ahorro', 'ms-hucha']) await p.locator('.fm .btn[data-act=' + k + ']').click();
   for (const k of ['hucha', 'trans', 'ahorro']) { await p.evaluate(k => { document.querySelectorAll('.fm details').forEach(d => { d.open = true; }); document.querySelector('.fm [data-act=fm-undo][data-k=' + k + ']').click(); }, k); await p.locator('#modal-root .btn.primary').click(); await p.waitForTimeout(80);
-    cierto(/queda 1 movimiento/.test(await p.innerText('.fm')), 'vuelve a quedar ' + k); await p.locator('.fm .btn[data-act=ms-' + k + ']').click(); igual(await pasos(p), await PASOS(p), 'tras rehacer ' + k); }
+    cierto(/queda 1 transferencia/.test(await p.innerText('.fm')), 'vuelve a quedar ' + k); await p.locator('.fm .btn[data-act=ms-' + k + ']').click(); igual(await pasos(p), await PASOS(p), 'tras rehacer ' + k); }
 });
 prueba('fin de mes: cada persona marca lo suyo, y los dos a la vez no lo duplican', async () => {
   const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }), b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' }); await ir(a.p, 'inicio'); await ir(b.p, 'inicio');
@@ -169,7 +169,7 @@ prueba('lo de antes al ahorro: en todos los casos se salda, es solo de quien lo 
 });
 prueba('lo de antes al ahorro: se elige con un toque, los dos ven lo mismo y nada se duplica', async () => {
   const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }), b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' }); await conDeuda(a.p, 705); await alDia(a.p); await alDia(b.p); await ir(a.p, 'inicio'); await ir(b.p, 'inicio');
-  await a.p.locator('.fma input').click(); const t = (await a.p.innerText('.fm')).replace(/\s+/g, ' '); cierto(/3 movimientos/.test(t) && /Ana → ahorro 245,00/.test(t) && /Luis → ahorro 1\.?060,00/.test(t) && /De Ana 760,00 € De Luis 300,00/.test(t), 'importes y de quién son: ' + t);
+  await a.p.locator('.fma input').click(); const t = (await a.p.innerText('.fm')).replace(/\s+/g, ' '); cierto(/3 transferencias/.test(t) && /Ana → ahorro 245,00/.test(t) && /Luis → ahorro 1\.?060,00/.test(t) && /De Ana 760,00 € De Luis 300,00/.test(t), 'importes y de quién son: ' + t);
   await alDia(a.p); await alDia(b.p); cierto(/1\.?060,00/.test(await b.p.innerText('.fm')), 'Luis ve el mismo importe'); igual(await b.p.locator('.fmo button[aria-pressed=true]').innerText(), 'A su ahorro', 'y lo elegido');
   igual(await b.p.locator('.fm .btn[data-act^=ms-]').evaluateAll(l => l.map(x => x.dataset.act)), ['ms-ahorro', 'ms-hucha'], 'botones de Luis'); await b.p.locator('.fm .btn[data-act=ms-ahorro]').click(); await b.p.locator('.fm .btn[data-act=ms-hucha]').click();
   await a.p.locator('[data-act=ms-all]').click(); await a.p.locator('#modal-root .btn.primary').click(); for (const x of [a, b, a, b]) await alDia(x.p);
@@ -380,30 +380,29 @@ prueba('habituales: sin importe si cambia, y avisa de lo apuntado por la otra pe
 /* ---------- cambio de día y cifras iguales ---------- */
 const vuelve = (p, d) => p.evaluate(d => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, d);
 prueba('cambio de día: al abrir otro día sale el mes en curso, con la tarjeta de fin de mes', async () => {
-  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await p.evaluate(() => App.setMonth('2027-02')); await p.reload(); await p.waitForFunction(() => App.state && App.ym); igual(await p.evaluate(() => App.ym), '2027-02', 'el mismo día se recuerda el mes elegido');
+  const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'presupuesto'); await p.evaluate(() => App.setMonth('2027-02')); await p.reload(); await p.waitForFunction(() => App.state && App.ym); igual(await p.evaluate(() => App.ym), '2027-02', 'el mismo día se recuerda el mes elegido');
   await p.evaluate(() => App.setMonth('2027-03')); await p.clock.setFixedTime(new Date('2027-04-02T10:00:00+02:00')); await p.reload(); await p.waitForFunction(() => App.state); await ir(p, 'inicio');
-  igual(await p.evaluate(() => App.ym), '2027-04', 'otro día, el mes en curso'); cierto(/3 movimientos/.test(await p.innerText('.fm')), 'tarjeta'); await p.evaluate(() => App.setMonth('2027-03')); cierto(await p.$('.fm'), 'también mirando marzo');
-  await p.evaluate(() => App.setMonth('2027-02')); cierto(!await p.$('.fm'), 'en meses más antiguos no sale');
+  igual(await p.evaluate(() => App.ym), '2027-04', 'otro día, el mes en curso'); cierto(/3 transferencias/.test(await p.innerText('.fm')), 'tarjeta'); await ir(p, 'presupuesto'); await p.evaluate(() => App.setMonth('2027-02')); await ir(p, 'inicio'); igual(await p.evaluate(() => App.ym), '2027-04', 'al salir de «El mes» vuelve solo al mes en curso'); cierto(await p.$('.fm'), 'y la tarjeta sigue');
 });
 prueba('cambio de día: con la app abierta, el gasto nuevo lleva la fecha de hoy', async () => {
   const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }); await ir(p, 'registro'); await p.clock.setFixedTime(new Date('2027-04-01T10:00:00+02:00')); await vuelve(p);
   igual(await p.inputValue('.quick [name=date]'), '2027-04-01', 'fecha'); await p.fill('.quick [name=amount]', '12'); await p.clock.setFixedTime(new Date('2027-04-02T10:00:00+02:00')); await vuelve(p);
   igual([await p.inputValue('.quick [name=amount]'), await p.inputValue('.quick [name=date]')], ['12', '2027-04-01'], 'lo que está a medias no se toca'); igual(await p.locator('.quick [data-act=q-date].on').innerText(), 'Ayer', 'y se dice que es de ayer');
 });
-prueba('fin de mes: lo que sobra es igual en Inicio, Presupuesto, Historial y la hucha', async () => {
+prueba('fin de mes: lo que sobra es igual en Inicio, Presupuesto, Meses pasados y la hucha', async () => {
   for (const extra of [0, 1300]) { const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' });
     await p.evaluate(() => App.mutate(() => { const st = App.state, a = st.members[0].id; st.settings.debtFromIncome = true; st.debts = [{ id: 'prestamo', name: 'Préstamo (Ana)', ownerId: a, fee: 75, baseBalance: 900, baseDate: '2026-12-31' }]; st.subs.push({ id: 'prestamo', catId: 'otros', name: 'Préstamo', kind: 'fijo', need: 'basico', nature: 'ordinaria', aliases: [], liquidable: false, advance: false, active: true, debt: true, debtId: 'prestamo' }); FF.addUpcoming(st, { desc: 'Regalo', date: '2027-03-30', amount: 40, source: 'mes', subId: 'varios' }); }));
     if (extra) await gasto(p, 'averia', extra, { subId: 'varios', desc: 'Avería' });
     const n = s => Number(s.replace(/[^0-9]/g, '')); await ir(p, 'inicio'); const a = n(await p.innerText('.hero .herov')); cierto(a > 0, 'hay cifra');
     await ir(p, 'presupuesto'); const t = await p.innerText('.cuenta'), x = t.match(/Este mes (sobraron|faltaron) ([\d.]+)/); cierto(x, 'Presupuesto lo dice: ' + t); igual([x[1], n(x[2])], [extra ? 'faltaron' : 'sobraron', a], 'Presupuesto'); cierto(!/bajar el ahorro|sin usar la hucha\s+−|ya sabemos que vienen/.test(t), 'sin consejos ni cifras de más: ' + t);
-    await ir(p, 'informes'); igual(n(await p.locator('.mrow summary b.num').first().innerText()), a, 'Historial'); if (!extra) euros(Math.round(await p.evaluate(() => FF.monthStart(App.state, '2027-04').sp.amount)), a, 'lo que va a la hucha'); }
+    await ir(p, 'informes'); igual(n(await p.locator('.mrow b.num').first().innerText()), a, 'Meses pasados'); if (!extra) euros(Math.round(await p.evaluate(() => FF.monthStart(App.state, '2027-04').sp.amount)), a, 'lo que va a la hucha'); }
 });
 prueba('fin de mes: lo pendiente de antes se ve y se suma; quien solo apunta tiene el aviso en Apuntar', async () => {
   const nube = OneDrive(), a = await aparato({ nube, dia: '2027-03-31', hora: '21:00' }), b = await aparato({ nube, quien: 'luis', dia: '2027-03-31', hora: '21:00' }); await ir(a.p, 'inicio'); const antes = await a.p.evaluate(() => FF.monthTransfer(App.state, '2027-04').prevNet);
   cierto(Math.abs(antes) >= 0.5 && await a.p.locator('.fma').isVisible(), 'se ve sin abrir nada'); const v = await a.p.evaluate(() => App._msSteps[0].amount); await a.p.locator('.fma input').click(); await a.p.getByRole('button', { name: 'A su cuenta' }).click(); const w = await a.p.evaluate(() => App._msSteps[0].amount);
   cierto(Math.abs(Math.abs(w - v) - Math.abs(antes)) < 0.005 || Math.abs(w + v - Math.abs(antes)) < 0.005, 'suma lo de antes: ' + [v, w, antes]);
   await a.p.locator('.fm .btn[data-act=ms-trans]').click(); euros(await a.p.evaluate(() => U.sum(App.state.movements.filter(m => m.type === 'liquidacion' && m.month === '2027-04'), m => m.fromMember === App.state.members[0].id ? m.amount : -m.amount)), 245 - antes, 'lo apuntado');
-  await ir(b.p, 'registro'); cierto(/te tocan 2 movimientos/.test(await b.p.innerText('.fmav')), 'aviso'); await ir(a.p, 'registro'); cierto(!await a.p.$('.fmav'), 'a quien lleva la app no le sale'); await b.reloj('2027-03-30'); await b.p.evaluate(() => App.render()); cierto(!await b.p.$('.fmav'), 'antes del último día tampoco');
+  await ir(b.p, 'registro'); cierto(/te tocan 2 transferencias/.test(await b.p.innerText('.fmav')), 'aviso'); await ir(a.p, 'registro'); cierto(!await a.p.$('.fmav'), 'a quien lleva la app no le sale'); await b.reloj('2027-03-30'); await b.p.evaluate(() => App.render()); cierto(!await b.p.$('.fmav'), 'antes del último día tampoco');
 });
 
 /* ---------- pantallas ---------- */
@@ -411,6 +410,33 @@ for (const [ancho, dia] of [[390, '2027-03-24'], [1440, '2027-03-24'], [390, '20
   const ap = await aparato({ ancho, dia }), p = ap.p;
   for (const r of await p.evaluate(() => App.ROUTES.map(x => x[0]))) { await ir(p, r); const t = await p.innerText('#view'); cierto(t.length > 30 && !/NaN|undefined|No se ha podido mostrar/.test(t), 'pantalla «' + r + '»: ' + ((t.match(/.{0,40}(NaN|undefined|No se ha podido mostrar).{0,80}/) || [t])[0])); cierto(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'pantalla «' + r + '» se sale por la derecha'); }
   igual(await p.evaluate(() => FF.auditState(App.state, U.monthRange('2027-01', '2027-12'), U.today())), [], 'descuadres'); igual(ap.errores, [], 'errores');
+});
+
+/* ---------- menús, mes y detalle ---------- */
+for (const [ancho, quien] of [[390, 'ana'], [390, 'luis'], [1440, 'ana']]) prueba('menús: el mes solo está donde sirve y todas las pantallas se alcanzan (' + ancho + ' px, ' + quien + ')', async () => {
+  const nube = OneDrive(), z = await aparato({ nube }); await alDia(z.p); await z.c.close(); const ap = await aparato({ nube, ancho, quien }), p = ap.p, rutas = await p.evaluate(() => App.ROUTES.map(x => x[0]));
+  for (const r of rutas) { await ir(p, r); if (await p.evaluate(() => App.route) !== r) continue; const con = ['presupuesto', 'movimientos', 'compras'].includes(r); igual(await p.locator('#monthsel').isVisible(), con, 'selector de mes en «' + r + '»'); cierto((await p.innerText('#scrtitle')).length > 3, 'título de «' + r + '»');
+    if (con) { await p.evaluate(() => App.setMonth('2027-02')); igual(await p.evaluate(() => App.ym), '2027-02', 'el mes cambia en «' + r + '»'); cierto(await p.locator('[data-act=mes-hoy]').isVisible(), 'aviso de mes pasado en «' + r + '»'); await ir(p, 'cuentas'); igual(await p.evaluate(() => App.ym), '2027-03', 'al salir de «' + r + '» vuelve al mes en curso'); } }
+  await ir(p, 'inicio'); if (ancho < 700) { igual((await p.locator('#bnav .bnl').allInnerTexts()), ['Inicio', 'El mes', 'Apuntar', 'Dinero', 'Más'], 'barra de abajo'); await p.locator('#bnav >> text=Más').click(); for (const t of ['Entre nosotros', 'Previsión', 'Presupuesto del año', 'Meses pasados', 'Ajustes']) cierto((await p.innerText('.modal.hoja')).includes(t), t + ' en «Más»'); await p.goBack(); igual(await p.locator('.modal').count(), 0, '«Atrás» cierra «Más»'); }
+  else for (const r of ['presupuesto', 'movimientos', 'cuentas', 'ahorro', 'provisiones', 'liquidacion', 'previsiones', 'anual', 'informes', 'ajustes']) { await p.locator('#nav a[href="#/' + r + '"]').click(); await p.waitForTimeout(60); igual(await p.evaluate(() => App.route), r, 'menú'); }
+  igual(ap.errores, [], 'errores');
+});
+prueba('detalle: cada cifra abre su ventana, dice lo mismo que la pantalla y «Atrás» la cierra', async () => {
+  const num = t => { const m = /([−-]?[\d.]+(?:,\d+)?) €/.exec(t || ''); return m ? Math.abs(aNum(m[1])) : null; }, nube = OneDrive(), z = await aparato({ nube }); await alDia(z.p); await z.c.close();
+  await Promise.all([[390, 'ana'], [390, 'luis'], [1440, 'ana'], [1440, 'luis']].map(async ([ancho, quien]) => { const ap = await aparato({ nube, ancho, quien }), p = ap.p; let n = 0;
+    for (const r of await p.evaluate(() => App.ROUTES.map(x => x[0]))) { await ir(p, r); const k = await p.locator('#view [data-act=ficha]').count(), vistos = {};
+      for (let i = 0; i < k; i++) { const x = await p.evaluate(i => { const e = document.querySelectorAll('#view [data-act=ficha]')[i]; for (let d = e.closest('details:not([open])'); d; d = e.closest('details:not([open])')) d.open = true; return e.offsetParent ? { f: e.dataset.f, t: e.innerText.replace(/\s+/g, ' ') } : null; }, i); if (!x || (vistos[x.f] = (vistos[x.f] || 0) + 1) > 3) continue; const q = [r, x.t.slice(0, 40), ancho, quien].join(', ');
+        await p.evaluate(i => document.querySelectorAll('#view [data-act=ficha]')[i].click(), i); cierto(await p.locator('.modal.ficha').count(), 'se abre: ' + q); const t = await p.innerText('.modal.ficha'), v = num(await p.innerText('.modal.ficha .fv')), a = (x.t.match(/[−-]?[\d.]+(?:,\d+)? €/g) || []).map(num); cierto(!/NaN|undefined|null/.test(t), 'texto: ' + q); if (a.length && v != null) cierto(a.some(y => Math.abs(y - v) <= 1.01), 'la pantalla dice ' + a.join(' y ') + ' y el detalle ' + v + ': ' + q);
+        if (quien === 'luis') igual(await p.evaluate(() => [...document.querySelectorAll('.modal.ficha [data-act]')].filter(e => e.offsetParent && ADMIN_ACTS.includes(e.dataset.act)).length), 0, 'nada que no le toque: ' + q);
+        await p.goBack(); await p.waitForFunction(() => !document.querySelector('.modal')); igual(await p.evaluate(() => App.route), r, '«Atrás» se queda en la pantalla: ' + q); n++; } }
+    cierto(n >= 15, 'hay detalles que tocar: ' + n); igual(ap.errores, [], 'errores'); await ap.c.close(); }));
+});
+prueba('detalle: uno dentro de otro vuelve paso a paso, y desde un enlace no queda nada abierto', async () => {
+  for (const ancho of [390, 1440]) { const { p, errores } = await aparato({ ancho }); await ir(p, 'inicio'); const tit = () => p.evaluate(() => (document.querySelector('.modal h2') || {}).textContent || null);
+    await p.locator('#view .tiles4 .tile4:nth-child(2)').click(); igual(await tit(), 'Gastos de marzo', 'gastos'); await p.locator('.modal.ficha .modal-b [data-act=ficha]').first().click(); igual(await tit(), 'Vivienda', 'dentro'); await p.goBack(); await p.waitForTimeout(60); igual(await tit(), 'Gastos de marzo', 'un paso atrás'); await p.goBack(); await p.waitForTimeout(60); igual(await tit(), null, 'cerrado');
+    if (ancho > 700) { await p.locator('#view .tiles4 .tile4:nth-child(1)').click(); await p.locator('#view .tiles4 .tile4:nth-child(3)').click(); igual(await tit(), 'Ahorro de marzo', 'al lado se cambia de uno a otro sin cerrar'); await p.goBack(); await p.waitForTimeout(60); igual(await tit(), null, 'y se cierra de una vez'); }
+    await p.locator('#view .tiles4 .tile4:nth-child(2)').click(); await p.locator('.modal.ficha a[href^="#/"], .modal.ficha [data-act=go-month]').first().click(); await p.waitForTimeout(80); igual([await p.evaluate(() => App.route), await tit()], ['presupuesto', null], 'el enlace lleva a su pantalla'); await p.goBack(); await p.waitForTimeout(80); igual([await p.evaluate(() => App.route), await tit()], ['inicio', null], 'y «Atrás» vuelve');
+    await p.locator('#view .tiles4 .tile4:nth-child(2)').click(); await gasto(p, 'nuevo', 40); await p.waitForTimeout(60); cierto(/2\.?150 €/.test(await p.innerText('.modal.ficha .fv')), 'si llega un gasto con el detalle abierto, se pone al día'); igual(errores || [], [], 'errores'); }
 });
 
 /* ---------- gráficos de Inicio ---------- */
@@ -461,8 +487,7 @@ prueba('entre nosotros: la misma cifra y los mismos movimientos que Inicio, ante
 prueba('entre nosotros: antes del último día no hay movimientos, y los meses pasados siguen', async () => {
   const { p } = await aparato({ dia: '2027-03-24' }); await ir(p, 'liquidacion'); euros(await nd(p), await p.evaluate(() => FF.deudaHoy(App.state).net), 'cifra'); cierto(!/podría devolver/.test(await p.innerText('#view')), 'sin orientación de devolver');
   await p.clock.setFixedTime(new Date('2027-03-28T10:00:00+02:00')); await p.evaluate(() => App.render()); cierto(/Todavía no hay que mover nada. El 31 saldrán/.test(await p.innerText('.nd-b')), 'lo dice'); euros(await nd(p), await p.evaluate(() => FF.monthTransfer(App.state, '2027-04').prevNet), 'la de «Fin de mes»');
-  await p.evaluate(() => { App.ym = '2027-02'; App.render(); }); cierto(/Al acabar febrero/.test(await p.innerText('.nd-a')), 'mes pasado'); euros(await nd(p), await p.evaluate(() => FF.runningBalance(App.state, '2027-02', '2027-02').saldoA), 'saldo de febrero'); const [x, y] = await sumaDet(p); euros(x, y, 'suma'); igual(await p.locator('.nd-b').count(), 0, 'sin fin de mes');
-  await p.evaluate(() => { App.ym = '2027-06'; App.render(); }); cierto(/es una previsión/.test(await p.innerText('#view')), 'mes futuro');
+  await p.evaluate(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); const f = await p.evaluate(() => FF.runningBalance(App.state, '2027-02', '2027-02').saldoA), t = (await p.innerText('.nd-c')).replace(/\s+/g, ' '), m = /Febrero[^€]*?([\d.,]+) €/i.exec(t); cierto(m && Math.abs(aNum(m[1]) - Math.abs(f)) < 1, 'lo que se debía al acabar febrero, en «Ver los meses»: ' + t.slice(0, 300));
 });
 prueba('saldo: un recibo apuntado con fecha de mañana no baja el saldo de hoy, pero sí el de final de mes', async () => {
   const { p } = await aparato(); const ve = (cc, d) => p.evaluate(([cc, d]) => { const e = FF.ccMonthEnd(App.state, FF.account(App.state, cc), d); return [e.now, e.end]; }, [cc, d]);
