@@ -480,7 +480,7 @@ prueba('saldo: en fin de mes también cuenta un recibo apuntado para el mes que 
 });
 /* ---------- compras del supermercado: la tienda, los productos y los importes son inventados ---------- */
 const TIENDA = { nombre: 'Súper Uno', busca: 's[uú]per uno', desde: '2027-03', base: 'supermercado', bolsa: ['supermercado', 'bebe', 'gato'], otro: 'resto', opciones: ['ropa', 'regalo'],
-  grupos: [{ id: 'bebe', n: 'Bebé', sub: 'bebe' }, { id: 'gato', n: 'Gato', sub: 'gato' }, { id: 'resto', n: 'Lo demás' }, { id: 'ropa', n: 'Ropa', suelto: true }, { id: 'regalo', n: 'Regalo', sub: 'varios', suelto: true }, { id: 'bazar', n: 'Bazar', pide: true }], reglas: [['bazar', '-0\\d{6}$'], ['bebe', 'BOLQUERS'], ['gato', '\\bGAT\\b']] };
+  grupos: [{ id: 'bebe', n: 'Bebé', sub: 'bebe' }, { id: 'gato', n: 'Gato', sub: 'gato' }, { id: 'resto', n: 'Lo demás' }, { id: 'ropa', n: 'Ropa', suelto: true }, { id: 'regalo', n: 'Regalo', sub: 'varios', suelto: true }, { id: 'bazar', n: 'Bazar', pide: true }], reglas: [['bazar', '-0\\d{6}$'], ['bebe', 'BOLQUERS'], ['gato', '\\bGAT\\b'], ['resto', 'LINEA|BANANA|\\bPA\\b|LLET']] };
 const CAMBIO = { cambio: 1, id: 'compras-1', titulo: 'Compras', tipos: [{ id: 'bebe', cat: 'otros', como: 'supermercado', nombre: 'Bebé' }, { id: 'gato', cat: 'otros', como: 'bares', nombre: 'Gato' }],
   presupuesto: [{ tipo: 'supermercado', desde: '2027-03', de: 800, a: 650 }, { tipo: 'bebe', desde: '2027-03', de: 0, a: 110 }, { tipo: 'gato', desde: '2027-03', de: 0, a: 40 }],
   compras: { cfg: TIENDA, tickets: [{ d: '2027-01-10', h: '10:00', t: 500, l: [['PA', 200, 50, 250], ['LLET', 300, 0, 300]] }] } };
@@ -533,6 +533,21 @@ prueba('compras: lo apartado a mano se respeta, lo dudoso se pregunta y un mes t
 prueba('compras: una compra apuntada entera en otro tipo de gasto se queda ahí', async () => {
   const { p } = await aparato(); await activa(p); await gasto(p, 'h1', 50, { desc: 'Súper Uno - regalo', subId: 'varios' }); await carga(p, COMPRA); cierto(/ya está apuntada entera en «Otros gastos»/.test(await p.innerText('#view')), 'lo dice'); await p.click('[data-act=com-si]'); igual(await comp(p), [['varios', 50, true]], 'no cambia');
   await p.evaluate(() => App.mutate(() => FF.tkQuitar(App.state, App.state.tickets.find(t => t.mv)), null)); igual(await comp(p), [['varios', 50, true]], 'ni al quitar el ticket');
+});
+prueba('compras: lo que la app no reconoce se pregunta, no se reparte sin contestar y se recuerda', async () => {
+  const T = (pie) => TICKET([linea('GALETES MEL', '4,00'), linea('LLET GAT', '6,00'), linea('BANANA', '5,00', 'A')], '15,00', pie), p = (await aparato({ dia: '2027-03-25' })).p; await activa(p); await p.evaluate(() => App.mutate(() => { FF.addMovement(App.state, { id: 'c1', type: 'gasto', date: '2027-03-22', amount: 15.2, subId: 'supermercado', personId: App.state.members[0].id, desc: 'Súper Uno', source: 'personal' }); return true; }, null)); const antes = await dinero(p);
+  await carga(p, T()); const ver = () => p.evaluate(() => [[...document.querySelectorAll('.cpreg b')].map(x => x.textContent), (document.querySelector('[data-act=com-si]') || {}).disabled]);
+  let v = await ver(); cierto(v[0].length === 3 && /Cuál de estos/.test(v[0][0]) && /Galetes/i.test(v[0][1]) && /Llet gat/i.test(v[0][2]) && v[1] === true, 'pregunta el gasto y los dos productos: ' + JSON.stringify(v));
+  await p.click('[data-act=com-ap]'); await p.click('.cpreg [data-i="0"][data-g=bebe]'); cierto((await ver())[1] === true, 'con una sin contestar no se reparte'); await p.click('.cpreg [data-i="1"][data-g=gato]'); await p.click('[data-act=com-si]'); await p.waitForTimeout(80);
+  const c = await comp(p); igual(c.map(x => x.slice(0, 2)), [['bebe', 4], ['gato', 6], ['supermercado', 5.2]], 'reparto con lo contestado'); igual(await dinero(p), antes, 'dinero del mes');
+  await carga(p, T('0001   000002/01          25.03.27   10.05')); v = await ver(); igual(v, [[], false], 'la segunda vez no pregunta');
+});
+prueba('compras: lo que se deja sin contestar o fue un regalo se vuelve a preguntar', async () => {
+  const T = pie => TICKET([linea('GALETES MEL', '4,00'), linea('BANANA', '5,00', 'A')], '9,00', pie), p = (await aparato({ dia: '2027-03-25' })).p; await activa(p); await p.evaluate(() => App.mutate(() => { ['2027-03-23', '2027-03-24'].forEach((d, i) => FF.addMovement(App.state, { id: 'c' + (i + 1), type: 'gasto', date: d, amount: 9, subId: 'supermercado', personId: App.state.members[0].id, desc: 'Súper Uno', source: 'personal' })); return true; }, null));
+  const n = () => p.evaluate(() => document.querySelectorAll('.cpreg').length); await carga(p, T('0001   000001/01          23.03.27   09.00')); igual(await n(), 1, 'pregunta'); await p.click('[data-act=com-entero]'); await p.waitForTimeout(80);
+  await p.evaluate(() => App.go('compras', { ver: 'ticket', id: App.state.tickets.find(t => t.d === '2027-03-23').id })); igual(await n(), 1, 'al volver a abrirlo sigue la pregunta');
+  await carga(p, T('0001   000002/01          24.03.27   09.00')); igual(await n(), 1, 'en el siguiente ticket también'); await p.click('.cpreg [data-g=regalo]'); await p.click('[data-act=com-si]'); await p.waitForTimeout(80);
+  await carga(p, T('0001   000003/01          25.03.27   09.00')); igual(await n(), 1, 'tras un regalo, vuelve a preguntar');
 });
 prueba('compras: los dos móviles cargan el mismo ticket a la vez y se reparte una vez', async () => {
   const nube = OneDrive(); const a = await aparato({ nube }); await activa(a.p); await gasto(a.p, 'c1', 50, { desc: 'Súper Uno' }); await alDia(a.p); const b = await aparato({ nube, quien: 'luis' }); await alDia(b.p);
