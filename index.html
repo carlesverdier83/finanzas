@@ -3909,7 +3909,7 @@ App.modal = function (o) {
     '</div></form>') + '</div>';
   App.modalSubmit = o.onSubmit || null; App.modalClose = o.onClose || null;
   const first = o.ficha || o.hoja ? root.querySelector('.modal') : root.querySelector('[autofocus]') || root.querySelector('input:not([type=hidden]),select,textarea,button.primary');
-  if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+  if (first) setTimeout(() => { if (!root.contains(document.activeElement)) first.focus({ preventScroll: true }); }, 30);   /* si ya se está escribiendo en otra casilla, no se le quita el sitio */
   root.classList.add('open'); root.classList.toggle('lado', !!o.ficha); document.body.classList.toggle('noscroll', !o.ficha || isMob()); App.parada.pon(); App.labelTables(root);
 };
 App.closeModal = function () { const root = $('#modal-root'); App._ficha = null; App._fichas = []; const el = App._tocado; App._tocado = null; App.sinSalto(root.classList.contains('lado') ? el : null, () => { root.classList.remove('open', 'lado'); root.innerHTML = ''; }); App.parada.quita(); document.body.classList.remove('noscroll'); App.modalSubmit = null; if (App.modalClose) { const f = App.modalClose; App.modalClose = null; f(); } };
