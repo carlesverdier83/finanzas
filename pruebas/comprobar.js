@@ -157,6 +157,17 @@ prueba('coherencia: marcar el fin de mes no cambia la previsión de la hucha ni 
   const { p } = await aparato({ dia: '2027-03-31', hora: '21:00' }), ver = () => p.evaluate(() => FF.forecast12(App.state).rows.slice(1).map(r => [r.hucha, r.ahorrado])), antes = await ver(); for (const k of ['trans', 'ahorro', 'hucha']) await paso(p, k); (await ver()).forEach((x, i) => x.forEach((v, k) => cierto(Math.abs(v - antes[i][k]) < 25, 'el mes ' + (i + 1) + ' pasa de ' + antes[i][k] + ' a ' + v)));   // cambia algo: los pasos apartan 100 € y el presupuesto pide 80, y los intereses empiezan antes
 });
 
+prueba('coherencia: cómo acabó el mes pasado, con una deuda personal, dice lo mismo en Inicio, en su detalle, en Presupuesto y en Meses pasados', async () => {
+  const { p, errores } = await aparato({ dia: '2027-04-03' }); const libre = await p.evaluate(async () => { const s = App.state, a = s.members[0].id;
+    App.mutate(() => { s.subs.push({ id: 'cuota', catId: 'otros', name: 'Cuota del préstamo', kind: 'fijo', need: 'basico', nature: 'ordinaria', aliases: [], liquidable: false, advance: false, active: true, debt: true }); s.debts.push({ id: 'cuota', name: 'Préstamo', ownerId: a, baseBalance: 9000, baseDate: '2026-12-31', fee: 900, endMonth: null, note: '' }); s.settings.debtFromIncome = true; s.settings.debtFromIncomeSet = true;
+      Object.keys(s.budget.current).forEach(m => { s.budget.current[m].cuota = 900; }); s.monthPlans = Object.assign({}, s.monthPlans, { '2027-03': Object.assign({}, FF.monthOutlook(s, '2027-03', '2027-03-01').plan, { subs: Object.assign({}, s.budget.current['2027-03']) }) });
+      FF.addMovement(s, { id: 'cuota-3', type: 'cuota_deuda', date: '2027-03-07', amount: 900, subId: 'cuota', debtId: 'cuota', personId: a, accountId: 'cc_a', desc: 'Cuota' }, { allowDuplicate: true }); }, null); await App.save(true); return FF.monthLibre(s, '2027-03', U.today()); });
+  euros(libre, -110, 'cómo acabó marzo (3600 − 2110 − 600 − 100 − 900)');
+  await ir(p, 'inicio'); const t = await p.locator('button.antmes').innerText(); cierto(/Marzo acabó con 110 € de menos/.test(t), 'Inicio: ' + t); await p.locator('button.antmes').tap(); const f = (await p.locator('#modal-root .modal').innerText()).replace(/\s+/g, ' ');
+  cierto(/110 € faltaron/.test(f) && /Deudas personales −900 €/.test(f), 'detalle del mes: ' + f); await p.evaluate(() => { App.go('inicio'); }); const T = await pantallas(p); cierto(/Marzo 2027 (?:terminado )?Faltaron 110 €/.test(T.informes), 'Meses pasados: ' + T.informes.slice(0, 500));
+  const c = await p.evaluate(() => FF.monthOutlook(App.state, '2027-03', U.today()).causas.map(x => x.name)); cierto(!c.includes('Cuota del préstamo'), 'la cuota prevista sale como lo que más ha cambiado: ' + c.join(', ')); igual(errores, [], 'errores');
+});
+
 /* ---------- de la hucha al ahorro ---------- */
 prueba('ahorro desde la hucha: la cifra deja su margen y pasarla no deja corto ningún mes', async () => {
   const { p } = await aparato(); const r = await p.evaluate(() => { const S = App.state, o = {}, mas = (s, v) => FF.addMovement(s, { type: 'aportacion', date: U.today(), amount: v, toAccountId: 'hucha', personId: s.members[0].id, origen: 'personal', desc: 'x' }, { allowDuplicate: true });
