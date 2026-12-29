@@ -911,6 +911,17 @@ prueba('ajustes: borrar y restaurar dicen que es en todos los aparatos, y borrar
   await a.p.evaluate(() => A['snap-list']()); cierto(/12:00/.test(await textoV(a.p)), 'la hora es la de aquí: ' + (await textoV(a.p)).slice(0, 400)); await a.p.locator('#modal-root [data-act=snap-restore]').first().click(); await a.p.waitForSelector('#modal-root .btn.danger'); cierto(/todos nuestros aparatos y en OneDrive/.test(await textoV(a.p)), 'restaurar también lo dice'); await a.p.locator('#modal-root .btn.danger').click(); await a.p.waitForSelector('#toasts >> text=restaurada'); await alDia(a.p); await alDia(b.p); igual(await b.p.evaluate(() => App.state.movements.length), n, 'y se recupera en los dos');
   await ir(b.p, 'ajustes'); cierto(await b.p.locator('.ajr').count() === 0 && /OneDrive/.test(await b.p.innerText('#view')), 'la otra persona solo ve OneDrive'); await ir(b.p, 'tipos'); cierto(await b.p.locator('.ajr').count() === 0, 'ni los tipos de gasto');
 });
+/* ---------- meses pasados ---------- */
+prueba('meses pasados: el total suma sus filas, sin el mes en marcha, y «en qué se gastó» da ese mismo gasto', async () => {
+  const { p } = await aparato({ ancho: 1440 }); await p.evaluate(() => App.mutate(() => App.state.movements.push({ id: 'seg', type: 'gasto', date: '2027-02-10', month: '2027-02', subId: 'seguro', amount: 120, personId: App.state.members[0].id, accountId: 'cc_a', desc: 'Seguro', source: 'manual' }))); await ir(p, 'informes');
+  const num = t => Number(t.replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.')), F = await p.$$eval('.mpt tbody tr', l => l.map(r => ({ tot: r.classList.contains('tot'), marcha: /en marcha|aún no/.test(r.innerText), c: [...r.querySelectorAll('td.r')].map(x => x.innerText) }))), T = F.find(x => x.tot), L = F.filter(x => !x.tot && !x.marcha);
+  cierto(T && L.length > 1 && F.some(x => x.marcha), 'hay meses acabados, uno en marcha y un total'); T.c.forEach((v, i) => euros(num(v), L.reduce((a, x) => a + num(x.c[i]), 0), 'columna ' + (i + 1)));
+  const D = await p.evaluate(() => { const d = reportData(); return { suma: Object.values(d.cats).reduce((a, b) => a + b, 0) + d.resto, gastos: d.gastos }; }); euros(D.suma, D.gastos, 'las categorías suman los gastos'); euros(D.gastos, num(T.c[1]), 'y es el gasto del total');
+  const g = num(await p.innerText('.gsum .tot b')); cierto(Math.abs(g - D.gastos) < 0.51, 'en pantalla también');
+  cierto(!/Alertas|Cómo acabará|patrimonial|interanual/.test(await p.innerText('#view')), 'sin apartados del mes en curso ni palabras raras');
+  await p.evaluate(() => { App.rep = { from: '2027-03', to: '2027-03' }; App.render(); }); cierto(/De lo que va de mes/.test(await p.innerText('#view')), 'solo el mes en marcha'); igual(await p.locator('.mpt tr.tot').count(), 0, 'sin total');
+  await p.evaluate(() => { App.rep = { from: '2024-01', to: '2024-03' }; App.render(); }); cierto(/No hay nada apuntado/.test(await p.innerText('#view')), 'sin apuntes no falla');
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
