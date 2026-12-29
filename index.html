@@ -2964,7 +2964,8 @@ FF.monthOutlook = (st, ym, asOf) => {
   if (Math.abs(dif.reserva) >= 5) causas.push({ name: 'Pagos futuros', effect: -dif.reserva, change: dif.reserva });
   const baseSub = id => { if (inicial && inicial.subs) return inicial.subs[id] || 0; const r = ord.find(x => x.subId === id); return r ? r.current : 0; };
   const ids = new Set(ord.map(r => r.subId)); if (inicial && inicial.subs) Object.keys(inicial.subs).forEach(id => ids.add(id));
-  ids.forEach(id => { const r = ord.find(x => x.subId === id); const fin = r ? (when === 'pasado' ? r.norm : (when === 'futuro' ? r.current : r.forecast)) : 0; const d = U.round2(fin - baseSub(id)); if (Math.abs(d) >= 5) causas.push({ name: (FF.sub(st, id) || { name: id }).name, effect: -d, change: d, subId: id }); });
+  ids.forEach(id => { if ((FF.sub(st, id) || {}).debt) return;   /* la cuota de una deuda personal va en su línea, no es gasto que haya cambiado */
+    const r = ord.find(x => x.subId === id); const fin = r ? (when === 'pasado' ? r.norm : (when === 'futuro' ? r.current : r.forecast)) : 0; const d = U.round2(fin - baseSub(id)); if (Math.abs(d) >= 5) causas.push({ name: (FF.sub(st, id) || { name: id }).name, effect: -d, change: d, subId: id }); });
   causas.sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect));
   return { ym, when, inicial, plan, acabar, base, dif, causas: causas.slice(0, 3) };
 };
@@ -3404,6 +3405,8 @@ FF.monthLibre = (st, ym, asOf) => {
   asOf = asOf || U.today(); if (ym !== asOf.slice(0, 7) || FF.isClosed(st, ym)) return FF.monthOutlook(st, ym, asOf).acabar.libre;
   return FF.isLiveMonth(st, ym, asOf) ? FF.monthStatus(st, ym, asOf).fin0 : FF.monthOutlook(st, ym, U.addMonths(ym, 1) + '-01').acabar.libre;
 };
+/* el resumen de un mes con lo que sobró o faltó: la misma cifra en Inicio, en el detalle del mes, en Meses pasados y en el cierre. Resta también las deudas personales */
+FF.monthAcabo = (st, ym) => { const s = FF.monthSummary(st, ym); if (s.cuadre == null) return s; const F = FF.monthOutlook(st, ym, U.addMonths(ym, 1) + '-01').acabar; return Object.assign({}, s, { excedente: F.libre, deudas: F.deudas || 0 }); };
 FF.monthAdelantado = (st, ym, asOf) => ym === (asOf || U.today()).slice(0, 7) && !FF.isClosed(st, ym) ? FF.pendingCoverSum(st, ym) : 0;
 /* lo que queda del mes en curso para saber cuánto cabe ahorrar: lo adelantado sigue en la hucha, así que no baja el ahorro; antes del último día se cuenta que lo que queda se gasta */
 FF.monthMargen = (st, ym, asOf) => { asOf = asOf || U.today(); const l = FF.monthLibre(st, ym, asOf), cur = ym === asOf.slice(0, 7) && !FF.isClosed(st, ym); if (!cur) return { libre: l, margen: l };
@@ -3861,7 +3864,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.30.7';
+const FF_APP_VERSION = '2026.12.30.9';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -5718,7 +5721,7 @@ const FICHAS = {
       pie: cuentaPie(a, P, mia) }; },
   queda: d => { const st = App.state, ym = App.defaultMonth(), B = FF.personalLiquidity(st, ym), p = B && B.persons.find(x => x.id === d.p); if (!p) return null; const sg = v => (v < 0 ? '−' : '+') + eur(Math.abs(v), 0), si = (t, v) => Math.abs(v || 0) >= 0.5 ? fl(t, '', sg(v)) : '';
     return { t: (p.libre < -0.5 ? 'A ' + p.name + ' le faltan' : 'A ' + p.name + ' le quedan'), v: eur(Math.abs(p.libre), 0), s: 'en ' + mesCorto(ym) + ', con lo que ' + (p.real ? 'ha cobrado' : 'cobrará'), h: '<div class="fls">' + fl('Ingresos', p.real ? 'ya cobrados' : 'previstos', sg(p.ingresos)) + si('Su mitad de los gastos de casa', -p.familiar) + si('Su parte del ahorro', -p.ahorro) + si('Cómo va el mes frente al presupuesto', p.mesVa) + si(p.apoyo > 0 ? 'Lo que asume el otro, sin devolverlo' : 'Asume lo que al otro no le llega', p.apoyo) + si('Deuda personal', -p.deuda) + si('Gastos personales', -p.personales) + '<div class="fil tot"><span class="l">' + (p.libre < -0.5 ? 'Le faltan' : 'Le quedan') + '</span><b class="num">' + eur(Math.abs(p.libre), 0) + '</b></div></div>', pie: fPie([fIr('liquidez', 'Ver todo')]) }; },
-  mes: d => { const st = App.state, ym = d.ym, x = FF.monthSummary(st, ym), g = U.round2(x.normalizado - x.reservas), e = U.round2(x.excedente), cur = U.today().slice(0, 7), pas = ym < cur, m = mesCorto(ym);
+  mes: d => { const st = App.state, ym = d.ym, x = FF.monthAcabo(st, ym), g = U.round2(x.normalizado - x.reservas), e = U.round2(x.excedente), cur = U.today().slice(0, 7), pas = ym < cur, m = mesCorto(ym);
     return { t: mayus(U.monthName(ym)), v: eur(Math.abs(e) < 0.5 ? 0 : Math.abs(e), 0), s: (e >= -0.5 ? (pas ? 'sobraron' : 'sobran') : (pas ? 'faltaron' : 'faltan')) + (x.closed ? ', mes terminado' : ym === cur ? ', en marcha' : ''), h: '<div class="fls">' + fl(pas ? 'Entró' : 'Ha entrado', '', eur(x.ingresos, 0), fAct('ingresos', { ym })) + fl('Gastos', '', '−' + eur(g, 0), fAct('gastos', { ym })) + fl('A la hucha', '', '−' + eur(x.reservas, 0)) + fl('Ahorro', x.ahorroPct != null ? U.pct(x.ahorroPct, 0) + ' de lo que entró' : '', '−' + eur(x.ahorro, 0), fAct('ahorro', { ym })) + (x.deudas >= 0.5 ? fl('Deudas personales', '', '−' + eur(x.deudas, 0)) : '') + '</div>',
       pie: fPie(['<button type="button" class="btn primary" data-act="go-month" data-m="' + ym + '">Abrir ' + m + '</button>', fVer(ym)]) }; }
 };
@@ -5907,7 +5910,7 @@ App.rep = { from: null, to: null };
 function reportData() {
   const st = App.state, today = U.today(); const first = FF.monthsWithData(st)[0] || App.ym;
   const to = App.rep.to || (App.ym > today.slice(0, 7) ? today.slice(0, 7) : App.ym); const from = App.rep.from || (first > U.addMonths(to, -5) ? first : U.addMonths(to, -5));
-  const months = U.monthRange(from, to); const sums = months.map(m => { const s = FF.monthSummary(st, m); if (s.cuadre == null) return s; const F = FF.monthOutlook(st, m, U.addMonths(m, 1) + '-01').acabar; return Object.assign({}, s, { excedente: F.libre, deudas: F.deudas || 0 }); });   /* lo que sobra, la misma cifra que en Inicio y en el cierre */
+  const months = U.monthRange(from, to); const sums = months.map(m => FF.monthAcabo(st, m));
   /* los totales y «en qué se gastó» cuentan solo los meses ya acabados; si no hay ninguno, el que está en marcha */
   const con = x => x.ingresos > 0.5 || Math.abs(x.normalizado) > 0.5 || x.ahorro > 0.5, cur = today.slice(0, 7), aca = sums.filter(x => x.ym < cur && con(x)), fin = aca.length ? aca : sums.filter(con);
   const cats = {}, bud = {}, blk = {}; let suma = 0;
@@ -7406,7 +7409,7 @@ V.inicio = () => {
   const nMore = Math.max(0, items.length - nTop) + rest.length + (opc ? 1 : 0);
   const todo = '<section class="panel toca"><div class="todoh"><h2>' + (fmv ? 'Lo demás, sin prisa' : 'Qué toca ahora') + '</h2></div>' + (items.length ? items.slice(0, nTop).join('') : '<p class="lead" style="margin:6px 0">' + (T.closed ? 'Este mes está terminado.' : 'Nada pendiente ahora mismo.') + '</p>') +
     moreDetails('home:more', nMore ? 'Ver ' + nMore + (nMore === 1 ? ' cosa más' : ' cosas más') + ' y todos los pasos del mes' : 'Ver todos los pasos del mes', more) + '</section>';
-  const ant = U.addMonths(ym, -1), aS = ym === cur && Number(today.slice(8, 10)) <= 10 && FF.monthsWithData(st).includes(ant) ? FF.monthSummary(st, ant) : null, ae = aS && U.round2(aS.excedente);
+  const ant = U.addMonths(ym, -1), aS = ym === cur && Number(today.slice(8, 10)) <= 10 && FF.monthsWithData(st).includes(ant) ? FF.monthAcabo(st, ant) : null, ae = aS && U.round2(aS.excedente);
   const quedo = aS ? '<button type="button" class="panel antmes" ' + fAct('mes', { ym: ant }) + '><span class="l"><b>' + mayus(mesCorto(ant)) + (Math.abs(ae) < 0.5 ? ' acabó justo' : ae > 0 ? ' acabó con ' + eur(ae, 0) + ' de sobra' : ' acabó con ' + eur(-ae, 0) + ' de menos') + '</b><small>Ver cómo quedó</small></span><span class="go" aria-hidden="true">›</span></button>' : '';
   const tiles = homeTilesHTML(st, ym, today, s, OL, v, gastado); if (isMob()) return fm + quedo + hero + tiles + mxCarteraHTML(st) + todo;
   const g1 = intenta(() => ritmoHTML(st, ym, today)), g2 = intenta(() => enQueHTML(st, ym, gastado)), g3 = intenta(() => huchaMesesHTML(st));
