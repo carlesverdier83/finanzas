@@ -413,6 +413,16 @@ prueba('presupuesto: «Así sale el mes» lleva el total de gastos y cuadra con 
         return { op: tr[i].children[0].innerText.trim(), cols: cols.map(c => [n(tr[i].children[c]), tr.slice(1, i).reduce((s, r) => s + n(r.children[c]), 0)]), filas: i }; });
       cierto(x.op === '' && x.filas === 4 && x.cols.every(([a, b]) => a === b && a > 0), m + ' ' + ancho + ': ' + JSON.stringify(x)); } }
 });
+prueba('presupuesto: solo se ofrece terminar un mes que ya ha pasado', async () => {
+  const { p } = await aparato({ dia: '2027-04-06' }); await ir(p, 'presupuesto'); for (const [m, n] of [['2027-04', 0], ['2027-06', 0], ['2027-03', 1]]) { await p.evaluate(m => { App.state.closed = App.state.closed.filter(x => x < '2027-03'); App.setMonth(m); }, m); igual(await p.locator('#view [data-act=close-month]:visible').count(), n, m); }
+  await p.locator('#view [data-act=close-month]:visible').click(); cierto(/volver a abrir el último/.test(await p.innerText('.modal')), 'lo que dice al terminarlo');
+});
+prueba('presupuesto: el último día, la tabla y las líneas hablan del mes como acabado', async () => {
+  for (const [dia, si] of [['2027-03-31', true], ['2027-03-24', false]]) { const { p } = await aparato({ dia, hora: '21:00' }); await ir(p, 'presupuesto'); const t = await p.innerText('#view'); igual([/Cómo acabó/.test(t), /Sobraron|Sobró/.test(t), /Queda(n)? \d/.test(t)], [si, si, !si], dia); }
+});
+prueba('presupuesto: pasarse un poco de un gasto sale en ámbar, no en rojo', async () => {
+  const { p } = await aparato(); await gasto(p, 'pasa', 5000, { subId: 'bares' }); await ir(p, 'presupuesto'); await p.evaluate(() => App.ficha('sub', { k: 'bares', ym: '2027-03' })); cierto(/de más/.test(await p.innerText('.modal')), 'se ha pasado'); igual(await p.evaluate(() => getComputedStyle(document.querySelector('.modal .pbar.fb i')).backgroundColor), 'rgb(242, 166, 0)', 'color de la barra');
+});
 prueba('presupuesto: los recuadros suman el dinero del mes, con adelantos, deuda, lo pendiente y lo cubierto', async () => {
   for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); await ir(p, 'presupuesto'); cierto(!/adelantados/.test(await p.innerText('#view .tiles4').catch(() => '')), 'sin adelantos no sale');
     const cuadra = async que => { const x = await p.evaluate(() => { const M = FF.monthStatus(App.state, '2027-03', U.today()), s = FF.monthSuma(App.state, '2027-03', M); return [U.round2(U.sum(s, y => y.v)), M.fin0, s.map(y => y.k)]; }); euros(x[0], x[1], que); return x[2]; };
