@@ -135,11 +135,9 @@ details.more{margin:6px 0 4px;border-top:1px solid var(--line2);padding-top:10px
 .brow.ok{background:#F3FAF6;border-color:#CFE6D9}.brow.err{background:#FDF3F1;border-color:#EBC1B8}.brow.warn{background:#FFF8E4;border-color:#F8DFA6}
 .bmsg{grid-column:1/-1;font-size:13px;color:var(--bad)}.brow.warn .bmsg{color:var(--warn)}.bmsg:empty{display:none}
 @media (max-width:900px){.bcols{display:none}.brow{grid-template-columns:repeat(3,minmax(0,1fr))}.brow [data-b=desc]{grid-column:1/3;grid-row:1}.brow [data-b=amount]{grid-column:3;grid-row:1}.brow [data-b=subId]{grid-column:1/3;grid-row:2}.brow [data-b=personId]{grid-column:3;grid-row:2}.brow [data-b=date]{grid-column:1/3;grid-row:3}.brow .iconbtn{grid-column:3;grid-row:3;justify-self:end}.bhead{grid-template-columns:1fr}.qtop{grid-template-columns:1fr}}
-.lday{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;padding:0 4px 6px;border-bottom:2px solid var(--line);color:var(--ink2);font-weight:600}.lday:first-of-type{margin-top:6px}.lday em{font-weight:600;color:var(--ink)}
 .lrow{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line2)}.lrow:hover{background:#F8FAFE}
 .ldot{width:10px;height:10px;border-radius:50%;display:block}.ltitle{font-weight:600;overflow-wrap:anywhere}.lsub{color:var(--ink2);font-size:13px}.lamt{font-weight:700;font-size:17px;text-align:right;min-width:92px}.lact{display:flex;gap:2px;justify-content:flex-end;min-width:96px}
 .lrow.slim{grid-template-columns:12px minmax(0,1fr) auto}.lrow.slim .lamt{font-size:15px}
-.ledgersum{display:flex;gap:24px;flex-wrap:wrap;color:var(--ink2);margin-bottom:4px}
 @media (max-width:700px){.lrow{grid-template-columns:12px minmax(0,1fr) auto}.lrow .lact{grid-column:2/-1;justify-content:flex-start}}
 .cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:16px;margin-bottom:18px}
 .ccard{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:16px 18px}
@@ -172,7 +170,6 @@ details.more{margin:6px 0 4px;border-top:1px solid var(--line2);padding-top:10px
 .nextstep{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;border-left:6px solid var(--ambar)}.nextstep.done{border-left-color:var(--good)}.nextstep .k{color:var(--muted);font-size:13px;font-weight:600}.nextstep h2{margin:2px 0 4px}
 .progressrow{display:flex;align-items:center;gap:14px;margin:0 0 18px}.progressrow .pbar{flex:1;margin:0}
 @media (max-width:640px){.task{grid-template-columns:30px minmax(0,1fr)}.task .tact{grid-column:2;justify-content:flex-start}}
-.lnote{color:var(--ink2);font-size:13px;font-style:italic;margin-top:2px;overflow-wrap:anywhere}.lnote::before{content:'Observaciones: ';font-style:normal;color:var(--muted)}
 .vlog{margin-top:18px;border-top:1px solid var(--line2);padding-top:12px}.vlog h3{margin:0}.vmonth{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#fff}.vmonth>summary{cursor:pointer;padding:10px 14px;list-style:none}.vmonth>summary::-webkit-details-marker{display:none}.vmonth>summary::before{content:'▸ ';color:var(--muted)}.vmonth[open]>summary::before{content:'▾ '}.vmonth table{margin:0 8px 8px;width:calc(100% - 16px)}
 tr.dimrow td{color:var(--muted)}input.valin{width:130px;text-align:right;padding:5px 8px}
 @media (max-width:640px){.vmonth>summary{padding:10px}.vmonth table{margin:0 6px 6px;width:calc(100% - 12px)}input.valin{width:100%;max-width:170px}}
@@ -239,8 +236,6 @@ label.row > input[type=checkbox]{flex:none;margin-top:3px}
   .pagehead p.sub{display:none}
   .pagehead.open p.sub{display:block}
   .pagehead h1{font-size:1.45em}
-  .panel.filters{display:none}
-  .panel.filters.open{display:block}
   .fltbtn{margin:0 0 12px}
   .stmt{grid-template-columns:1fr 1fr !important}
   .stmt>div{border-left:0;border-top:1px solid var(--line);padding:12px 14px}
@@ -316,14 +311,18 @@ input[data-chg="mem-name"]{min-width:9em}
 @media (max-width:1100px){.stmt>div:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}}
 .ownh{font-size:13px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
 .cardacts{align-items:flex-start;flex-wrap:wrap}.moreacts>summary{list-style:none;cursor:pointer}.moreacts>summary::-webkit-details-marker{display:none}.moreacts[open]{flex-basis:100%}
-/* Lo apuntado en el móvil: los botones de cada apunte aparecen al tocarlo */
-@media (max-width:700px){.ledgerlist .lrow{cursor:pointer}.ledgerlist .lrow .lact{display:none}.ledgerlist .lrow.sel{background:var(--surface2,#F1F5FB)}.ledgerlist .lrow.sel .lact{display:flex}}
-/* Lo apuntado en el móvil: dos líneas por apunte; al tocarlo se ve entero (26/12/2026) */
-@media (max-width:700px){#movtable{padding:10px 12px 14px}.mvtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 2px;color:var(--ink2);font-size:15px;line-height:1.4}.mvtop b{color:var(--ink)}.mvtop .btn{flex:none;min-height:40px}
-.ledgerlist .lday{margin-top:10px;padding:0 2px 3px;font-size:13px;border-bottom-width:1px}.ledgerlist .lday:first-of-type{margin-top:4px}
-.ledgerlist .lrow{padding:6px 2px;gap:0 10px;min-height:46px}.ledgerlist .lrow>.ldot{align-self:start;margin-top:7px}.ledgerlist .lamt{min-width:0;font-size:15px;white-space:nowrap}
-.ledgerlist .ltitle,.ledgerlist .lsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}.ledgerlist .lsub{font-size:13px;color:var(--muted)}.ledgerlist .lsub .w{color:var(--ink);font-weight:600}.ledgerlist .lsub .who{white-space:nowrap}
-.ledgerlist .lrow .more{display:none}.ledgerlist .lrow.sel .more{display:block}.ledgerlist .lrow.sel .ltitle,.ledgerlist .lrow.sel .lsub{white-space:normal;overflow:visible}.ledgerlist .more{color:var(--ink2);font-size:13px;margin-top:2px}}
+/* Movimientos (29/12/2026): buscar a la vista, qué se ve en un toque y una línea por apunte en el ordenador */
+.mvt-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.mvt-q{flex:1 1 320px;display:flex;align-items:center;gap:10px;background:#fff;border-radius:15px;box-shadow:var(--sh);padding:0 14px;color:var(--muted);min-width:0}.mvt-q svg{flex:none}.mvt-q:focus-within{outline:2px solid var(--primary)}.mvt-q input[type=search]{flex:1;min-width:0;width:auto;border:0;background:none;box-shadow:none;outline:0;padding:0;height:48px;font-size:16px;color:var(--ink)}
+.mvt-c{display:flex;gap:7px;flex-wrap:wrap}.mvt-c button,.mvt-p button{font:inherit;font-size:15px;font-weight:600;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:99px;min-height:40px;padding:0 14px;cursor:pointer;white-space:nowrap}.mvt-c button.on{background:var(--primary);border-color:var(--primary);color:#fff}.mvt-c .mas.hay{border-color:var(--primary);color:var(--primary)}
+.mvt-p{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}.mvt-p button{background:var(--primary2);border-color:transparent;color:var(--primary);min-height:36px;white-space:normal;text-align:left}
+.mvt-s{display:flex;flex-wrap:wrap;gap:4px 28px;color:var(--muted);font-size:13px}.mvt-s b{display:block;font-size:24px;line-height:1.25;color:var(--ink);white-space:nowrap}.mvt-s .n{align-self:flex-end}.mvt-h{margin:6px 0 0}
+.mvt-d,.mvt-m{display:flex;justify-content:space-between;gap:10px;margin:14px 0 0;padding:0 0 4px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink2)}.mvt-m{font-size:17px;font-weight:700;color:var(--ink);margin-top:18px}
+.mvt-r{display:grid;grid-template-columns:16px minmax(0,2.2fr) minmax(0,1.7fr) minmax(0,.7fr) minmax(0,1.2fr) 112px 10px;gap:0 14px;align-items:center;width:100%;min-height:40px;padding:6px 0;border:0;border-bottom:1px solid var(--line2);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.mvt-r:hover{background:#F8FAFE}.mvt-r .t{font-weight:600}.mvt-r em{font-style:normal;font-weight:400;color:var(--ink2)}.mvt-r .t,.mvt-r .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.mvt-r .s{color:var(--muted)}.mvt-r .v{text-align:right;white-space:nowrap}.mvt-r .v.in{color:#1B66C4}.mvt-r .v.mv{font-weight:500;color:var(--muted)}.mvt-r .ic{color:var(--muted);line-height:1}.mvt-r .go{color:var(--muted);line-height:1}
+.mvt-x{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin-top:12px;color:var(--muted);font-size:13px}.mvt-x .linkbtn{font-size:13px}
+@media (min-width:701px) and (max-width:1150px){.mvt-r{grid-template-columns:16px minmax(0,2fr) minmax(0,1.5fr) minmax(0,.7fr) 108px 10px}.mvt-r .c{display:none}}
+@media (max-width:700px){.mvt-top{gap:8px;margin-bottom:10px}.mvt-q{flex-basis:100%}.mvt-q input[type=search]{height:44px}.mvt-c{gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.mvt-c button{padding:0 13px;flex:none}.mvt-panel.panel{padding:11px 14px 14px}.mvt-s{gap:4px 24px}.mvt-s b{font-size:17px}.mvt-d{margin-top:9px;padding-bottom:2px}.mvt-m{margin-top:14px}
+.mvt-r{grid-template-columns:14px minmax(0,1fr) auto;gap:0 10px;padding:4px 0;min-height:46px;line-height:1.35}.mvt-r .go{display:none}.mvt-r .l{min-width:0}.mvt-r .l>span{display:block}.mvt-r .s{font-size:13px}.mvt-r .s .d{display:inline}}
+@media (max-width:374px){.mvt-c button{padding:0 9px;font-size:13px}.mvt-s{gap:4px 16px}}
 @media (max-width:600px){.pf{gap:4px 16px}}
 /* ===== Apuntar en el móvil e Inicio (24/12/2026) ===== */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -563,7 +562,7 @@ button.tile4{font:inherit;text-align:left;cursor:pointer;width:100%}.h2go{displa
 .ajgh{display:flex;justify-content:space-between;align-items:center;gap:10px}.panel.ajest{display:flex;gap:14px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:0}.ajest i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:var(--good-bg,#DCF5EC);color:var(--good,#087A55)}.ajest.ojo i{background:#FFF0D2;color:var(--ink)}.ajest b{font-size:17px}
 .ajbus{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ajbus input{flex:1 1 240px;min-width:0}.ajsi{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line2);cursor:pointer}.ajsi input{flex:none;width:20px;height:20px;margin-top:2px}.ajsi b{font-weight:600}
 .ajper>div{display:flex;gap:12px;align-items:flex-end;padding:8px 0;border-top:1px solid var(--line2)}.ajper>div:first-child{border-top:0}.ajper .field{flex:1;margin:0;min-width:0}.ajper input[type=color]{flex:none;width:44px;height:44px;padding:3px}.ajper .btn{margin-bottom:5px}.ajdif>div{padding:9px 0;border-top:1px solid var(--line2)}.ajdif>div:first-child{border-top:0}.ajdif span{display:block;font-size:13px;color:var(--muted)}.ajdif i{font-style:normal;color:var(--muted)}
-.lbtn{border:0;background:none;padding:0;font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.lbtn .go{font-size:17px}.ledgerlist .lrow{cursor:pointer}@media (max-width:700px){.ledgerlist .lbtn{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.lbtn{border:0;background:none;padding:0;font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.lbtn .go{font-size:17px}
 button.mxl{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:56px}.mxc>button.l{border:0;background:none;font:inherit;text-align:left;padding:0;cursor:pointer}button.mrow{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 button.antmes{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:14px 18px}.antmes .l{flex:1}.antmes small{display:block;color:var(--muted);font-size:13px}a.ndb{text-decoration:none}
 /* lo que se despliega en el sitio lleva la flecha hacia abajo; la que mira a la derecha abre un detalle o lleva a otra pantalla */
@@ -4046,11 +4045,11 @@ App.go = function (route, params, luego) {   // luego: lo que se hace con la pan
   if (App.parada.hay()) location.replace(h); else location.hash = h; };
 App.parseHash = function () {
   const h = location.hash.replace(/^#\/?/, ''); const [r0, q] = h.split('?'); const r = App.ROUTE_ALIAS[r0] || r0;
-  App.route = App.ROUTES.some(x => x[0] === r) ? r : 'inicio'; App.params = Object.fromEntries(new URLSearchParams(q || ''));
+  const antes = App.route; App.route = App.ROUTES.some(x => x[0] === r) ? r : 'inicio'; if (antes === 'movimientos' && App.route !== antes) { App.filters = fltCero(); App.fltOpen = false; } App.params = Object.fromEntries(new URLSearchParams(q || ''));
 };
 App.navHidden = (() => { try { return localStorage.getItem('ff.navHidden') === '1'; } catch (e) { return false; } })();
 App.saveNav = () => { try { localStorage.setItem('ff.navHidden', App.navHidden ? '1' : '0'); } catch (e) { } };
-const ICO = { movimientos: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>', provisiones: '<path d="M4 8h16v12H4zM8 8V5h8v3M12 12v4"/>', anual: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', informes: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"/>', compras: '<path d="M3 4h2l2.200 11h10.600L20 7H6.200"/><circle cx="9" cy="19.500" r="1.400"/><circle cx="16.500" cy="19.500" r="1.400"/>', inicio: '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>', registro: '<path d="M12 5v14M5 12h14"/>', presupuesto: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>', liquidacion: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', cuentas: '<path d="M4 20h16M4 10l8-6 8 6zM7 10v8M12 10v8M17 10v8"/>', ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/>',
+const ICO = { lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', movimientos: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>', provisiones: '<path d="M4 8h16v12H4zM8 8V5h8v3M12 12v4"/>', anual: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', informes: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"/>', compras: '<path d="M3 4h2l2.200 11h10.600L20 7H6.200"/><circle cx="9" cy="19.500" r="1.400"/><circle cx="16.500" cy="19.500" r="1.400"/>', inicio: '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>', registro: '<path d="M12 5v14M5 12h14"/>', presupuesto: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>', liquidacion: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', cuentas: '<path d="M4 20h16M4 10l8-6 8 6zM7 10v8M12 10v8M17 10v8"/>', ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/>',
   entra: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>', sale: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', ahorro: '<path d="M4 19l5-6 4 3 7-9M15 7h5v5"/>', hucha: '<path d="M4 8h16v12H4zM8 8V5h8v3M12 12v4"/>' };
 const ico = (k, n) => '<svg viewBox="0 0 24 24" width="' + n + '" height="' + n + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICO[k] || ICO.cuentas) + '</svg>';
 App.renderNav = () => {
@@ -4176,7 +4175,7 @@ App.labelTables = function (root) {
 
 /* ---------- eventos delegados ---------- */
 document.addEventListener('click', ev => {
-  const el = ev.target.closest('[data-act]'); if (!el) { const lr = !ev.target.closest('a,button,input,select,textarea,summary') && ev.target.closest('.ledgerlist .lrow'); if (lr && lr.dataset.id) App.ficha('mov', { id: lr.dataset.id }); return; }
+  const el = ev.target.closest('[data-act]'); if (!el) { return; }
   const fn = A[el.dataset.act]; if (!fn) return;
   if (el.tagName === 'A' && el.getAttribute('href') === '#') ev.preventDefault();
   try { fn(el, ev); } catch (e) { App.fail(e); }
@@ -4569,50 +4568,46 @@ A['gen-recurring'] = () => {
 };
 
 /* ---------- historial ---------- */
-App.filters = { q: '', type: '', cat: '', person: '', account: '', from: '', to: '', page: 0, scope: 'mes' };
+const fltCero = o => Object.assign({ q: '', type: '', cat: '', sub: '', person: '', account: '', from: '', to: '', page: 0, scope: 'mes' }, o);
+App.filters = fltCero();
+/* de quién es el dinero de un apunte, si es de un hijo: ese dinero va aparte del nuestro */
+const deHijo = m => { const st = App.state; for (const id of [m.toAccountId, m.accountId]) { const a = FF.account(st, id); if (a && a.fund && FF.member(st, a.owner)) return a.owner; } return ''; };
+const esMover = m => !FF.isSpend(m) && m.type !== 'ingreso' && m.type !== 'devolucion';
+/* tipos juntos de los botones de arriba (llevan *) y tipos sueltos de «Más filtros» */
+const fltTipo = (m, t) => !t || (t === '*gasto' ? FF.isSpend(m) || m.type === 'devolucion' : t === '*mover' ? esMover(m) && !deHijo(m) : t.startsWith('*hijo:') ? deHijo(m) === t.slice(6) : m.type === t);
+/* buscar: han de salir todas las palabras, en cualquier orden. Un número también busca por importe: 45 encuentra 45,00 y 45,90; 45,90 solo ese */
+function buscador(q) {
+  const P = String(q || '').trim().split(/\s+/).map(w => { const n = U.norm(w); if (!n) return null; let imp = null; if (/^\d[\d.,]*€?$/.test(w)) { const v = U.parseAmount(w.replace('€', '')); if (!isNaN(v)) imp = /[.,]\d{1,2}€?$/.test(w) ? x => Math.abs(x - v) < 0.005 : x => Math.trunc(x + 0.0001) === v; } return { n, imp }; }).filter(Boolean);
+  return (txt, amount) => { const hay = U.norm(txt); return P.every(w => (w.imp && w.imp(amount)) || (w.imp ? (' ' + hay + ' ').includes(' ' + w.n + ' ') : hay.includes(w.n))); };
+}
+const buscando = () => !!U.norm(App.filters.q);
+/* al buscar se mira en todos los meses, salvo que se haya elegido un rango */
+const fltMes = ym => { const F = App.filters; return F.scope === 'mes' ? buscando() || ym === App.ym : F.scope !== 'rango' || ((!F.from || ym >= F.from) && (!F.to || ym <= F.to)); };
 function filteredMovements() {
-  const st = App.state, F = App.filters; const q = U.norm(F.q);
+  const st = App.state, F = App.filters, ok = buscando() ? buscador(F.q) : null;
   return st.movements.filter(m => {
-    if (F.type && m.type !== F.type) return false;
+    if (!fltMes(m.month) || !fltTipo(m, F.type)) return false;
     if (F.person && m.personId !== F.person) return false;
     if (F.account && m.accountId !== F.account && m.toAccountId !== F.account) return false;
-    if (F.cat) { const s = FF.sub(st, m.subId); if (!s || s.catId !== F.cat) return false; }
-    if (F.scope === 'mes') { if (m.month !== App.ym) return false; }
-    else if (F.scope === 'rango') { if (F.from && m.month < F.from) return false; if (F.to && m.month > F.to) return false; }
-    if (q) { const hay = U.norm([m.desc, m.notes, H.subName(m.subId).replace(/&[^;]+;/g, ''), FF.memberName(st, m.personId)].join(' ')); if (!hay.includes(q)) return false; }
-    return true;
+    if (F.sub && m.subId !== F.sub) return false;
+    const s = FF.sub(st, m.subId), c = s && FF.cat(st, s.catId); if (F.cat && !(s && s.catId === F.cat)) return false;
+    return !ok || ok([m.desc, m.notes, s && s.name, c && c.name, m.personId ? FF.memberName(st, m.personId) : '', FF.isSpend(m) ? '' : movQue(m), esMover(m) ? [m.accountId, m.toAccountId].map(id => (FF.account(st, id) || {}).name || '').join(' ') : ''].join(' '), m.amount);
   }).concat(valuationItems()).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : ((a.createdAt || '') < (b.createdAt || '') ? 1 : -1));
 }
-/* los valores de las carteras, como apuntes de «Lo apuntado» (solo se pueden quitar) */
+/* los valores de las carteras, como un apunte más (solo se pueden quitar) */
 function valuationItems() {
-  const st = App.state, F = App.filters; if ((F.type && F.type !== 'valor') || F.person || F.cat) return [];
-  const q = U.norm(F.q);
+  const st = App.state, F = App.filters; if (F.person || F.cat || F.sub) return []; const ok = buscando() ? buscador(F.q) : null;
   return (st.valuations || []).map(v => { const a = FF.account(st, v.accountId); return { id: 'val:' + v.id, valId: v.id, _val: true, type: 'valor', date: v.date, month: v.date.slice(0, 7), amount: v.value, accountId: v.accountId, desc: 'Valor de ' + (a ? a.name : 'una cartera'), createdAt: v.date }; })
-    .filter(m => (!F.account || m.accountId === F.account) && (F.scope === 'mes' ? m.month === App.ym : (F.scope !== 'rango' || ((!F.from || m.month >= F.from) && (!F.to || m.month <= F.to)))) && (!q || U.norm(m.desc).includes(q)));
+    .filter(m => fltTipo(m, F.type) && (!F.account || m.accountId === F.account) && fltMes(m.month) && (!ok || ok(m.desc, m.amount)));
 }
-function movTableHTML() {
-  const st = App.state, F = App.filters; const list = filteredMovements(); const PS = 100;
-  const pages = Math.max(1, Math.ceil(list.length / PS)); F.page = Math.min(F.page, pages - 1);
-  const slice = list.slice(F.page * PS, F.page * PS + PS);
-  const ing = U.sum(list.filter(m => m.type === 'ingreso'), m => m.amount), gas = U.sum(list, m => FF.signedSpend(m));
-  if (!list.length) return H.empty('No hay apuntes con estos filtros', 'Cambia los filtros o apunta un apunte nuevo.', '<a class="btn primary" href="#/registro">Apuntar</a>');
-  return '<div class="tscroll"><table class="tbl"><thead><tr><th>Fecha</th><th>Mes</th><th>Tipo</th><th>Descripción</th><th>Tipo de gasto</th><th>Persona</th><th>Cuenta</th><th class="r">Importe</th><th></th></tr></thead><tbody>' +
-    slice.map(m => {
-      const closed = FF.isClosed(st, m.month); const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
-      const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : H.accName(m.accountId));
-      const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : m.coverFrom === 'mixto' || m.coverFrom === 'prestado' ? ' <span class="chip good">cubierto con varias partes de la hucha</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '');
-      return '<tr><td class="nowrap">' + esc(U.dateEs(m.date)) + '</td><td class="nowrap dim">' + esc(U.monthShort(m.month) + ' ' + m.month.slice(2, 4)) + '</td><td>' + esc(FF.TYPES[m.type]) + '</td><td>' + esc(m.desc || '') + tags + '</td><td>' + (m.subId ? H.subName(m.subId) : '<span class="dim">—</span>') + '</td><td>' + H.who(m.personId) + '</td><td class="dim">' + acc + '</td>' +
-        '<td class="r num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</td><td class="nowrap r">' +
-        (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</td></tr>';
-    }).join('') + '</tbody></table></div>' +
-    '<div class="row" style="justify-content:space-between;margin-top:12px"><span class="muted">' + list.length + ' apuntes · ingresos ' + eur(ing) + ' · gastos ' + eur(gas) + '</span>' + (pages > 1 ? '<span class="row"><button class="btn small" data-act="mov-page" data-d="-1" ' + (F.page === 0 ? 'disabled' : '') + '>Anterior</button><span>Página ' + (F.page + 1) + ' de ' + pages + '</span><button class="btn small" data-act="mov-page" data-d="1" ' + (F.page >= pages - 1 ? 'disabled' : '') + '>Siguiente</button></span>' : '') + '</div>';
-}
-const refreshTable = () => { const t = $('#movtable'); if (t) t.innerHTML = movTableHTML(); };
+const refreshTable = () => { const t = $('#movtable'); if (t) t.innerHTML = movTableHTML(); const c = $('#movchips'); if (c) c.innerHTML = movChips(); };
 A['flt-q'] = el => { App.filters.q = el.value; App.filters.page = 0; clearTimeout(App._fq); App._fq = setTimeout(refreshTable, 120); };
-['type', 'cat', 'person', 'account', 'from', 'to'].forEach(k => { A['flt-' + k] = el => { App.filters[k] = el.value; App.filters.page = 0; refreshTable(); }; });
-A['flt-reset'] = () => { App.filters = { q: '', type: '', cat: '', person: '', account: '', from: '', to: '', page: 0, scope: 'mes' }; App.render(); };
+['type', 'cat', 'person', 'account', 'from', 'to'].forEach(k => { A['flt-' + k] = el => { App.filters[k] = el.value; if (k === 'cat') App.filters.sub = ''; App.filters.page = 0; refreshTable(); }; });
+A['flt-chip'] = el => { App.filters.type = el.dataset.t; App.filters.page = 0; const s = $('[data-chg=flt-type]'); if (s) s.value = el.dataset.t; refreshTable(); };
+A['flt-quita'] = el => { const k = el.dataset.k, F = App.filters; if (k === 'scope') F.from = F.to = ''; F[k] = k === 'scope' ? 'mes' : ''; F.page = 0; App.render(); };
+A['flt-reset'] = () => { App.filters = fltCero(); App.render(); };
 A['flt-scope'] = el => { App.filters.scope = el.value; App.filters.page = 0; App.render(); };
-A['mov-page'] = el => { App.filters.page += Number(el.dataset.d); refreshTable(); };
+A['mov-page'] = el => { App.filters.page += Number(el.dataset.d); refreshTable(); const t = $('#movtable'); if (t) t.scrollIntoView(); };
 A['mov-edit'] = el => {
   const m = App.state.movements.find(x => x.id === el.dataset.id); if (!m) return;
   App.modal({ title: 'Editar apunte', wide: true, raw: true, body: movFormHTML(Object.assign({}, m, { amount: m.amount }), { id: m.id, modal: true }) });
@@ -4643,6 +4638,7 @@ function exportRows() {
     return [m.date, m.month, FF.TYPES[m.type] || 'Valor de una cartera', m.desc || '', c ? c.name : '', s ? s.name : '', FF.memberName(st, m.personId), a ? a.name : '', b ? b.name : '', m.planned || '', m.amount, m.notes || ''];
   }));
 }
+A['mov-valdel'] = el => { App.closeModal(); A['val-del'](el); App.render(); };
 A['mov-export'] = () => {
   if (typeof XLSX === 'undefined') { App.toast('La librería de Excel no está disponible.', 'bad'); return; }
   const ws = XLSX.utils.aoa_to_sheet(exportRows()); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Movimientos');
@@ -5139,48 +5135,69 @@ A['val-open'] = el => {
 A['batch-open'] = () => { App.regTab = 'lote'; App.go('registro'); App.render(); };
 
 /* ---------- movimientos como libro de apuntes ---------- */
-function ledgerRow(m) {
-  if (m._val) { const st0_ = App.state; const closed0 = FF.isClosed(st0_, m.month); return '<div class="lrow"><i class="ldot" style="background:#9AA9AF"></i><div class="lmain"><div class="ltitle">' + esc(m.desc) + ' <span class="chip">valor</span></div><div class="lsub">Lo que vale ese día: no es dinero que entra ni sale</div></div><div class="lamt num">' + eur(m.amount) + '</div><div class="lact">' + ('<button class="iconbtn" data-act="val-del" data-id="' + m.valId + '" aria-label="Quitar" title="Quitar">✕</button>') + '</div></div>'; }
-  const st = App.state; const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; const closed = FF.isClosed(st, m.month);
-  const sign = m.type === 'ingreso' || m.type === 'devolucion' ? '+' : (FF.isSpend(m) || m.type === 'retirada' ? '−' : '');
-  const acc = m.type === 'transferencia' ? H.accName(m.accountId) + ' → ' + H.accName(m.toAccountId) : (m.toAccountId ? '→ ' + H.accName(m.toAccountId) : (m.accountId ? H.accName(m.accountId) : ''));
-  const tags = (m.coveredBy ? (m.coverFrom === 'colchon' ? ' <span class="chip good">cubierto con el colchón</span>' : m.coverFrom === 'mixto' || m.coverFrom === 'prestado' ? ' <span class="chip good">cubierto con varias partes de la hucha</span>' : ' <span class="chip good">cubierto por la hucha</span>') : '') + (m.type === 'gasto' && FF.paidFromSavings(App.state, m) ? ' <span class="chip">pagado con ahorro</span>' : '') + (m.recurringId ? ' <span class="chip">pago fijo</span>' : '') + (m.correctionOf ? ' <span class="chip warn">corrección</span>' : '') + (m.compensado ? ' <span class="chip">ya devuelto</span>' : '') + (m.tkDe ? ' <span class="chip">parte del ticket</span>' : '') + (m.planned === 'extraordinario' ? ' <span class="chip warn">imprevisto</span>' : '') + (m.type === 'aportacion' && m.origen === 'previo' ? ' <span class="chip">ahorro previo</span>' : '') + (m.month !== m.date.slice(0, 7) ? ' <span class="chip">cuenta en ' + esc(U.monthShort(m.month)) + '</span>' : '');
-  const sub = [s ? esc(s.name) : esc(FF.TYPES[m.type]), m.personId ? H.who(m.personId) : '', acc ? '<span class="dim">' + acc + '</span>' : ''].filter(Boolean).join(' · ');
-  /* móvil: en la segunda línea, lo que más distingue el apunte; la cuenta solo si no es la de quien lo paga. Lo demás, al tocarlo */
-  const mob = isMob(); const own = m.accountId && !m.toAccountId && (a => a && a.type === 'corriente' && a.owner === m.personId)(FF.account(st, m.accountId));
-  const tagsM = tags.replace(/ <span class="chip(?: warn)?">(?:imprevisto|corrección|ya devuelto|cuenta en [^<]*)<\/span>/g, '');   /* los que ya salen en la segunda línea */
-  const short = mob ? [m.planned === 'extraordinario' ? '<span class="w">imprevisto</span>' : '', m.correctionOf ? '<span class="w">corrección</span>' : '', s ? esc(s.name) : (m.desc && m.desc !== FF.TYPES[m.type] ? esc(FF.TYPES[m.type]) : ''), m.personId ? H.who(m.personId) : '', acc && !own ? acc : '', m.month !== m.date.slice(0, 7) ? 'cuenta en ' + esc(U.monthShort(m.month)) : '', m.coveredBy ? 'con la hucha' : '', m.type === 'gasto' && FF.paidFromSavings(st, m) ? 'con ahorro' : '', m.compensado ? 'ya devuelto' : '', m.notes ? 'con nota' : ''].filter(Boolean).join(' · ') : '';
-  return '<div class="lrow" data-id="' + m.id + '"><i class="ldot" style="background:' + (c ? vivo(c.color) : '#9AA9AF') + '"></i><div class="lmain"><div class="ltitle"><button type="button" class="lbtn" data-act="ficha" data-f="mov" data-id="' + m.id + '">' + esc(m.desc || FF.TYPES[m.type]) + '</button>' + (mob ? '' : tags) + '</div><div class="lsub">' + (mob ? short : sub) + '</div>' + (mob && (tagsM || (acc && own)) ? '<div class="more">' + (acc && own ? acc : '') + tagsM + '</div>' : '') + (mob && m.notes ? '<div class="lnote more">' + esc(m.notes) + '</div>' : m.notes ? '<div class="lnote" title="' + esc(m.notes) + '">' + esc(m.notes) + '</div>' : '') + '</div><div class="lamt num ' + (m.type === 'ingreso' ? 'pos' : '') + '">' + sign + eur(m.amount) + '</div><div class="lact">' +
-    (closed ? '<button class="btn small" data-act="mov-correct" data-id="' + m.id + '" title="El mes está terminado">Corregir</button>' : '<button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-dup" data-id="' + m.id + '" aria-label="Duplicar" title="Duplicar">⧉</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button>') + '</div></div>';
+/* qué es un apunte, en pocas palabras */
+const movQue = m => { const st = App.state, s = FF.sub(st, m.subId), h = deHijo(m); if (m.type === 'ingreso') return 'Ingreso'; if (m.type === 'devolucion') return 'Devolución' + (s ? ' · ' + s.name : ''); if (s && FF.isSpend(m)) return s.name;
+  if (esMover(m) && h && ['aportacion', 'transferencia', 'rendimiento', 'retirada'].includes(m.type)) return (m.type === 'rendimiento' ? 'Intereses de ' : 'Dinero de ') + FF.memberName(st, h);
+  return { aportacion: FF.isHucha(FF.account(st, m.toAccountId)) ? 'A la hucha' : m.origen === 'previo' ? 'Ahorro de antes' : 'Ahorro', transferencia: 'Entre cuentas' }[m.type] || FF.TYPES[m.type] || ''; };
+/* lo que hay que saber además; igual en la lista y en el detalle. «Solo de» es lo que no se reparte; con un mes apuntado, es que ya se devolvió */
+const movMarcas = m => { const st = App.state; return [m.compensado === true && (FF.isSpend(m) || m.type === 'devolucion') ? 'solo de ' + FF.memberName(st, m.personId) : m.compensado === true ? 'no se reparte' : m.compensado ? 'ya devuelto' : '', m.planned === 'extraordinario' ? 'imprevisto' : '', m.coveredBy ? 'lo cubre la hucha' : '', m.type === 'gasto' && FF.paidFromSavings(st, m) ? 'pagado con ahorro' : '', m.correctionOf ? 'corrección' : '', m.recurringId ? 'pago fijo' : '', m.tkDe ? 'parte de un ticket' : '', m.month !== m.date.slice(0, 7) ? 'cuenta en ' + U.monthName(m.month).replace(/ de \d{4}$/, '') : '', m.notes ? 'con nota' : '']; };
+function movFila(m, conDia) {
+  const st = App.state, mob = isMob(), val = !!m._val, s = FF.sub(st, m.subId), c = s && FF.cat(st, s.catId), ing = m.type === 'ingreso', dev = m.type === 'devolucion', mv = val || esMover(m);
+  const cta = val ? '' : [m.accountId, m.toAccountId].map(id => (FF.account(st, id) || {}).name).filter(Boolean).join(' → '), quien = m.type === 'liquidacion' ? [m.fromMember, m.toMember].filter(Boolean).map(x => FF.memberName(st, x)).join(' → ') : m.personId ? FF.memberName(st, m.personId) : '';
+  const M = val ? [] : movMarcas(m), solo = /^solo de/.test(M[0]) ? M[0] : '', own = !mv && m.accountId && (a => a && a.type === 'corriente' && a.owner === m.personId)(FF.account(st, m.accountId)), marca2 = M.filter(x => x && x !== solo && (!mob || x !== 'pago fijo'));
+  const d = m.desc || (s && s.name) || FF.TYPES[m.type] || '', i = d.indexOf(' - '), t = '<span class="t" title="' + esc(d) + '">' + (i > 0 ? esc(d.slice(0, i)) + '<em>' + esc(d.slice(i)) + '</em>' : esc(d)) + '</span>';
+  const dia = conDia ? '<span class="d">' + (m.date.slice(8, 10) + '/' + m.date.slice(5, 7)) + '</span>' : '', que = val ? 'Lo que vale ese día' : movQue(m), sep = L => L.filter(Boolean).map(esc).join(' · ');
+  const amt = '<b class="v num' + (ing || dev ? ' in' : mv ? ' mv' : '') + '">' + (ing || dev ? '+' : FF.isSpend(m) || m.type === 'retirada' ? '−' : '') + eur(m.amount) + '</b>', ic = mv ? '<span class="ic" aria-hidden="true">' + (val ? '◦' : '⇄') + '</span>' : '<i class="ldot" style="background:' + (ing ? '#257DE0' : c ? vivo(c.color) : '#9AA9AF') + '"></i>';
+  return '<button type="button" class="mvt-r" data-act="ficha" data-f="' + (val ? 'val" data-id="' + esc(m.valId) : 'mov" data-id="' + esc(m.id)) + '">' + ic + (mob ? '<span class="l">' + t + '<span class="s">' + (dia ? dia + ' · ' : '') + sep([mv && que !== d || !mv ? que : '', solo || quien].concat(marca2, own ? [] : [cta])) + '</span></span>' : t + '<span class="s">' + (dia ? dia + ' · ' : '') + sep([que, solo].concat(marca2)) + '</span><span class="s">' + esc(quien) + '</span><span class="s c" title="' + esc(cta) + '">' + esc(cta) + '</span>') + amt + '<span class="go" aria-hidden="true">›</span></button>';
 }
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+const mesNom = ym => U.monthName(ym).replace(/ de \d{4}$/, '');
+/* los gastos del mes, la misma cifra que en Inicio y en Presupuesto: sin pagos futuros, ni lo cubierto con la hucha, lo pagado con ahorro o las deudas */
+const gastosDelMes = ym => { const st = App.state, v = FF.monthBudgetView(st, ym, U.today()), cer = FF.isClosed(st, ym) && !(st.monthClose || {})[ym] ? 0 : FF.pendingCoverSum(st, ym); return U.round2(v.gastosReal - cer); };
+const hijosConDinero = () => { const st = App.state; return st.members.filter(x => st.accounts.some(a => a.fund && a.owner === x.id)); };
+const TIPOJ = () => [['', 'Todo'], ['*gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['*mover', 'Ahorro y entre cuentas']].concat(hijosConDinero().map(x => ['*hijo:' + x.id, 'Dinero de ' + x.name]));
+function movChips() {
+  const F = App.filters, n = [F.cat || F.sub, F.person, F.account, F.scope !== 'mes', F.type && !['*gasto', 'ingreso'].includes(F.type) && (isMob() || !TIPOJ().some(x => x[0] === F.type))].filter(Boolean).length;
+  return TIPOJ().filter((x, i) => i < 3 || !isMob()).map(([k, l]) => '<button type="button" data-act="flt-chip" data-t="' + esc(k) + '"' + AP.on(F.type === k) + '>' + esc(l) + '</button>').join('') + '<button type="button" class="mas' + (n ? ' hay' : '') + '" data-act="flt-toggle" aria-expanded="' + !!App.fltOpen + '">' + (n ? (isMob() ? 'Filtros' : 'Más filtros') + ' (' + n + ')' : 'Más filtros') + '</button>';
+}
+/* los filtros puestos, a la vista y con su ✕ */
+function movPuestos() {
+  const st = App.state, F = App.filters, L = []; if (F.sub) L.push(['sub', (FF.sub(st, F.sub) || {}).name]); if (F.cat) L.push(['cat', (FF.cat(st, F.cat) || {}).name]); if (F.person) L.push(['person', FF.memberName(st, F.person)]); if (F.account) L.push(['account', (FF.account(st, F.account) || {}).name]);
+  if (F.type && !['*gasto', 'ingreso'].includes(F.type) && (isMob() || !TIPOJ().some(x => x[0] === F.type))) L.push(['type', (TIPOJ().find(x => x[0] === F.type) || [])[1] || FF.TYPES[F.type] || 'Valor de una cartera']);
+  if (F.scope === 'todo') L.push(['scope', 'Todos los meses']); if (F.scope === 'rango') L.push(['scope', (F.from ? 'desde ' + U.monthName(F.from) : '') + (F.to ? ' hasta ' + U.monthName(F.to) : '') || 'Un rango de meses']);
+  return L.length ? '<div class="mvt-p">' + L.map(x => '<button type="button" data-act="flt-quita" data-k="' + x[0] + '" aria-label="Quitar el filtro ' + esc(x[1]) + '">' + esc(x[1]) + ' <span aria-hidden="true">✕</span></button>').join('') + '</div>' : '';
+}
 function movTableHTML() {
-  const F = App.filters; const list = filteredMovements(); const PS = 80;
-  const pages = Math.max(1, Math.ceil(list.length / PS)); F.page = Math.min(F.page, pages - 1);
-  const slice = list.slice(F.page * PS, F.page * PS + PS);
-  const ing = U.sum(list.filter(m => m.type === 'ingreso'), m => m.amount), gas = U.sum(list, m => FF.signedSpend(m));
-  const mob = isMob(); const fb = mob ? '<button type="button" class="btn small" data-act="flt-toggle">Filtros' + ((F.q || F.type || F.cat || F.person || F.account) ? ' (activos)' : '') + '</button>' : '';
-  if (!list.length) return (mob ? '<div class="mvtop"><span></span>' + fb + '</div>' : '') + H.empty('No hay apuntes con estos filtros', 'Cambia los filtros o apunta un apunte nuevo.', '<a class="btn primary" href="#/registro">Apuntar un apunte</a>');
-  const groups = []; slice.forEach(m => { const g = groups[groups.length - 1]; if (g && g.date === m.date) g.items.push(m); else groups.push({ date: m.date, items: [m] }); });
-  const why = (gas >= 0.5 ? '<p class="hint" style="margin:-4px 0 10px">Son todos los gastos apuntados (alquiler, recibos, compras…), también los cubiertos con la hucha o pagados con ahorro. Lo que cuenta para el presupuesto del mes está en Presupuesto.</p>' : '');
-  const plural = list.length === 1 ? ' apunte' : ' apuntes';
-  return (mob ? '<div class="mvtop"><span><b>' + list.length + plural + '</b>' + (ing ? ' · Ingresos <b class="num pos">' + eur(ing) + '</b>' : '') + '<br>Gastos <b class="num">' + eur(gas) + '</b></span>' + fb + '</div>' : '<div class="ledgersum"><span><b>' + list.length + '</b> apuntes</span><span>Ingresos <b class="pos">' + eur(ing) + '</b></span><span>Gastos <b>' + eur(gas) + '</b></span></div>' + why) +
-    '<div class="ledgerlist">' + groups.map(g => { const dayGas = U.sum(g.items, m => FF.signedSpend(m)); return '<div class="lday"><span>' + esc(dayFmt.format(new Date(g.date + 'T12:00:00')).replace(/^./, c => c.toUpperCase())) + '</span>' + (dayGas ? '<em>' + eur(dayGas) + '</em>' : '') + '</div>' + g.items.map(ledgerRow).join(''); }).join('') + '</div>' +
-    (pages > 1 ? '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn small" data-act="mov-page" data-d="-1" ' + (F.page === 0 ? 'disabled' : '') + '>Anterior</button><span>Página ' + (F.page + 1) + ' de ' + pages + '</span><button class="btn small" data-act="mov-page" data-d="1" ' + (F.page >= pages - 1 ? 'disabled' : '') + '>Siguiente</button></div>' : '') + (mob ? '<p class="hint" style="margin:12px 0 0">Toca un apunte para verlo entero, cambiarlo, copiarlo o borrarlo.</p>' + why.replace('margin:-4px 0 10px', 'margin:6px 0 0') : '');
+  const st = App.state, F = App.filters, list = filteredMovements(), bus = buscando(), varios = bus || F.scope !== 'mes', limpio = !bus && !F.type && !F.cat && !F.sub && !F.person && !F.account && !varios, P = movPuestos();
+  const ing = U.round2(U.sum(list.filter(m => m.type === 'ingreso'), m => m.amount)), gas = U.round2(U.sum(list, m => FF.signedSpend(m))), hayG = list.some(m => FF.isSpend(m) || m.type === 'devolucion');
+  if (!list.length) return P + (limpio ? H.empty('No hay nada apuntado en ' + esc(U.monthName(App.ym)), '', '<a class="btn primary" href="#/registro">Apuntar</a>') : H.empty(bus ? 'No hay nada con «' + esc(F.q.trim()) + '»' : 'No hay nada con estos filtros', bus && F.scope === 'mes' ? 'Hemos mirado en todos los meses.' : '', '<button type="button" class="btn" data-act="flt-reset">Quitar ' + (bus ? 'la búsqueda' : 'los filtros') + '</button>'));
+  const cif = (v, l) => '<div><b class="num">' + (v < -0.005 ? '−' : '') + eur(Math.abs(v), limpio ? 0 : 2) + '</b>' + l + '</div>', nAp = list.length + (list.length === 1 ? ' apunte' : ' apuntes');
+  let sum;
+  if (limpio) {   // el mes entero: las cifras de Inicio, y aparte lo que no sale del presupuesto
+    const g = gastosDelMes(App.ym), resto = U.round2(gas - g), pf = U.round2(U.sum(list, m => { const s = FF.sub(st, m.subId); return s && !s.debt && FF.subNatureAt(st, s, m.month) === 'provisionable' ? FF.signedSpend(m) : 0; }));
+    sum = cif(g, 'gastos del mes') + (Math.abs(resto) >= 0.5 ? cif(resto, Math.abs(resto - pf) < 0.5 ? 'pagos futuros' : 'fuera del presupuesto') : '') + cif(ing, 'ingresos');
+  } else sum = (hayG ? cif(gas, 'gastos') : '') + (ing ? cif(ing, 'ingresos') : '') + (!hayG && !ing ? cif(U.sum(list, m => m._val ? 0 : m.amount), 'en total') : '') + '<div class="n">' + nAp + (varios ? '<br>' + (F.scope === 'rango' ? 'en esos meses' : 'en todos los meses') : '') + '</div>';
+  /* un mes se ve siempre entero; solo se parte en páginas al mirar varios */
+  const PS = varios ? 200 : list.length, pages = Math.max(1, Math.ceil(list.length / PS)); F.page = Math.max(0, Math.min(F.page, pages - 1)); const porMes = bus, clave = m => porMes ? m.month : m.date, L = porMes ? list.slice().sort((a, b) => a.month < b.month ? 1 : a.month > b.month ? -1 : 0) : list, slice = L.slice(F.page * PS, F.page * PS + PS);
+  const groups = []; slice.forEach(m => { const g = groups[groups.length - 1]; if (g && g.k === clave(m)) g.items.push(m); else groups.push({ k: clave(m), items: [m] }); });
+  const anyo = U.today().slice(0, 4), cab = g => { const X = porMes ? L.filter(m => m.month === g.k) : g.items, s = U.round2(U.sum(X, m => FF.signedSpend(m))); return '<h3 class="' + (porMes ? 'mvt-m' : 'mvt-d') + '"><span>' + (porMes ? esc(U.monthLabel(g.k)) : esc(mayus(dayFmt.format(new Date(g.k + 'T12:00:00')))) + (g.k.slice(0, 4) !== anyo ? ' de ' + g.k.slice(0, 4) : '')) + '</span>' + (Math.abs(s) >= 0.005 ? '<span class="num">' + (s < 0 ? '+' : '') + eur(Math.abs(s)) + '</span>' : '') + '</h3>'; };
+  return P + '<div class="mvt-s">' + sum + '</div>' + (sum.includes('fuera del presupuesto') ? '<p class="hint mvt-h">Fuera del presupuesto: pagos futuros, lo que cubre la hucha, lo pagado con ahorro o las deudas.</p>' : '') +
+    '<div class="mvt-l">' + groups.map(g => cab(g) + g.items.map(m => movFila(m, porMes)).join('')).join('') + '</div>' +
+    (pages > 1 ? '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn small" data-act="mov-page" data-d="-1" ' + (F.page === 0 ? 'disabled' : '') + '>Anterior</button><span>Página ' + (F.page + 1) + ' de ' + pages + '</span><button class="btn small" data-act="mov-page" data-d="1" ' + (F.page >= pages - 1 ? 'disabled' : '') + '>Siguiente</button></div>' : '') +
+    '<div class="mvt-x"><span>' + (limpio ? nAp + '. ' : '') + 'Toca uno para verlo entero, cambiarlo, copiarlo o borrarlo.</span><span class="deskonly">Descargar esta lista: <button type="button" class="linkbtn" data-act="mov-export">Excel</button> · <button type="button" class="linkbtn" data-act="mov-export-csv">CSV</button></span></div>';
 }
 V.movimientos = () => {
-  const st = App.state, F = App.filters;
-  return (isMob() ? '' : H.pageHead('Movimientos', F.scope === 'mes' ? 'Todo lo que cuenta en este mes, día a día (el alquiler pagado a final del mes anterior sale en el mes que cubre). Cambia el mes arriba, o elige «Todo el histórico».' : 'Todo lo que se ha apuntado, día a día. Los meses terminados no se editan: se corrigen con un apunte enlazado.', '<button class="btn deskonly" data-act="mov-export">Excel</button><button class="btn deskonly" data-act="mov-export-csv">CSV</button>')) +
-    '<section class="panel filters' + (App.fltOpen ? ' open' : '') + '"><div class="fgrid">' +
-    '<label class="field wide"><span>Buscar</span><input type="search" value="' + esc(F.q) + '" data-inp="flt-q" placeholder="Descripción, persona, tipo de gasto…"></label>' +
-    '<label class="field"><span>Tipo</span><select data-chg="flt-type">' + H.options(Object.entries(FF.TYPES).concat([['valor', 'Valor de una cartera']]), F.type, 'Todos') + '</select></label>' +
-    '<label class="field"><span>Grupo</span><select data-chg="flt-cat">' + H.options(st.categories.map(c => [c.id, c.name]), F.cat, 'Todas') + '</select></label>' +
-    '<label class="field"><span>Persona</span><select data-chg="flt-person">' + H.options(st.members.map(m => [m.id, m.name]), F.person, 'Todas') + '</select></label>' +
+  const st = App.state, F = App.filters, J = TIPOJ(), otros = Object.entries(FF.TYPES).filter(x => x[0] !== 'ingreso').concat([['valor', 'Valor de una cartera']]);
+  return '<div class="mvt-top"><label class="mvt-q">' + ico('lupa', 20) + '<span class="vh">Buscar</span><input type="search" enterkeyhint="search" autocomplete="off" value="' + esc(F.q) + '" data-inp="flt-q" placeholder="Buscar: sitio, tipo de gasto o importe"></label><div class="mvt-c" id="movchips" role="group" aria-label="Qué se ve">' + movChips() + '</div></div>' +
+    (App.fltOpen ? '<section class="panel mvt-f"><div class="fgrid">' +
+    '<label class="field"><span>Qué es</span><select data-chg="flt-type">' + H.options(J.slice(1).concat(otros), F.type, 'Todo') + '</select></label>' +
+    '<label class="field"><span>Grupo de gasto</span><select data-chg="flt-cat">' + H.options(st.categories.map(c => [c.id, c.name]), F.cat, 'Todos') + '</select></label>' +
+    '<label class="field"><span>Quién</span><select data-chg="flt-person">' + H.options(st.members.map(m => [m.id, m.name]), F.person, 'Todos') + '</select></label>' +
     '<label class="field"><span>Cuenta</span><select data-chg="flt-account">' + H.options(st.accounts.map(a => [a.id, a.name]), F.account, 'Todas') + '</select></label>' +
-    '<label class="field"><span>Periodo</span><select data-chg="flt-scope">' + H.options([['mes', 'Solo ' + U.monthName(App.ym)], ['rango', 'Un rango de meses'], ['todo', 'Todo el histórico']], F.scope) + '</select></label>' +
+    '<label class="field"><span>Meses</span><select data-chg="flt-scope">' + H.options([['mes', mayus(U.monthName(App.ym))], ['rango', 'Un rango de meses'], ['todo', 'Todos los meses']], F.scope) + '</select></label>' +
     (F.scope === 'rango' ? '<label class="field"><span>Desde el mes</span><input type="month" value="' + esc(F.from) + '" data-chg="flt-from"></label><label class="field"><span>Hasta el mes</span><input type="month" value="' + esc(F.to) + '" data-chg="flt-to"></label>' : '') +
-    '<div class="field"><span>&nbsp;</span><button class="btn" data-act="flt-reset">Quitar filtros</button></div></div></section>' +
-    '<section class="panel" id="movtable">' + movTableHTML() + '</section>';
+    '</div><div class="row"><button type="button" class="btn" data-act="flt-reset">Quitar filtros</button><button type="button" class="btn primary" data-act="flt-toggle">Ver la lista</button></div></section>' : '') +
+    '<section class="panel mvt-panel" id="movtable">' + movTableHTML() + '</section>';
 };
 
 /* ===== Panel general ===== */
@@ -5642,7 +5659,7 @@ const fDia = d => esc(new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: '
 const fMov = (m, mas) => { const g = m.type === 'devolucion' ? -1 : 1; return fl(esc(m.desc || FF.TYPES[m.type]), fDia(m.date) + (mas ? ' · ' + mas : '') + (m.personId ? ' · ' + esc(FF.memberName(App.state, m.personId)) : ''), (g < 0 ? '−' : '') + eur(m.amount, 2), fAct('mov', { id: m.id })); };
 const fMovs = (L, mas) => L.length ? '<div class="fls">' + L.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).map(m => fMov(m, mas && mas(m))).join('') + '</div>' : '<p class="hint">No hay nada apuntado.</p>';
 const mayus = s => String(s).replace(/^./, c => c.toUpperCase());
-A['fi-mov'] = el => { const d = el.dataset; App.filters = { q: '', type: d.type || '', cat: d.cat || '', person: '', account: d.account || '', from: '', to: '', page: 0, scope: 'mes' }; App.closeModal(); App.ym = d.ym; App.guardaMes(); App.go('movimientos'); if (App.route === 'movimientos') App.render(); };
+A['fi-mov'] = el => { const d = el.dataset; App.filters = fltCero({ type: d.type || '', cat: d.cat || '', sub: d.sub || '', account: d.account || '' }); App.closeModal(); App.ym = d.ym; App.guardaMes(); App.go('movimientos'); if (App.route === 'movimientos') App.render(); };
 const gastoFicha = (rows, t, ym, c, cat) => {   // lo gastado en uno o varios tipos de gasto, con sus apuntes. La suma de las líneas es la cifra grande
   const st = App.state, ids = rows.map(r => r.subId), many = rows.length > 1, pf = rows.every(r => r.pfut); const real = U.round2(U.sum(rows, r => r.norm)), bud = U.round2(U.sum(rows, r => r.current)), lim = U.round2(U.sum(rows, FF.limOf)), left = U.round2(lim - real);
   const L = st.movements.filter(m => m.month === ym && (FF.isSpend(m) || m.type === 'devolucion') && ids.includes(m.subId || '_sin')), dif = U.round2(real - U.sum(L, m => m.type === 'devolucion' ? -m.amount : m.amount)), pas = mesAcabado(ym);
@@ -5650,7 +5667,7 @@ const gastoFicha = (rows, t, ym, c, cat) => {   // lo gastado en uno o varios ti
   const bol = !many && !pf && Math.abs(lim - bud) >= 0.5 ? '<p class="hint">' + (lim > bud ? 'Contamos ' + eur(lim - bud, 0) + ' que quedan en los otros tipos de gasto de los tickets.' : eur(bud - lim, 0) + ' cubren a los otros tipos de gasto de los tickets.') + '</p>' : '';
   return { t: esc0(t), v: eur(real, 0), s: pf ? 'pagado en ' + mesCorto(ym) + ' · en la hucha hay ' + eur(U.sum(rows, r => r.enHucha || 0), 0) : bud >= 0.5 ? 'de ' + eur(bud, 0) + ' · ' + (left >= -0.5 ? (Math.round(left) < 1 ? 'todo gastado' : (pas ? (Math.round(left) === 1 ? 'sobró ' : 'sobraron ') : Math.round(left) === 1 ? 'queda ' : 'quedan ') + eur(left, 0)) : '<b class="ocre">' + eur(-left, 0) + ' de más</b>') : 'gastado en ' + mesCorto(ym) + ', sin presupuesto', barra: pf || bud < 0.5 ? null : real / bud, c: left < -0.5 ? 'var(--ambar)' : c,
     h: bol + (many ? '' : pf ? '<p class="hint">Es un pago futuro: cada mes se aparta su parte y se paga desde la hucha.</p>' : '') + fMovs(L, how) + (L.length && Math.abs(dif) >= 0.005 ? fl('Cubierto con la hucha o con ahorro', 'no resta del dinero del mes', (dif < 0 ? '−' : '+') + eur(Math.abs(dif), 2)) : ''),
-    pie: fPie([L.length ? fVer(ym, cat ? { cat } : { cat: rows[0].catId }) : '', App.CON_MES.includes(App.route) ? '' : '<button type="button" class="btn" data-act="go-month" data-m="' + ym + '">Abrir Presupuesto</button>']) }; };
+    pie: fPie([L.length ? fVer(ym, cat ? { type: '*gasto', cat } : { type: '*gasto', sub: rows[0].subId }) : '', App.CON_MES.includes(App.route) ? '' : '<button type="button" class="btn" data-act="go-month" data-m="' + ym + '">Abrir Presupuesto</button>']) }; };
 const esc0 = s => String(s == null ? '' : s);
 /* el mes ya se cuenta como acabado: el último día la tabla dice «Cómo acabó», y las líneas, «sobraron» */
 const mesAcabado = ym => { const t = U.today(); return FF.isClosed(App.state, ym) || ym < t.slice(0, 7) || (ym === t.slice(0, 7) && Number(t.slice(8, 10)) === U.daysInMonth(ym)); };
@@ -5660,9 +5677,9 @@ const FICHAS = {
     return { t: P.t, v: P.v, s: P.s, h: '<ul class="fwhy">' + P.why.map(x => '<li>' + x + '</li>').join('') + '</ul><h3>De dónde sale el dinero del mes</h3><div class="fls">' + FF.monthSuma(st, ym, MS).map(x => fl(esc(x.name), '', sg(x.v), { entra: fAct('ingresos', { ym }), gastos: fAct('gastos', { ym }), ahorro: fAct('ahorro', { ym }) }[x.k])).join('') + '<div class="fil tot"><span class="l">Dinero del mes</span><b class="num">' + signed(MS.fin0) + '</b></div></div>', pie: fPie([fIr('presupuesto')]) }; },
   ingresos: d => { const st = App.state, ym = mesDe(d), L = st.movements.filter(m => m.type === 'ingreso' && m.month === ym), t = U.round2(U.sum(L, m => m.amount)), pr = FF.incomeForecast(st, ym, 'realista');
     return { t: 'Ingresos de ' + mesCorto(ym), v: eur(t, 0), s: pr >= 0.5 && Math.abs(pr - t) >= 0.5 ? 'previstos, ' + eur(pr, 0) : 'lo que ha entrado', h: fMovs(L), pie: fPie([L.length ? fVer(ym, { type: 'ingreso' }) : '', fIr('anual')]) }; },
-  gastos: d => { const st = App.state, ym = mesDe(d), today = U.today(), v = FF.monthBudgetView(st, ym, today), cer = FF.isClosed(st, ym) && !(st.monthClose || {})[ym] ? 0 : FF.pendingCoverSum(st, ym), tot = U.round2(v.gastosReal - cer), n = FF.subSpend(st, ym).norm, pc = {};
+  gastos: d => { const st = App.state, ym = mesDe(d), today = U.today(), v = FF.monthBudgetView(st, ym, today), cer = FF.isClosed(st, ym) && !(st.monthClose || {})[ym] ? 0 : FF.pendingCoverSum(st, ym), tot = gastosDelMes(ym), n = FF.subSpend(st, ym).norm, pc = {};
     st.subs.forEach(s => { if (s.debt || FF.subNatureAt(st, s, ym) === 'provisionable') return; pc[s.catId] = U.round2((pc[s.catId] || 0) + (n[s.id] || 0)); }); const L = Object.keys(pc).filter(k => Math.abs(pc[k]) >= 0.5).sort((a, b) => pc[b] - pc[a]), resto = U.round2(tot - U.sum(L, k => pc[k]));
-    return { t: 'Gastos de ' + mesCorto(ym), v: eur(tot, 0), s: 'de ' + eur(v.gastosPlan, 0) + ' de presupuesto', barra: v.gastosPlan > 0 ? tot / v.gastosPlan : null, h: '<div class="fls">' + L.map(k => { const c = FF.cat(st, k) || {}; return fl('<i class="ldot" style="background:' + (vivo(c.color) || '#8A8F98') + '"></i>' + esc(c.name || 'Sin categoría'), '', eur(pc[k], 0), fAct('cat', { k, ym })); }).join('') + (Math.abs(resto) >= 0.5 ? fl('Lo demás', '', eur(resto, 0)) : '') + '</div>' + (cer >= 0.5 ? '<p class="hint">Aparte, hemos adelantado ' + eur(cer, 0) + ' de pagos futuros sin usar la hucha.</p>' : ''), pie: fPie([App.CON_MES[0] === App.route ? '' : '<button type="button" class="btn" data-act="go-month" data-m="' + ym + '">Abrir Presupuesto</button>', fVer(ym, { type: 'gasto' })]) }; },
+    return { t: 'Gastos de ' + mesCorto(ym), v: eur(tot, 0), s: 'de ' + eur(v.gastosPlan, 0) + ' de presupuesto', barra: v.gastosPlan > 0 ? tot / v.gastosPlan : null, h: '<div class="fls">' + L.map(k => { const c = FF.cat(st, k) || {}; return fl('<i class="ldot" style="background:' + (vivo(c.color) || '#8A8F98') + '"></i>' + esc(c.name || 'Sin categoría'), '', eur(pc[k], 0), fAct('cat', { k, ym })); }).join('') + (Math.abs(resto) >= 0.5 ? fl('Lo demás', '', eur(resto, 0)) : '') + '</div>' + (cer >= 0.5 ? '<p class="hint">Aparte, hemos adelantado ' + eur(cer, 0) + ' de pagos futuros sin usar la hucha.</p>' : ''), pie: fPie([App.CON_MES[0] === App.route ? '' : '<button type="button" class="btn" data-act="go-month" data-m="' + ym + '">Abrir Presupuesto</button>', fVer(ym, { type: '*gasto' })]) }; },
   cat: d => { const st = App.state, ym = mesDe(d), c = FF.cat(st, d.k); if (!c) return null; const R = filasMes(ym).filter(r => r.catId === d.k && (d.pf || !r.pfut) && !(FF.sub(st, r.subId) || {}).debt); if (!R.length) return null; const X = gastoFicha(R.map(r => r.pfut ? Object.assign({}, r, { pfut: false, current: 0, lim: 0, norm: U.round2(r.norm - (r.hucha || 0)) }) : r), c.name, ym, vivo(c.color), d.k);
     const L = R.filter(r => Math.abs(r.norm) >= 0.5 || r.current >= 0.5); if (L.length > 1) X.h = '<div class="fls">' + L.map(r => fl(esc(r.name), r.pfut ? 'desde la hucha' : r.current >= 0.5 ? 'de ' + eur(r.current, 0) : 'sin presupuesto', eur(r.norm, 0), fAct('sub', { k: r.subId, ym }))).join('') + '</div><h3>Lo apuntado</h3>' + X.h; return X; },
   sub: d => { const ym = mesDe(d), r = filasMes(ym, true).find(x => x.subId === d.k); if (!r) return null; const c = FF.cat(App.state, r.catId) || {}, X = gastoFicha([r], r.name, ym, vivo(c.color)); if (r.pfut || r.nature === 'provisionable') return X;
@@ -5681,10 +5698,11 @@ const FICHAS = {
     return { t: 'Pasar dinero al ahorro', v: eur(L.libre, 0), s: 'se pueden pasar hoy', h: '<p class="hint">' + huchaPorque(L) + '</p><h3>De dónde sale</h3><div class="fls">' + fl(m ? 'En la hucha en ' + esc(huchaCuando(L)) : 'En la hucha hoy', m ? 'el mes más justo de los próximos dos años; hoy hay ' + nb(eur(L.hoy, 0)) : 'no bajará de aquí en los próximos dos años', eur(L.min.hucha, 0)) + (L.pend >= 0.5 ? fl('Lo que hemos adelantado', 'aún lo podemos recuperar de la hucha', '−' + eur(L.pend, 0)) : '') + fl('Lo que dejamos sin tocar', L.colchon ? 'medio año de imprevistos' : 'lo que apartamos en un mes', '−' + eur(L.margen, 0)) + '<div class="fil tot"><span class="l">Podemos pasar' + (L.libre < 1 && L.min.hucha - L.pend - L.margen < -0.5 ? '<small>no llega, así que nada</small>' : '') + '</span><b class="num">' + eur(L.libre, 0) + '</b></div></div>' +
       (L.luego ? '<p class="hint">' + huchaLuego(L) + '</p>' : '') + '<p class="hint">La previsión ya cuenta que gastaremos todos los imprevistos. Los que no gastemos se quedan en la hucha y esta cifra sube.</p>', pie: fPie([fIr('provisiones'), L.hoy >= 1 ? '<button type="button" class="btn" data-act="rev-pass">Pasar dinero</button>' : '']) }; },
   pago: d => { const x = FF.provisionStatus(App.state, App.defaultMonth(), U.today()).list.find(y => y.id === d.id); if (!x) return null; return { t: x.name, v: eur(x.amount, 0), s: x.due ? 'hacia ' + esc(U.monthName(x.due)) : 'sin fecha', barra: x.coverage, c: '#6A4CE2', h: '<div class="fls">' + fl('En la hucha', U.pct(Math.min(1, x.coverage)) + ' de lo que hace falta', eur(x.reserved, 0)) + fl('Falta', x.due ? 'hasta ' + esc(U.monthName(x.due).toLowerCase()) : '', eur(x.need, 0)) + fl('Cada mes apartamos', x.period !== 12 ? 'se paga cada ' + x.period + ' meses' : '', eur(x.cuotaStd, 0)) + (x.due && x.cuotaNeeded > x.cuotaStd + 0.5 ? fl('Para llegar a tiempo', 'al mes, con lo que hay hoy', eur(x.cuotaNeeded, 0)) : '') + (x.p.cap ? fl('Tope', x.reserved >= x.p.cap - 0.005 ? 'ya está, no se aparta más' : 'se aparta hasta llegar', eur(x.p.cap, 0)) : '') + '</div>' + (x.p.note ? '<p class="hint">' + esc(x.p.note) + '</p>' : ''), pie: fPie([fIr('provisiones'), Role.user() ? '' : '<button type="button" class="btn" data-act="prov-edit" data-id="' + x.id + '">Cambiar</button>']) }; },
+  val: d => { const st = App.state, v = st.valuations.find(x => x.id === d.id); if (!v) return null; const a = FF.account(st, v.accountId) || {};
+    return { t: 'Valor de ' + (a.name || 'una cartera'), v: eur(v.value, 2), s: fDia(v.date) + (v.date.slice(0, 4) !== U.today().slice(0, 4) ? ' de ' + v.date.slice(0, 4) : ''), h: '<p class="hint">Es lo que valía ese día. No es dinero que entra ni sale.</p>', pie: fPie(['<button type="button" class="btn danger" data-act="mov-valdel" data-id="' + v.id + '">Borrar</button>']) }; },
   mov: d => { const st = App.state, m = st.movements.find(x => x.id === d.id); if (!m) return null; const s = FF.sub(st, m.subId), c = s && FF.cat(st, s.catId), cer = FF.isClosed(st, m.month), ok = !Role.user() || Role.canEdit(m); const kv = (k, v) => v ? '<div class="fil"><span class="l dim">' + k + '</span><span class="r2">' + v + '</span></div>' : '';
-    const otras = m.tkDe ? 'Es una parte de un ticket' : '';
     return { t: esc0(m.desc || FF.TYPES[m.type]), v: (m.type === 'devolucion' ? '−' : '') + eur(m.amount, 2), s: fDia(m.date) + (m.date.slice(0, 4) !== U.today().slice(0, 4) ? ' de ' + m.date.slice(0, 4) : ''), h: '<div class="fls">' + kv('Qué es', esc(s ? s.name + (c && c.name !== s.name ? ' · ' + c.name : '') : FF.TYPES[m.type])) + kv(m.type === 'ingreso' ? 'De quién' : 'Pagó', m.personId ? H.who(m.personId) : '') + kv('Cuenta', m.toAccountId ? (m.accountId ? H.accName(m.accountId) + ' → ' : 'A ') + H.accName(m.toAccountId) : m.accountId ? H.accName(m.accountId) : '') + kv('Cuenta en', m.month !== m.date.slice(0, 7) ? esc(U.monthName(m.month)) : '') +
-      kv('Además', [m.coveredBy ? 'lo cubre la hucha' : '', m.type === 'gasto' && FF.paidFromSavings(st, m) ? 'pagado con ahorro' : '', m.recurringId ? 'pago fijo' : '', m.correctionOf ? 'es una corrección' : '', m.planned === 'extraordinario' ? 'imprevisto' : '', m.compensado ? 'ya devuelto' : '', otras.toLowerCase()].filter(Boolean).join(' · ')) + kv('Nota', esc(m.notes || '')) + '</div>',
+      kv('Además', esc(movMarcas(m).filter(x => x && x !== 'con nota' && !/^cuenta en/.test(x)).join(' · '))) + kv('Nota', esc(m.notes || '')) + '</div>',
       pie: fPie(cer ? [ok ? '<button type="button" class="btn" data-act="mov-correct" data-id="' + m.id + '">Corregir</button>' : ''] : [ok ? '<button type="button" class="btn primary" data-act="mov-edit" data-id="' + m.id + '">Cambiar</button>' : '', ok ? '<button type="button" class="btn" data-act="mov-dup" data-id="' + m.id + '">Copiar</button>' : '', ok ? '<button type="button" class="btn danger" data-act="mov-del" data-id="' + m.id + '">Borrar</button>' : '']) + (cer ? '<p class="hint">' + esc(U.monthLabel(m.month)) + ' está terminado: se corrige con otro apunte.</p>' : ok ? '' : '<p class="hint">Solo puede cambiarlo quien lo apuntó.</p>') }; },
   aparte: () => daniaDetalle(),
   crece: () => { const st = App.state, hoy = U.today(), M = FF.ahorroMeses(st, hoy, 60), L = FF.ahorroCuentas(st).filter(a => M.some(m => m.v[a.id] > 0.5)), P = FF.computePools(st, hoy), z = M[M.length - 1], by = {}; if (!z) return null; L.forEach(a => { const o = (P[a.id] || {}).owners || {}; Object.keys(o).forEach(k => { by[k] = (by[k] || 0) + o[k]; }); });
@@ -6223,7 +6241,7 @@ A['copia-abrir'] = async el => {
 A['snap-restore'] = async el => { const s = await Store.get(el.dataset.k); if (!s) { App.toast('No se encuentra la copia.', 'bad'); return; } const v = FF.validateState(s.state); if (!v.ok) { App.toast('La copia está dañada.', 'bad'); return; } App.closeModal(); App.confirm('Restaurar la copia automática', 'Se cambian todos los datos de ahora por los del ' + ajHora(s.at) + (ajNube() ? ', en todos nuestros aparatos y en OneDrive' : '') + '. Antes se guarda en este aparato una copia de lo que hay ahora.', async () => { await App.recuperar(s.state); App.toast('Copia restaurada.'); }, { danger: true, ok: 'Restaurar' }); };
 A['export-all'] = () => {
   if (typeof XLSX === 'undefined') { App.toast('La librería de Excel no está disponible.', 'bad'); return; }
-  const st = App.state; const wb = XLSX.utils.book_new(); const prev = App.filters; App.filters = { q: '', type: '', cat: '', person: '', account: '', from: '', to: '', page: 0 };
+  const st = App.state; const wb = XLSX.utils.book_new(); const prev = App.filters; App.filters = fltCero({ scope: 'todo' });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(exportRows()), 'Movimientos'); App.filters = prev;
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Grupo', 'Tipo de gasto', 'Se reparte a medias', 'Se paga antes', 'Tipo']].concat(st.subs.map(s => [(FF.cat(st, s.catId) || {}).name, s.name, s.liquidable ? 'Sí' : 'No', s.advance ? 'Sí' : 'No', s.nature]))), 'tipos de gasto');
   const ms = Object.keys(Object.assign({}, st.budget.current, st.budget.approved)).sort(); const bRows = [['Mes', 'Tipo de gasto', 'El de enero', 'Presupuesto']];
@@ -7564,7 +7582,7 @@ FF.currentUser = () => (Sync.who() && Sync.who().username && Sync.st !== 'off') 
 const ADMIN_ACTS = ('fx-file hucha-subir hucha-dejar hucha-quitar short-do rev-skip rev-raise sub-kind sub-need acc-del acc-edit anual-edit approve-year bud-edit cap-apply cat-add cat-del cat-name close-month close-old debt-edit ei-del ei-edit anual-inc anual-copia anual-mirado gen-recurring ' +
   'sub-del mem-del imp-commit imp-def imp-dup imp-file imp-map imp-sheet imp-undo load-demo mem-add mem-color mem-name prov-del prov-edit rec-new reset-all res-pct res-who rule-propose sav-edit sav-mode sav-pct sav-split ' +
   'cc-start set-balance-alert set-balance-from set-minlibre set-num set-pct set-personal set-rule snap-restore copia-abrir sub-add sub-flag sub-name sub-nature sub-track sync-own upgrade-open backup-file xfer-new aport-add inc-del inc-edit up-del up-edit dot-register ' +
-  'val-del short-skip cover-open cover-defer ms-all fm-ya comp-o comp-one sob-skip month-reopen tr-link tr-reg cut-order late-ok late-move dup-same dup-two q-hucha cambio-open').split(' ');
+  'val-del mov-valdel short-skip cover-open cover-defer ms-all fm-ya comp-o comp-one sob-skip month-reopen tr-link tr-reg cut-order late-ok late-move dup-same dup-two q-hucha cambio-open').split(' ');
 ADMIN_ACTS.forEach(n => { const f = A[n]; if (!f) return; A[n] = function () { if (Role.user()) { App.toast('Esto solo lo puede cambiar ' + Role.owner() + '.', 'warn'); App.render(); return; } return f.apply(this, arguments); }; });
 ['mov-edit', 'mov-del', 'mov-dup', 'mov-correct'].forEach(n => { const f = A[n]; if (!f) return; A[n] = function (el) { if (Role.user()) { const m = (App.state.movements || []).find(x => x.id === (el && el.dataset.id)); if (!Role.canEdit(m)) { App.toast('Solo puedes cambiar o borrar tus apuntes.', 'warn'); return; } } return f.apply(this, arguments); }; });
 function roleApply() {   // ocultar o bloquear en pantalla lo que no toca
