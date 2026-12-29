@@ -522,9 +522,9 @@ body[data-route=inicio] .hero .btn{background:#fff;color:#154F9C;border-color:#f
   .sectabs,body.m2 .sectabs{display:flex;flex-wrap:nowrap;gap:4px;border:0;margin:0 0 12px;padding:0}.stab,body.m2 .stab{flex:1 1 auto;border:0;margin:0;border-radius:999px;min-height:44px;padding:0 10px;font-size:15px;white-space:nowrap}.stab.on,body.m2 .stab.on{background:var(--primary2);color:var(--primary);border:0}
   .modal.ficha,.modal.hoja{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:86vh;max-height:86dvh;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);animation:hojaSube .2s ease-out}.modal.ficha .modal-h,.modal.hoja .modal-h{border-radius:24px 24px 0 0;padding-top:20px;border-bottom:0}.modal.ficha .modal-h::before,.modal.hoja .modal-h::before{content:'';position:absolute;top:8px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:9px;background:var(--line)}
 }
-@keyframes hojaSube{from{transform:translateY(40px);opacity:.4}}@keyframes ladoEntra{from{transform:translateX(30px);opacity:.4}}
+@keyframes hojaSube{from{transform:translateY(40px);opacity:.4}}@keyframes fichaEntra{from{opacity:.3}}
 @media (min-width:701px){
-  #modal-root.lado .scrim{display:none}.modal.ficha{left:auto;right:12px;top:12px;bottom:12px;transform:none;width:min(400px,46vw);max-height:none;border-radius:22px;animation:ladoEntra .18s ease-out}.modal.ficha .modal-h{border-bottom:0;padding-bottom:6px}
+  .modal.ficha{width:min(680px,94vw);animation:fichaEntra .16s ease-out}.modal.ficha .modal-b{padding:4px 28px 28px}.modal.ficha .modal-h{padding-left:28px}.modal.ficha .fpie .btn{flex:0 1 auto;padding-left:20px;padding-right:20px}.modal.ficha .modal-h{border-bottom:0;padding-bottom:6px}
 }
 @media (prefers-reduced-motion:reduce){.modal.ficha,.modal.hoja{animation:none}}
 @media print{.modal.ficha{display:none}}
@@ -553,14 +553,7 @@ summary .go,.gfold>summary .gc{transform:rotate(90deg)!important}details[open]>s
 @media (max-width:700px){body.conmes #savechip.good{display:none}.top .monthbox .iconbtn{min-width:40px}#view .btn,#view .btn.small,#view .chipbtn,.modal .btn,#view .linkbtn,#view .mxback{min-height:44px}#view p .linkbtn,#view .hint .linkbtn,#view table .linkbtn,#view summary.linkbtn{min-height:0}.modal-h .iconbtn{min-width:44px;min-height:44px;background:var(--paper);border-radius:50%}}
 @media (max-width:380px){#scrtitle{font-size:19px}header.top{padding-left:12px}.monthbox .msw>span{min-width:64px}}
 @media (min-width:701px){.modal-h .iconbtn{min-width:40px;min-height:40px;background:var(--paper);border-radius:50%}}
-/* con el detalle abierto en el ordenador, la pantalla se estrecha y se sigue viendo entera */
-@media (min-width:1280px){body:has(.modal.ficha) .main{padding-right:412px}}
-@media (min-width:1280px) and (max-width:1700px){
-  body:has(.modal.ficha) .homeg:not(:has(>.toca details[open])),body:has(.modal.ficha) .homeg.sin:not(:has(>.toca details[open])){grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
-  body:has(.modal.ficha) .bgrp .gfold:not(.pf)>summary,body:has(.modal.ficha) .bgrp .srow.nw{grid-template-columns:minmax(110px,1fr) minmax(0,.7fr) 96px 150px 118px 14px;gap:4px 10px}
-  body:has(.modal.ficha) .ndg{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c";grid-template-rows:auto}
-  body:has(.modal.ficha) .tiles4{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+@media (max-width:640px){.modal.ficha .vmonth>div{padding:4px 0 8px!important}.modal.ficha .ccmov td,.modal.ficha .ccmov th{padding-left:4px;padding-right:4px}}.fil .l.dim{flex:none}.fil .r2{flex:1;min-width:0}
 summary.btn{display:inline-flex;align-items:center;justify-content:center}
 </style>
 </head>
@@ -3814,7 +3807,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.29.1';
+const FF_APP_VERSION = '2026.12.29.2';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -3912,7 +3905,7 @@ window.addEventListener('popstate', () => { const P = App.parada, abierta = $('#
 App.modal = function (o) {
   const root = $('#modal-root'); App._ficha = null; if (!o.ficha) App._fichas = [];
   const id = 'm' + Math.random().toString(36).slice(2, 7);
-  root.innerHTML = '<div class="scrim" data-act="modal-close"></div><div class="modal ' + (o.wide ? 'wide' : '') + (o.ficha ? ' ficha' : '') + (o.hoja ? ' hoja' : '') + '" role="dialog"' + (o.ficha && !isMob() ? '' : ' aria-modal="true"') + ' tabindex="-1" aria-label="' + esc(o.title) + '" id="' + id + '">' +
+  root.innerHTML = '<div class="scrim" data-act="modal-close"></div><div class="modal ' + (o.wide ? 'wide' : '') + (o.ficha ? ' ficha' : '') + (o.hoja ? ' hoja' : '') + '" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(o.title) + '" id="' + id + '">' +
     '<div class="modal-h">' + (o.vuelve ? '<button type="button" class="iconbtn" data-act="ficha-vuelve" aria-label="Volver">‹</button>' : '') + '<h2>' + esc(o.title) + '</h2><button class="iconbtn" data-act="modal-close" aria-label="Cerrar">✕</button></div>' +
     (o.raw ? '<div class="modal-b">' + o.body + '</div>' : '<form class="modal-b" data-form="modal" novalidate>' + o.body + '<div class="modal-f">' +
     (o.actions || [{ label: 'Cerrar', act: 'modal-close' }]).map(a => '<button type="' + (a.submit ? 'submit' : 'button') + '" class="btn ' + (a.primary ? 'primary' : (a.danger ? 'danger' : '')) + '" ' + (a.act ? 'data-act="' + a.act + '"' : '') + ' ' + (a.attrs || '') + '>' + esc(a.label) + '</button>').join('') +
@@ -3920,11 +3913,11 @@ App.modal = function (o) {
   App.modalSubmit = o.onSubmit || null; App.modalClose = o.onClose || null;
   const first = o.ficha || o.hoja ? root.querySelector('.modal') : root.querySelector('[autofocus]') || root.querySelector('input:not([type=hidden]),select,textarea,button.primary');
   if (first) setTimeout(() => { if (!root.contains(document.activeElement)) first.focus({ preventScroll: true }); }, 30);   /* si ya se está escribiendo en otra casilla, no se le quita el sitio */
-  root.classList.add('open'); root.classList.toggle('lado', !!o.ficha); document.body.classList.toggle('noscroll', !o.ficha || isMob()); App.parada.pon(); App.labelTables(root);
+  root.classList.add('open'); document.body.classList.add('noscroll'); App.parada.pon(); App.labelTables(root);
 };
-App.closeModal = function () { const root = $('#modal-root'); App._ficha = null; App._fichas = []; const el = App._tocado; App._tocado = null; App.sinSalto(root.classList.contains('lado') ? el : null, () => { root.classList.remove('open', 'lado'); root.innerHTML = ''; }); App.parada.quita(); document.body.classList.remove('noscroll'); App.modalSubmit = null; if (App.modalClose) { const f = App.modalClose; App.modalClose = null; f(); } };
+App.closeModal = function () { const root = $('#modal-root'); App._ficha = null; App._fichas = []; root.classList.remove('open'); root.innerHTML = ''; App.parada.quita(); document.body.classList.remove('noscroll'); App.modalSubmit = null; if (App.modalClose) { const f = App.modalClose; App.modalClose = null; f(); } };
 A['modal-close'] = () => App.closeModal();
-/* ficha: el detalle de lo que se ha tocado. En el móvil sube desde abajo; en el ordenador se pone al lado y se puede seguir tocando la pantalla.
+/* ficha: el detalle de lo que se ha tocado. En el móvil sube desde abajo; en el ordenador es una ventana centrada, donde caben enteras las tablas.
    Se vuelve a calcular al redibujar, así que siempre dice lo mismo que la pantalla. */
 App._fichas = [];
 App.ficha = function (tipo, d, dentro) {
@@ -3934,9 +3927,7 @@ App.ficha = function (tipo, d, dentro) {
 App.fichaVuelve = () => { const a = (App._fichas || []).pop(); if (!a) return false; const resto = App._fichas; App.ficha(a.tipo, a.d); App._fichas = resto; if (resto.length && !$('#modal-root [data-act=ficha-vuelve]')) $('#modal-root .modal-h').insertAdjacentHTML('afterbegin', '<button type="button" class="iconbtn" data-act="ficha-vuelve" aria-label="Volver">‹</button>'); return true; };
 App.fichaAlDia = () => { const f = App._ficha; if (!f) return; const b = $('#modal-root .modal-b'); let x = null; try { x = FICHAS[f.tipo](f.d); } catch (e) { console.warn(e); } if (!x || !b) { App.closeModal(); return; } const h = fichaCuerpo(x); if (App._fichaH !== h) { b.innerHTML = h; App._fichaH = h; App.labelTables(b); } $('#modal-root .modal-h h2').textContent = x.t; };
 const fichaCuerpo = x => { const h = (x.v != null ? '<div class="fv num">' + x.v + '</div>' : '') + (x.s ? '<div class="fs2">' + x.s + '</div>' : '') + (x.barra != null ? '<div class="pbar fb"><i style="width:' + Math.max(0, Math.min(100, x.barra * 100)).toFixed(1) + '%;background:' + (x.c || '#F47230') + '"></i></div>' : '') + (x.h || '') + (x.pie || ''); return h; };
-/* en el ordenador la pantalla se estrecha para dejar sitio al detalle: lo que se ha tocado se queda a la misma altura */
-App.sinSalto = (el, fn) => { const y = el && el.isConnected && !isMob() ? el.getBoundingClientRect().top : null; const r = fn(); if (y != null && el.isConnected) { const d = el.getBoundingClientRect().top - y; if (Math.abs(d) > 1) window.scrollBy(0, d); } return r; };
-A['ficha'] = el => { const d = Object.assign({}, el.dataset); delete d.act; const t = d.f; delete d.f; const dentro = !!el.closest('#modal-root'); if (dentro) { App.ficha(t, d, true); return; } App.sinSalto(el, () => App.ficha(t, d)); App._tocado = el; };
+A['ficha'] = el => { const d = Object.assign({}, el.dataset); delete d.act; const t = d.f; delete d.f; const dentro = !!el.closest('#modal-root'); App.ficha(t, d, dentro); };
 A['ficha-vuelve'] = () => App.fichaVuelve();
 App.ask = function (title, label, cb, opts) {
   opts = opts || {};
@@ -4119,7 +4110,7 @@ App.labelTables = function (root) {
 
 /* ---------- eventos delegados ---------- */
 document.addEventListener('click', ev => {
-  const el = ev.target.closest('[data-act]'); if (!el) { const lr = !ev.target.closest('a,button,input,select,textarea,summary') && ev.target.closest('.ledgerlist .lrow'); if (lr && lr.dataset.id) { App.sinSalto(lr, () => App.ficha('mov', { id: lr.dataset.id })); App._tocado = lr; } return; }
+  const el = ev.target.closest('[data-act]'); if (!el) { const lr = !ev.target.closest('a,button,input,select,textarea,summary') && ev.target.closest('.ledgerlist .lrow'); if (lr && lr.dataset.id) App.ficha('mov', { id: lr.dataset.id }); return; }
   const fn = A[el.dataset.act]; if (!fn) return;
   if (el.tagName === 'A' && el.getAttribute('href') === '#') ev.preventDefault();
   try { fn(el, ev); } catch (e) { App.fail(e); }
@@ -6477,18 +6468,20 @@ A['dania-in'] = () => {
 A['dania-in-upd'] = el => { const f = el.closest('form'), p = el.value === 'padres', w = k => f.querySelector('[data-w=' + k + ']'); w('p').hidden = !p; w('w').hidden = p; w('h').textContent = p ? 'Lo ponemos a medias: sale de nuestro dinero del mes, aunque no es un gasto, y la parte del otro se ajusta en lo que nos debemos.' : 'Es dinero suyo: no cuenta como ingreso nuestro.'; };
 /* ===== cuentas personales: empezar a seguir, cuadrar con el banco ===== */
 /* seguimiento de una cuenta personal: del último cuadre a hoy, apunte a apunte, y lo que falta hasta fin de mes */
+/* una palabra larguísima se puede partir; las normales, no */
+const escL = t => esc(String(t).replace(/\S{19,}/g, w => w.replace(/.{12}/g, '$&\u200b')));
 function ccMovesHTML(a) {
   const st = App.state; if (!a || !a.track) return ''; const today = U.today(); const f = FF.ccFlows(st, a, a.track.date, today);
   const items = f.items.slice().sort((x, y) => x[0].date < y[0].date ? -1 : x[0].date > y[0].date ? 1 : 0); let run = Number(a.track.balance) || 0;
   const dm = d => esc(d.slice(8, 10) + '/' + d.slice(5, 7));
-  const label = m => { const sb = FF.sub(st, m.subId); if (m.type === 'liquidacion') return 'Pago entre nosotros'; if (m.type === 'aportacion') return esc(m.desc || 'Aportación'); if (m.type === 'transferencia') return esc(m.desc || 'Paso de dinero entre cuentas'); if (m.type === 'ajuste') return 'Ajuste con el banco'; return esc(m.desc || (sb ? sb.name : FF.TYPES[m.type] || m.type)); };
+  const label = m => { const sb = FF.sub(st, m.subId); if (m.type === 'liquidacion') return 'Pago entre nosotros'; if (m.type === 'aportacion') return escL(m.desc || 'Aportación'); if (m.type === 'transferencia') return escL(m.desc || 'Paso de dinero entre cuentas'); if (m.type === 'ajuste') return 'Ajuste con el banco'; return escL(m.desc || (sb ? sb.name : FF.TYPES[m.type] || m.type)); };
   const row = (d, txt, sub, amt, bal, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="nw dcol">' + d + '</td><td>' + (d ? '<span class="mdate">' + d + ' · </span>' : '') + txt + (sub ? '<br><small class="muted">' + sub + '</small>' : '') + '</td><td class="r num nw">' + (amt == null ? '' : (amt > 0 ? '+' : '−') + eur(Math.abs(amt), 2)) + '</td><td class="r num nw"><b>' + eur(bal, 2) + '</b></td></tr>';
   let h = '<div class="tscroll"><table class="tbl compact keep budtbl ccmov"><thead><tr><th class="dcol">Día</th><th>Concepto</th><th class="r">Importe</th><th class="r">Saldo</th></tr></thead><tbody>';
   h += row(dm(a.track.date), '<b>Saldo cuadrado con el banco</b>', '', null, run, 'tot');
   items.forEach(([m, d]) => { run = U.round2(run + d); const sb = FF.sub(st, m.subId); h += row(dm(m.date), label(m), [sb && m.type !== 'liquidacion' ? esc(sb.name) : '', !m.accountId && ['gasto', 'ingreso', 'devolucion', 'cuota_deuda'].includes(m.type) ? 'apuntado sin cuenta: se cuenta en esta' : ''].filter(Boolean).join(' · '), d, run); });
   h += row(dm(today), '<b>Saldo hoy</b>', items.length ? items.length + (items.length === 1 ? ' apunte' : ' apuntes') + ' desde el cuadre' : 'sin apuntes desde el cuadre', null, run, 'tot');
   const e = FF.ccMonthEnd(st, a);
-  if (e && e.pending.length) { let r2 = e.now; e.pending.forEach(x => { r2 = U.round2(r2 + x.amount); h += row('', esc(x.desc), x.next ? 'nómina, alquiler, ahorro o traspasos' : x.est ? 'si se gasta todo lo que queda' : x.dated ? 'ya apuntado; el banco aún no lo ha pasado' : (/^Lo pendiente/.test(x.desc) ? 'lo que se debe entre nosotros, si se paga este mes' : x.month && x.month !== today.slice(0, 7) ? 'cuenta en ' + esc(U.monthName(x.month)) : 'falta por pasar'), x.amount, r2); });
+  if (e && e.pending.length) { let r2 = e.now; e.pending.forEach(x => { r2 = U.round2(r2 + x.amount); h += row('', escL(x.desc), x.next ? 'nómina, alquiler, ahorro o traspasos' : x.est ? 'si se gasta todo lo que queda' : x.dated ? 'ya apuntado; el banco aún no lo ha pasado' : (/^Lo pendiente/.test(x.desc) ? 'lo que se debe entre nosotros, si se paga este mes' : x.month && x.month !== today.slice(0, 7) ? 'cuenta en ' + esc(U.monthName(x.month)) : 'falta por pasar'), x.amount, r2); });
     h += row('', '<b>Previsto a final de ' + esc(U.monthShort(e.month)) + '</b>', '', null, e.end, 'tot'); }
   return h + '</tbody></table></div><p class="hint">Desde el cuadre se cuentan los apuntes con esta cuenta y los de ' + esc(FF.memberName(st, a.owner)) + ' sin cuenta. Lo pagado en efectivo no sale de aquí.</p>';
 }
