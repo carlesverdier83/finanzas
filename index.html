@@ -355,32 +355,47 @@ input[data-chg="mem-name"]{min-width:9em}
   /* Apuntar */
   body[data-route=registro] #toplink{display:inline;font-size:15px;font-weight:700;margin-right:6px;white-space:nowrap}
   body[data-route=registro] .sectabs,body[data-route=registro] .pagehead{display:none}body[data-route=registro] #view{padding-top:12px}
-  body[data-route=registro] .tabs{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:0;background:#E1E9F5;border:0;border-radius:12px;padding:3px;margin-bottom:11px}
-  body[data-route=registro] .tab{padding:8px 4px;margin:0;border:0;border-radius:10px}body[data-route=registro] .tab.active{background:#fff}
-  .qm{display:revert}.qd{display:none !important}
-  .panel.qpanel{background:none;border:0;padding:0;margin:0}.qpanel>h2{display:none}
-  .quick{display:flex;flex-direction:column;gap:11px}.quick>*{order:9}.quick .field{margin:0}
-  .quick .qtop{display:contents}.quick .bigamount{order:1}.quick .qtop>.field{order:3}.quick .qtop .field>span,.quick .bigamount>span,.quick .qpend>span,.quick .qfreq>span,.quick .qgrp>span,.quick .qdesc>span{display:none}
-  .quick .bigamount>div{justify-content:center;border-radius:14px}.quick .bigamount input{width:auto;min-width:1.2ch;max-width:75%;field-sizing:content;text-align:center;font-size:40px;min-height:66px;padding:0 6px}.quick .bigamount input:placeholder-shown{min-width:4.4ch}
-  .quick .qtop .chips{flex-wrap:nowrap}.quick .qtop input[type=date]{min-width:0;flex:0 1 auto}
-  .quick .qtop .chips .qm{margin-left:auto;font-size:15px;text-align:right;white-space:nowrap}
-  .quick .more{order:3;margin:0;padding:0;border:0}.quick .more:not([open]),.quick .more>summary{display:none}
-  .quick .qcard{order:4}.quick .qwho{order:4;flex-direction:row;align-items:center;gap:10px}.quick .qpend{order:5}.quick .qfreq{order:2}.quick .qdesc{order:7}.quick #qsuggest,.quick .qya{order:8;margin:0}
-  .quick .qgrp{order:9}.quick #subbox{order:10}.quick #debtbox{order:11}.quick #movhint{order:12}
-  .quick .qfreq .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.quick .qfreq .chipbtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;min-height:58px;padding:7px 11px;border-radius:13px;font-size:15px;line-height:1.15;text-align:left}.quick .qfreq .chipbtn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}.quick .qfreq .chipbtn b{color:var(--primary);font-size:15px}#movhint:empty,#qleft:empty{display:none !important}
-  .quick .qtop input[type=date].short{width:46px !important;height:38px;min-height:0;flex:none;padding:0;border-radius:99px;color:transparent;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%2314203A' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E") center no-repeat}
-  .quick .qtop input[type=date].short::-webkit-datetime-edit{opacity:0;width:0;padding:0}.quick .qtop input[type=date].short::-webkit-calendar-picker-indicator{opacity:0;width:44px;height:36px;margin:0;padding:0}
-  .quick .catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.quick .catbtn{flex-direction:column;justify-content:center;gap:3px;text-align:center;font-size:13px;padding:8px 4px 7px;border-radius:13px;min-height:66px;overflow-wrap:anywhere}.quick .catbtn>i{display:none}.quick .catbtn svg{color:var(--c)}
-  .quick .qcard[hidden]{display:none}.quick .qcard{display:flex;gap:13px;align-items:center;background:#fff;border:2px solid var(--c,var(--primary));border-radius:14px;padding:12px 14px}.qcard svg{flex:none;color:var(--c)}.qcard .qct{flex:1;min-width:0}.qcard .qct b{display:block;font-size:17px;overflow-wrap:anywhere}.qcard .qct span{color:var(--muted);font-size:15px;display:block}.qcard .linkbtn{padding:6px 0}.qcard .qct .linkbtn{font-size:15px;padding:5px 0 0}
-  .quick.picked .qwho,.quick.picked .qpend,.quick.picked .qfreq,.quick.picked .qgrp,.quick.picked #subbox,.quick.picked #qsuggest,.quick.picked:not(.det) .qdesc{display:none}
-  .quick .qsave{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--surface);border-top:1px solid var(--line);padding:9px 16px 13px;margin:0 !important}.quick .qsave .btn{width:100%;border-radius:13px;font-size:17px;padding:14px}.quick .qsave.off .btn{opacity:.5}
-  body.kbd .quick .qsave{bottom:var(--kb);padding-bottom:9px;z-index:55}
+  .panel.qpanel{background:none;border:0;padding:0;margin:0;box-shadow:none}.qpanel>h2,.qpanel>.sub{display:none}
+  .apf{gap:11px}.apf .bigamount input{text-align:center;width:auto;min-width:1.2ch;max-width:75%;field-sizing:content;min-height:66px;padding:0 6px}.apf .bigamount input:placeholder-shown{min-width:4.4ch}.apf .bigamount>div{justify-content:center}.apf .bigamount>span{display:none}
+  .quick .qfreq>span,.quick .qpend>span,.quick .qgrp>span,.quick .qdesc>span{display:none}
+  .quick .qfreq .chips,.quick .catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .quick .qbox{display:flex;flex-wrap:wrap;gap:11px 8px;justify-content:space-between}.quick .qbox>*{flex:1 1 100%}.quick .qbox>.qday,.quick .qbox>.qwho{flex:0 1 auto;order:-1}.quick .qbox .apl{display:none}.quick .qhead,.quick .qdet{display:none}
+  .quick.grp .qfreq,.quick.grp .qpend,.quick.grp .qdesc,.quick.grp #qsuggest{display:none}.quick.grp #subbox{order:3}.quick.grp .qbox{order:4}.quick.grp .qinfo,.quick.grp .qmas,.quick.grp #movhint,.quick.grp #debtbox{order:5}.quick.grp .bigamount{order:1}
+  .quick.picked .qfreq,.quick.picked .qpend,.quick.picked .qgrp,.quick.picked #subbox,.quick.picked #qsuggest{display:none}.quick:not(.grp) #subbox{display:none}
+  .quick.picked .qbox{display:block;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px 4px;box-shadow:var(--sombra,0 4px 18px rgba(20,32,58,.07))}.quick.picked .qhead{display:flex}.quick.picked .apr{display:flex;border-top:1px solid var(--line2);padding:7px 0}.quick.picked .apl{display:block}.quick.picked .qdet{display:block;margin:12px 0}.quick.picked .qdesc{display:none}.quick.picked.det .qdesc{display:block;margin:12px 0}.quick.picked.det .qdet{display:none}.quick.picked .qya{margin:0 0 12px}
+  .quick:not(.picked) .qmas:not(.on){display:none}
+  .qsave{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--surface);border-top:1px solid var(--line);padding:9px 16px 13px;margin:0 !important}.qsave .btn.primary{width:100%;border-radius:13px;font-size:17px;padding:14px}.qsave .linkbtn{display:none}
+  body.kbd .qsave{bottom:var(--kb);padding-bottom:9px;z-index:55}
   main#view:has(.qsave){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   body:has(.qsave) #toasts,body:has(.qsave) #pwa-update{bottom:calc(146px + env(safe-area-inset-bottom,0px)) !important}body.kbd:has(.qsave) #toasts{bottom:calc(var(--kb) + 82px) !important}
-  .quick input,.quick select{scroll-margin-bottom:100px}
-  .qrecent:has(p.muted){display:none}.qrecent{margin-top:16px}
+  .apf input,.apf select{scroll-margin-bottom:100px}.split:has(.quick.picked,.quick.grp)>.qrecent{display:none}
+  .qrecent{margin-top:16px}
 }
-@media (max-width:380px){.top .monthbox select{font-size:15px}.top .monthbox .iconbtn{padding:6px 5px}body[data-route=registro] #toplink{font-size:13px;margin-right:0}header.top{padding-left:6px;padding-right:8px}.quick .chipbtn{padding:8px 11px}.quick .qfreq .chipbtn{padding:7px 8px;font-size:13px}}
+@media (max-width:380px){.top .monthbox select{font-size:15px}.top .monthbox .iconbtn{padding:6px 5px}body[data-route=registro] #toplink{font-size:13px;margin-right:0}header.top{padding-left:6px;padding-right:8px}.quick .qfreq .chipbtn{padding:7px 8px;font-size:13px}.apseg button{padding:0 9px}}
+/* ===== Apuntar (29/12/2026): gasto, ingreso, mover y valor, con la misma forma; las ventanas de apuntar también la usan ===== */
+.apseg{display:inline-flex;max-width:100%;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:13px;padding:3px}
+.apseg button{font:inherit;font-size:15px;font-weight:600;line-height:1.1;border:0;background:none;color:var(--ink);padding:0 11px;min-height:40px;border-radius:10px;cursor:pointer;white-space:nowrap}.apseg button:hover{color:var(--primary)}.apseg button.on{background:var(--primary);color:#fff}
+.apseg input[type=date]{border:0;background-color:transparent;width:auto;min-width:0;min-height:40px;height:40px;padding:0 8px;border-radius:10px}
+.apseg input[type=date].short{width:44px !important;flex:none;padding:0;color:transparent;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%2314203A' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E") center no-repeat}
+.apseg input[type=date].short::-webkit-datetime-edit{opacity:0;width:0;padding:0}.apseg input[type=date].short::-webkit-calendar-picker-indicator{opacity:0;width:44px;height:38px;margin:0;padding:0}
+.apf{display:flex;flex-direction:column;gap:14px}.apf>*{margin:0}.apf [hidden],.apm [hidden]{display:none !important}.apf .field{margin:0}.apl{font-size:15px;color:var(--ink2);font-weight:400}.apf .hint:empty,.apm .hint:empty,#movhint:empty,#qleft:empty{display:none}
+.apr{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-height:50px}.apc{border:1px solid var(--line);border-radius:16px;padding:4px 14px;background:var(--surface)}.apc>.apr{padding:7px 0;border-bottom:1px solid var(--line2)}.apc>.apr:last-child,.apc>.apr:not(:has(~.apr:not([hidden]))){border-bottom:0}.apc .apr select{width:auto;max-width:72%;flex:0 1 auto;text-overflow:ellipsis}
+.apt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.apt button{font:inherit;font-size:15px;font-weight:600;line-height:1.2;text-align:left;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);padding:8px 13px;min-height:50px;cursor:pointer;overflow-wrap:anywhere}.apt button:hover{border-color:var(--primary)}.apt button.on{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);color:var(--primary)}
+.apf .bigamount input,.apm .bigamount input{font-variant-numeric:tabular-nums}.apm{display:flex;flex-direction:column;gap:14px;margin-bottom:12px}.apm .bigamount>div,.apf .bigamount>div{border-radius:14px}.apm .bigamount>div{justify-content:center}.apm .bigamount input{text-align:center;width:auto;max-width:75%;field-sizing:content;min-width:4.4ch}.apm .field{margin:0}.apm .hint{margin:0}
+.aptabs{display:flex;background:#E1E9F5;border-radius:13px;padding:3px;margin-bottom:12px}.aptabs button{flex:1 1 auto;font:inherit;font-size:15px;font-weight:600;color:var(--ink2);border:0;background:none;border-radius:11px;min-height:42px;padding:0 8px;cursor:pointer;white-space:nowrap}.aptabs button.on{background:#fff;color:var(--primary);box-shadow:0 1px 4px rgba(20,32,58,.12)}
+.apult{display:flex;align-items:center;gap:6px 14px;background:#E3F5EF;border-radius:14px;padding:9px 14px;margin-bottom:12px}.apult .l{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}.apult .l small{display:block;font-size:13px;color:var(--ink2)}.apult .linkbtn{flex:none;min-height:44px}
+.qhead{align-items:center;gap:12px}.qhead .cti{flex:none}.qhead .cti svg{width:22px;height:22px}.qhead .l{flex:1;min-width:0}.qhead .l b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.qhead .l span{display:block;color:var(--ink2);font-size:15px}.qhead .linkbtn{flex:none}
+.quick .qfreq .chips{display:grid;gap:8px;align-items:stretch}.quick .qfreq .chipbtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;min-height:54px;padding:7px 11px;border-radius:13px;font-size:15px;line-height:1.15;text-align:left}.quick .qfreq .chipbtn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}.quick .qfreq .chipbtn b{color:var(--primary);font-size:15px}
+.quick .catbtn{flex-direction:column;justify-content:center;gap:3px;text-align:center;font-size:13px;padding:8px 4px 7px;border-radius:13px;min-height:66px;overflow-wrap:anywhere}.quick .catbtn svg{color:var(--c)}
+.quick #subbox{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--surface)}.quick #subbox .apt{margin-top:12px}.quick.grp .qgrp{display:none}.quick .qinfo{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;font-size:15px;color:var(--ink2);min-height:24px}.qinfo .linkbtn{margin-left:auto;flex:none}.quick .suggest{margin:0}.quick .more{margin:0}.quick .more:not([open]),.quick .more>summary{display:none}
+.qsave{display:flex;align-items:center;justify-content:flex-end;gap:16px}.qsave.off .btn.primary{opacity:.5}
+@media (min-width:701px){
+  .quick .qfreq .chips,.quick .catgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.apf .bigamount input{text-align:center;padding:0 6px}.qpanel .apf.quick{display:grid;grid-template-columns:minmax(200px,1fr) auto auto;gap:15px 14px}.quick>*,.quick .qbox>*{grid-column:1/-1}.quick .qbox{display:contents}.quick .bigamount{grid-column:1;order:1}
+  .quick .qday,.quick .qwho{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:5px}.quick .qday{grid-column:2;order:2}.quick .qwho{grid-column:3;order:3}.quick .qday .apl,.quick .qwho .apl{font-size:13px;font-weight:600}.quick .qday .apseg,.quick .qwho .apseg{min-height:72px;padding:3px 6px}
+  .quick .qfreq{order:4}.quick .qpend{order:5}.quick .qdesc{order:6}.quick #qsuggest,.quick .qya{order:7}.quick .qhead{order:8;display:none;border:1px solid var(--line);border-radius:16px;padding:11px 14px}.quick.picked .qhead{display:flex}.quick .qdet{display:none}.quick.picked .qgrp,.quick:not(.grp) #subbox{display:none}.quick .qgrp,.quick #subbox,.quick #debtbox{order:9}.quick #movhint{order:10}.quick .qrep{order:11;justify-content:flex-start}.quick .more{order:12}.quick .qinfo{order:13;grid-column:1;justify-content:flex-start;flex-wrap:wrap}.quick .qinfo .linkbtn{margin:0}.quick .qsave{order:14;grid-column:2/-1}
+}
+@media (min-width:701px) and (max-width:1250px){.quick .qfreq .chips,.quick .catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.qpanel .apf.quick{grid-template-columns:auto minmax(0,1fr)}.quick .bigamount{grid-column:1/-1}.quick .qday{grid-column:1}.quick .qwho{grid-column:2}.quick .qday .apseg,.quick .qwho .apseg{min-height:0}}
+@media (max-width:350px){.aptabs button{font-size:13px;padding:0 4px}.apseg button{font-size:13px;padding:0 8px}}
 /* ===== Presupuesto, Historial, Pagos futuros y Entre nosotros (24/12/2026, segunda tanda) ===== */
 .ocre{color:var(--ink)}small.ocre:not(:empty)::before,b.ocre:not(:empty)::before,span.ocre:not(:empty)::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ambar);margin-right:6px;vertical-align:1px}.hero .ocre::before,.herov .ocre::before{display:none}.pbar i.over,.srow .mini i.over,.track .fill.de-mas{background:var(--ambar)}
 .budbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.budbar .sp{flex:1}.budbar .muted{font-size:15px}
@@ -3754,7 +3769,7 @@ const Sync = {
   },
   editing() {   // hay una ventana abierta, se está escribiendo o hay un formulario a medias
     const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) return true; if (document.querySelector('#modal-root .modal:not(.ficha)')) return true;
-    return [...document.querySelectorAll('#view form')].some(f => ['amount', 'desc', 'notes', 'subId'].some(n => { const e = f.elements[n]; return !!(e && typeof e.value === 'string' && e.value.trim()); })) || [...document.querySelectorAll('#bgrid input:not([type=date]):not([type=checkbox])')].some(e => e.value.trim());
+    return [...document.querySelectorAll('#view form')].some(f => ['amount', 'desc', 'notes', 'subId'].some(n => { const e = f.elements[n]; return !!(e && typeof e.value === 'string' && e.value.trim()); }) || ['v', 'net'].some(n => { const e = f.elements[n]; return !!e && e.value !== e.defaultValue; })) || [...document.querySelectorAll('#bgrid input:not([type=date]):not([type=checkbox])')].some(e => e.value.trim());
   },
   refresh() {   // no molestar si se está escribiendo
     if (this.editing()) { this.pendingRender = true; return; } if (App.state && App.ym) App.render();
@@ -3837,7 +3852,7 @@ A['more-go'] = el => { App.closeModal(); App.go(el.dataset.r); };
 A['ph-info'] = el => { const h = el.closest('.pagehead'); if (h) h.classList.toggle('open'); };
 A['flt-toggle'] = () => { App.fltOpen = !App.fltOpen; App.render(); };
 /* ===== versión de la app y app instalable (PWA) ===== */
-const FF_APP_VERSION = '2026.12.29.4';
+const FF_APP_VERSION = '2026.12.29.5';
 const PWA = { reg: null, waiting: null, installed: () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } } };
 PWA.init = function () {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost') || window.FF_SYNC_MOCK) return;
@@ -4060,16 +4075,27 @@ function mxCarteraHTML(st) {
   return st.accounts.filter(a => a.type === 'inversion' && !a.fund && nw.pools[a.id]).map(a => { const P = nw.pools[a.id], u = MX.ult(st, a.id, today), hoy = u && u.date === today;
     return '<section class="panel mxc"><button type="button" class="l" ' + fAct('cuenta', { id: a.id }) + '><div class="k">' + esc(a.name) + '</div><div class="v num">' + eur(P.value, 0) + (Math.abs(P.gain) >= 0.5 ? ' <small class="' + H.tone(P.gain) + '">' + MX.sg(P.gain) + '</small>' : '') + '</div><div class="d">' + (hoy ? 'apuntado hoy' : u ? 'apuntado el ' + MX.dia(u.date) : 'sin valor apuntado') + '</div></button><button type="button" class="btn' + (hoy ? '' : ' primary') + '" data-act="val-hoy" data-id="' + a.id + '">' + (hoy ? 'Cambiar valor' : 'Apuntar valor') + '</button></section>'; }).join('');
 }
+const valCampos = a => { const today = U.today(), h = App.state.valuations.find(v => v.accountId === a.id && v.date === today); return '<input type="hidden" name="acc" value="' + a.id + '">' + AP.imp('v', h ? String(h.value).replace('.', ',') : '', 'data-inp="val-hoy-upd"', 'Valor de ' + esc(a.name)) + '<div class="apc">' + AP.fila('Día', AP.dia('d', today, 'val-hoy-upd', 'max="' + today + '"')) + '</div><p class="hint" data-w="valdif"></p>'; };
+function valGuardar(E, listo) {
+  const st = App.state, today = U.today(), v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0 || !U.isDate(E.d.value) || E.d.value > today) { App.toast('Revisa el valor y la fecha.', 'bad'); return; } if (FF.isClosed(st, E.d.value.slice(0, 7))) { App.toast('Ese mes ya está terminado.', 'warn'); return; }
+  const acc = E.acc.value, d = E.d.value; listo(); let vv; App.mutate(() => { vv = App.saveVal(st, acc, d, v); }, null); App.guardado('Valor guardado.', [], [vv]);
+}
 A['val-hoy'] = el => {
-  const st = App.state; const a = FF.account(st, el.dataset.id); const today = U.today(); const h = st.valuations.find(v => v.accountId === a.id && v.date === today);
-  App.modal({ title: '¿Cuánto vale hoy?', body: '<div class="mxval"><input type="hidden" name="acc" value="' + a.id + '"><label class="field"><span>Valor de ' + esc(a.name) + ' (€)</span><input name="v" inputmode="decimal" autocomplete="off" value="' + (h ? String(h.value).replace('.', ',') : '') + '" placeholder="0,00" data-inp="val-hoy-upd" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + today + '" max="' + today + '" data-chg="val-hoy-upd"></label><p class="hint" data-w="valdif"></p></div>',
-    actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
-    onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0 || !U.isDate(E.d.value) || E.d.value > today) { App.toast('Revisa el valor y la fecha.', 'bad'); return; } if (FF.isClosed(st, E.d.value.slice(0, 7))) { App.toast('Ese mes ya está terminado.', 'warn'); return; }
-      App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, a.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
+  const a = FF.account(App.state, el.dataset.id);
+  App.modal({ title: a.name + ': ¿cuánto vale?', body: '<div class="apm">' + valCampos(a) + '</div>', actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }], onSubmit: E => valGuardar(E, () => App.closeModal()) });
   A['val-hoy-upd']($('#modal-root form input[name=v]'));
 };
+/* la pestaña «Valor» de Apuntar: la cartera y los intereses, con las mismas casillas que sus ventanas. Solo para quien lleva las cuentas */
+const valorCuentas = () => Role.user() ? [] : App.state.accounts.filter(a => a.active !== false && ['inversion', 'remunerada'].includes(a.type)).sort((a, b) => (a.fund ? 1 : 0) - (b.fund ? 1 : 0) || (a.type === 'inversion' ? 0 : 1) - (b.type === 'inversion' ? 0 : 1));
+function valorFormHTML() {
+  const L = valorCuentas(), a = L.find(x => x.id === App.valSel) || L[0];
+  return '<form data-form="valor" class="movform apf" novalidate autocomplete="off">' + (a.type === 'remunerada' ? intCampos(a) : valCampos(a)).replace('</label>', '</label><div class="field"><span>¿De qué cuenta?</span><div class="apt">' + L.map(x => '<button type="button" data-act="valor-acc" data-id="' + x.id + '"' + AP.on(x === a) + '>' + (x.type === 'remunerada' ? 'Intereses: ' : 'Valor: ') + esc(x.name) + '</button>').join('') + '</div></div>') + AP.guardar('valor-save') + '</form>';
+}
+A['valor-acc'] = el => { App.valSel = el.dataset.id; App.render(); };
+function valorUpdate(f) { const a = FF.account(App.state, f.elements.acc.value); if (a.type === 'remunerada') intUpdate(f, a); else A['val-hoy-upd'](f.elements.v); }
+A['valor-save'] = el => { const E = el.closest('form').elements; (E.net ? intGuardar : valGuardar)(E, () => { }); };
 A['val-hoy-upd'] = el => {   // cuánto ha cambiado desde el último valor, sin contar como ganado lo que se ha puesto entre medias
-  const f = el.closest('form'), w = f.querySelector('[data-w=valdif]'), st = App.state, id = f.elements.acc.value, d = f.elements.d.value; if (!U.isDate(d)) { w.textContent = ''; return; }
+  const f = el.closest('form'), w = f.querySelector('[data-w=valdif]'), st = App.state, id = f.elements.acc.value, d = f.elements.d.value; AP.boton(f, U.parseAmount(f.elements.v.value)); if (!U.isDate(d)) { w.textContent = ''; return; }
   const u = MX.ult(st, id, new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10)); if (!u) { w.textContent = 'Es el primer valor que apuntamos.'; return; }
   const v = U.parseAmount(f.elements.v.value), put = x => (FF.computePools(st, x)[id] || {}).contribTotal || 0; let s = 'La última vez, el ' + MX.dia(u.date) + ': <b>' + eur(u.value) + '</b>.';
   if (f.elements.v.value.trim() && !isNaN(v)) { const ap = U.round2(put(d) - put(u.date)), g = U.round2(v - u.value - ap);
@@ -4115,6 +4141,7 @@ App.__render = function () {
   const st = App.state; if (!st || !App.ym) return;
   try {
     if (!App.CON_MES.includes(App.route) && App.ym !== App.defaultMonth()) { App.ym = App.defaultMonth(); App.guardaMes(); }
+    if (App.route !== 'registro') App.ult = null;
     if (App._pant !== App.route) { App._pant = App.route; document.body.classList.add('entra'); clearTimeout(App._pantT); App._pantT = setTimeout(() => document.body.classList.remove('entra'), 900); }
     App.renderNav(); document.body.dataset.route = App.route; document.body.classList.toggle('m2', M2.includes(App.route)); document.body.classList.toggle('conmes', App.CON_MES.includes(App.route)); $('#scrtitle').textContent = App.titulo();
     const sel = $('#monthsel'); const opts = App.monthOptions();
@@ -4164,10 +4191,10 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && $('#modal-root').classList.contains('open')) App.closeModal();
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const f = ev.target.closest('form[data-form="mov"]'); if (f) { ev.preventDefault(); f.dataset.again = '1'; f.requestSubmit(); } return; }
   // en «Apuntar», Intro guarda y deja el formulario listo para el siguiente; si aún falta qué es, salta al concepto
-  if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('form.quick input[name=amount], form.quick input[name=desc]')) {
+  if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('form.quick input[name=amount], form.quick input[name=desc], form.quick .qdet input')) {
     const f = ev.target.closest('form.quick'); ev.preventDefault(); if (App._qd) { clearTimeout(App._qd); App._qd = null; quickDesc(f); }
-    if (ev.target.name === 'amount' && !f.elements.subId.value) { f.elements.desc.focus(); return; }
-    if (ev.target.name === 'desc' && !f.elements.amount.value.trim()) { f.elements.amount.focus(); return; }
+    if (ev.target.name === 'amount' && !f.elements.subId.value) { if (f.classList.contains('grp') && isMob()) ev.target.blur(); else f.elements.desc.focus(); return; }
+    if (ev.target.name !== 'amount' && !f.elements.amount.value.trim()) { f.elements.amount.focus(); return; }
     f.dataset.again = '1'; f.requestSubmit();
   }
 });
@@ -4500,11 +4527,13 @@ function saveMovementFromForm(f, again) {
     }
     { const ch = FF.refreshAutoSavings(st); if (ch.length) App.toast('Ahorro ajustado solo a lo que cabe: ' + ch.map(c => U.monthName(c.ym).replace(/ de \d{4}$/, '') + ' ' + U.eur(c.prev, 0) + ' → ' + U.eur(c.now, 0)).join(', ') + '.'); }
     const M = App._mut = { before, after: JSON.stringify(st) }; App.save();
+    if (id && App.ult && App.ult.ids.includes(id)) App.ult.undo = null;   // ya cambiado: «Deshacer» devolvería lo de antes del cambio
     if (f.closest('#modal-root')) { App.closeModal(); if (!id) { App.recent.unshift(saved.id); App.recent = App.recent.slice(0, 12); } App.toast(id ? 'Cambios guardados.' : label + ' guardado: ' + U.eur(saved.amount)); App.render(); return; }
     if (id) { App.toast('Cambios guardados.'); App.render(); return; }
+    if (f.classList.contains('quick') && App.route === 'registro') App.ult = { ids: [saved.id], vals: [], cov, undo: () => App.revert(M) };
     App.recent.unshift(saved.id); App.recent = App.recent.slice(0, 12);
-    App.toast(label + ' guardado: ' + U.eur(saved.amount) + (saved.desc ? ' · ' + saved.desc : '') + cov, 'ok', { undo: () => App.revert(M) });
-    if (again && f.classList.contains('quick')) { App.quickKeep = { date: mv.date, personId: mv.personId }; App.render(); const q = $('form.quick [name=amount]'); if (q) q.focus(); }
+    if (!(App.ult && App.ult.ids[0] === saved.id)) App.toast(label + ' guardado: ' + U.eur(saved.amount) + (saved.desc ? ' · ' + saved.desc : '') + cov, 'ok', { undo: () => App.revert(M) });
+    if (again && f.classList.contains('quick')) { App.quickKeep = { date: mv.date, personId: mv.personId }; App.render(); window.scrollTo(0, 0); const q = $('form.quick [name=amount]'); if (q) q.focus({ preventScroll: true }); }
     else if (again) { const keep = { type: mv.type, date: mv.date, personId: mv.personId, accountId: mv.accountId }; App.render(); const nf = $('form[data-form=mov]'); if (nf) { Object.keys(keep).forEach(k => { if (nf.elements[k] && keep[k] != null) { if (k === 'type') { const r = nf.querySelector('input[name=type][value=' + keep.type + ']'); if (r) { r.checked = true; } else { nf.elements.type2.value = keep.type; } } else nf.elements[k].value = keep[k]; } }); movFormApply(nf); nf.elements.amount.focus(); } }
     else App.render();
   };
@@ -4692,18 +4721,45 @@ function catIcon(c, size, cls) {
   return '<svg class="' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (hit ? hit[1] : '<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.200"/>') + '</svg>';
 }
 /* en el móvil, al elegir con un toque, grupos y atajos se recogen en una tarjeta; solo cambia lo que se ve: los datos siguen en el formulario */
+/* piezas con las que se hacen todas las formas de apuntar */
+const AP = {
+  imp: (name, val, mas, label) => '<label class="bigamount"><span>' + (label || '¿Cuánto?') + '</span><div><input name="' + name + '" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" value="' + esc(val == null ? '' : val) + '" autofocus aria-label="' + (label || 'Importe') + ' en euros" ' + (mas || '') + '><b>€</b></div></label>',
+  dia: (name, val, chg, mas) => '<span class="apseg dia">' + [['0', 'Hoy'], ['-1', 'Ayer']].map(x => '<button type="button" data-act="ap-dia" data-d="' + x[0] + '"' + AP.on(val === todayShift(Number(x[0]))) + '>' + x[1] + '</button>').join('') + '<input type="date" name="' + name + '" value="' + esc(val) + '" aria-label="Otro día"' + (AP.corto(val) ? ' class="short"' : '') + (chg ? ' data-chg="' + chg + '"' : '') + ' ' + (mas || '') + '></span>',
+  corto: d => d === U.today() || d === todayShift(-1),
+  on: c => (c ? ' class="on"' : '') + ' aria-pressed="' + !!c + '"',
+  /* botones para elegir uno; el valor queda en una casilla oculta con el nombre de siempre */
+  elige: (name, L, val, chg, cls) => '<span class="' + (cls || 'apseg') + '" role="group"><input type="hidden" name="' + name + '" value="' + esc(val) + '"' + (chg ? ' data-chg="' + chg + '"' : '') + '>' + L.map(x => '<button type="button" data-act="ap-elige" data-v="' + esc(x[0]) + '"' + AP.on(x[0] === val) + '>' + esc(x[1]) + '</button>').join('') + '</span>',
+  fila: (t, h, mas) => '<div class="apr" ' + (mas || '') + '><span class="apl">' + t + '</span>' + h + '</div>',
+  sel: (name, opts, chg, label) => '<select name="' + name + '"' + (chg ? ' data-chg="' + chg + '"' : '') + ' aria-label="' + label + '">' + opts + '</select>',
+  guardar: act => '<div class="row end qsave off"><button type="button" class="btn primary big" data-act="' + act + '">Guardar<span class="qamt"></span></button></div>',
+  boton: (f, v) => { const b = f.querySelector('.qsave'); if (!b) return; const ok = !isNaN(v) && v > 0; b.classList.toggle('off', !ok); b.querySelector('.qamt').textContent = ok ? ' ' + U.eur(v, 2) : ''; }
+};
+const marca = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+A['ap-dia'] = el => { const i = el.parentNode.querySelector('input[type=date]'); i.value = todayShift(Number(el.dataset.d)); i.dispatchEvent(new Event('change', { bubbles: true })); };
+A['ap-elige'] = el => { const g = el.parentNode, i = g.querySelector('input[type=hidden]'); i.value = el.dataset.v; g.querySelectorAll('button').forEach(b => marca(b, b === el)); i.dispatchEvent(new Event('change', { bubbles: true })); };
+document.addEventListener('change', ev => { const i = ev.target; if (!i.matches || !i.matches('.apseg.dia input[type=date]')) return; i.classList.toggle('short', AP.corto(i.value)); i.parentNode.querySelectorAll('[data-act=ap-dia]').forEach(b => marca(b, i.value === todayShift(Number(b.dataset.d)))); });
+const catCuadro = c => '<span class="cti" style="background:' + (vivo((c || {}).color) || '#5B6B86') + ';color:#fff">' + catIcon(c, 22) + '</span>';
+/* qué se ve en cada momento: elegir, los tipos del grupo tocado, o la tarjeta con lo elegido. Solo cambia lo que se ve: los datos siguen en el formulario */
 function quickCard(f, info) {
-  const card = f.querySelector('.qcard'); if (!card) return; const st = App.state, E = f.elements; const s = FF.sub(st, E.subId.value); const amt = U.parseAmount(E.amount.value);
-  const on = f.dataset.pick === '1' && !!s && !!E.personId.value; f.classList.toggle('picked', on); f.classList.toggle('det', f.dataset.det === '1'); card.hidden = !on;
-  if (on) { const c = FF.cat(st, s.catId) || {}; card.style.setProperty('--c', vivo(c.color) || ''); const d = f.dataset.det === '1' ? FF.estab(E.desc.value) || '' : E.desc.value.trim();
-    card.innerHTML = catIcon(c, 34) + '<div class="qct"><b>' + esc(d || s.name) + '</b><span>' + (d ? esc(s.name) + ' · ' : '') + 'paga ' + esc(FF.memberName(st, E.personId.value)) + '</span>' + (f.dataset.det === '1' ? '' : '<button type="button" class="linkbtn" data-act="q-det">Añadir detalle</button>') + '</div><button type="button" class="linkbtn" data-act="q-change">Cambiar</button>'; }
-  E.date.classList.toggle('short', [U.today(), todayShift(-1)].includes(E.date.value));
+  const st = App.state, E = f.elements, s = FF.sub(st, E.subId.value), amt = U.parseAmount(E.amount.value), c = FF.cat(st, s ? s.catId : f.dataset.cat) || null, toco = f.dataset.pick === '1';
+  const on = !!s && (toco || !isMob()), grp = !s && !!c && toco; f.classList.toggle('picked', on); f.classList.toggle('grp', grp); f.classList.toggle('det', f.dataset.det === '1');
+  if (on) { const d = isMob() ? FF.estab(E.desc.value) : ''; f.querySelector('.qhead').innerHTML = catCuadro(c) + '<div class="l"><b>' + esc(d || s.name) + '</b><span>' + esc(d ? s.name : (c || {}).name || '') + '</span></div><button type="button" class="linkbtn" data-act="q-change">Cambiar</button>'; }
+  if (grp) f.querySelector('#subhead').innerHTML = catCuadro(c) + '<div class="l"><b>' + esc(c.name) + '</b></div><button type="button" class="linkbtn" data-act="q-change">Otro grupo</button>';
+  const t = f.querySelector('.qdet input'); if (document.activeElement !== t) t.value = (E.desc.value.match(/^.*?\s+[-–]\s+(.*)$/) || [])[1] || '';
+  E.date.classList.toggle('short', AP.corto(E.date.value));
+  const rep = f.querySelector('.qrep'); rep.hidden = !s || !!E.debtId.value || payers().length < 2; if (E.debtId.value) E.compensado.checked = false;
+  rep.querySelectorAll('button').forEach(b => { marca(b, (b.dataset.v === '1') === E.compensado.checked); if (b.dataset.v === '1') b.textContent = 'Solo de ' + (E.personId.value ? FF.memberName(st, E.personId.value) : 'quien paga'); });
   const ok = !isNaN(amt) && amt > 0; f.querySelector('.qamt').textContent = ok ? ' ' + U.eur(amt, 2) : ''; f.querySelector('.qsave').classList.toggle('off', !(ok && s && E.personId.value));
-  const q = f.querySelector('#qleft'); if (q) q.textContent = info || '';
+  f.querySelector('#qleft').textContent = info || '';
 }
-A['q-change'] = el => { const f = el.closest('form'); f.dataset.pick = ''; f.dataset.det = ''; quickApply(f); };
-A['q-det'] = el => { const f = el.closest('form'); const d = f.elements.desc; f.dataset.det = '1'; if (d.value.trim() && !/ - /.test(d.value)) d.value = d.value.trim() + ' - '; quickApply(f); d.focus(); try { d.setSelectionRange(d.value.length, d.value.length); } catch (e) { } };
-A['q-more'] = el => { const m = el.closest('form').querySelector('details.more'); m.open = !m.open; };
+A['q-change'] = el => { const f = el.closest('form'); f.dataset.pick = ''; f.dataset.det = ''; f.dataset.autoSub = ''; f.dataset.cover = ''; f.elements.planned.value = 'previsto'; clearCat(f); };
+A['q-rep'] = el => { const f = el.closest('form'); f.elements.compensado.checked = el.dataset.v === '1'; quickApply(f); };
+/* el detalle va detrás del establecimiento: «establecimiento - detalle» */
+A['q-detin'] = el => { const d = el.closest('form').elements.desc, v = el.value.trim(); d.value = FF.estab(d.value) + (v ? ' - ' + v : ''); };
+A['q-more'] = el => { const f = el.closest('form'), m = f.querySelector('details.more'); m.open = !m.open; el.classList.toggle('on', m.open); el.textContent = m.open ? 'Menos opciones' : 'Más opciones'; };
+/* al elegir con un toque: la tarjeta a la vista y, si falta el importe, a escribirlo */
+function quickElegido(f) { f.dataset.pick = '1'; f.dataset.det = f.elements.desc.value.trim() ? '' : '1'; }
+function quickArriba(f) { if (!isMob()) return; window.scrollTo(0, 0); const a = f.elements.amount; if (f.elements.subId.value && !a.value.trim()) a.focus({ preventScroll: true }); }
 /* el botón «Guardar» se queda justo encima del teclado del móvil */
 (() => { const vv = window.visualViewport; if (!vv) return; const upd = () => { const kb = Math.round(window.innerHeight - vv.height - vv.offsetTop); const on = vv.scale < 1.05 && window.innerHeight - vv.height > 120; document.body.classList.toggle('kbd', on); document.body.style.setProperty('--kb', Math.max(0, kb) + 'px'); }; vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd); })();
 function quickFormHTML() {
@@ -4714,25 +4770,29 @@ function quickFormHTML() {
   const cats = st.categories.filter(c => st.subs.some(s => s.catId === c.id && s.active && (!s.debt || FF.debtOfSub(st, s))));
   const descs = [...new Set(st.movements.slice(-500).map(x => x.desc).filter(Boolean))].slice(-200);
   const h = st.accounts.find(FF.isHucha);
-  return '<form data-form="mov" class="movform quick" novalidate autocomplete="off">' +
+  return '<form data-form="mov" class="movform quick apf" novalidate autocomplete="off">' +
     '<input type="hidden" name="type" value="gasto"><input type="hidden" name="subId" value=""><input type="hidden" name="personId" value="' + esc(keep.personId || '') + '"><input type="hidden" name="upcomingId" value=""><input type="hidden" name="debtId" value="">' +
+    AP.imp('amount', '', 'data-inp="q-amount"') +
+    (freq.length ? '<div class="field qfreq"><span>Lo que más apuntamos</span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '"><span>' + esc(f.desc) + '</span>' + (mob && f.amount ? '<b>' + U.eur(f.amount, f.amount % 1 ? 2 : 0) + '</b>' : '') + '</button>').join('') + '</div></div>' : '') +
     (pendUp.length ? '<div class="field qpend"><span>Gastos previstos por apuntar</span><div class="chips">' + pendUp.map(u => '<button type="button" class="chipbtn freq" data-act="q-upcoming" data-id="' + u.id + '">' + esc(u.desc) + '<em>~' + U.eur(u.amount, 0) + ' · ' + esc(U.dateEs(u.date).slice(0, 5)) + '</em></button>').join('') + '</div></div>' : '') +
-    '<div class="qtop"><label class="bigamount"><span>¿Cuánto?</span><div><input name="amount" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autofocus aria-label="Importe en euros" data-inp="q-amount"><b>€</b></div></label>' +
-    '<div class="field"><span>¿Cuándo?</span><div class="chips"><button type="button" class="chipbtn ' + (date === U.today() ? 'on' : '') + '" data-act="q-date" data-d="0">Hoy</button><button type="button" class="chipbtn ' + (date === todayShift(-1) ? 'on' : '') + '" data-act="q-date" data-d="-1">Ayer</button><input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Fecha" style="width:auto"><button type="button" class="linkbtn qm" data-act="q-more">Más opciones</button></div></div></div><div class="qcard qm" hidden></div>' +
-    (freq.length ? '<div class="field qfreq"><span>Lo que más apuntamos <small>(un toque lo rellena)</small></span><div class="chips">' + freq.map((f, i) => '<button type="button" class="chipbtn freq" data-act="q-freq" data-i="' + i + '" title="' + esc((FF.sub(st, f.subId) || {}).name || '') + '"><span>' + esc(f.desc) + '</span>' + (mob && f.amount ? '<b>' + U.eur(f.amount, f.amount % 1 ? 2 : 0) + '</b>' : '') + '</button>').join('') + '</div></div>' : '') +
-    '<label class="field qdesc"><span>¿En qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="Lidl, gasolina, farmacia…" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist><div id="qsuggest" class="suggest" hidden></div><div id="qya" class="qya" role="status" hidden></div>' +
-    '<div class="field qgrp"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + vivo(c.color) + '" data-act="q-cat" data-cat="' + c.id + '"><i></i>' + catIcon(c, 29, 'qm') + esc(c.name) + '</button>').join('') + '</div></div>' +
-    '<div class="field" id="subbox" hidden><span>Tipo de gasto</span><div class="chips" id="subchips"></div></div>' +
+    '<div class="qbox"><div class="qhead"></div>' +
+    '<label class="field qdesc"><span>¿Dónde y qué?</span><input name="desc" list="descs" enterkeyhint="done" placeholder="' + (mob ? 'Otro sitio: escribe el nombre' : 'Lidl, gasolina, farmacia…') + '" data-inp="q-desc" aria-label="Concepto"></label><datalist id="descs">' + descs.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist>' +
+    '<div class="field qdet"><input data-inp="q-detin" enterkeyhint="done" autocomplete="off" placeholder="Detalle, si hace falta" aria-label="Detalle"></div><div id="qsuggest" class="suggest" hidden></div><div id="qya" class="qya" role="status" hidden></div>' +
+    '<div class="apr qday"><span class="apl">Día</span><span class="apseg">' + [['0', 'Hoy'], ['-1', 'Ayer']].map(x => '<button type="button" data-act="q-date" data-d="' + x[0] + '"' + AP.on(date === todayShift(Number(x[0]))) + '>' + x[1] + '</button>').join('') + '<input type="date" name="date" value="' + esc(date) + '" data-chg="q-date-change" aria-label="Otro día"></span></div>' +
+    '<div class="apr qwho"><span class="apl">Paga</span><span class="apseg" id="personchips" role="group" aria-label="Quién paga">' + payers().map(p => '<button type="button" data-act="q-person" data-p="' + p.id + '"' + AP.on(keep.personId === p.id) + '>' + esc(p.name) + '</button>').join('') + '</span></div>' +
+    '<div class="apr qrep" hidden><span class="apl">Es</span><span class="apseg" role="group" aria-label="De quién es"><input type="checkbox" name="compensado" hidden><button type="button" data-act="q-rep" data-v="">A medias</button><button type="button" data-act="q-rep" data-v="1"></button></span></div></div>' +
+    '<div class="hint" id="movhint"></div>' +
+    '<div class="field qgrp"><span>Grupo</span><div class="catgrid">' + cats.map(c => '<button type="button" class="catbtn" style="--c:' + vivo(c.color) + '" data-act="q-cat" data-cat="' + c.id + '">' + catIcon(c, 27) + esc(c.name) + '</button>').join('') + '</div></div>' +
+    '<div id="subbox" hidden><div class="qhead" id="subhead" style="display:flex"></div><div class="apt" id="subchips"></div></div>' +
     '<div id="debtbox" hidden><p class="hint" id="debtinfo" style="margin:0 0 6px"></p><label class="row" id="debthp" style="gap:8px" hidden><input type="checkbox" name="fromDebtHucha"> <span id="debthptxt"></span></label></div>' +
-    '<div class="field qwho"><span>Quién paga</span><div class="chips" id="personchips">' + payers().map(p => '<button type="button" class="chipbtn person ' + (keep.personId === p.id ? 'on' : '') + '" data-act="q-person" data-p="' + p.id + '" style="--c:' + p.color + '"><i></i>' + esc(p.name) + '</button>').join('') + '</div></div>' +
+    '<div class="qinfo"><span id="qleft"></span><button type="button" class="linkbtn qmas" data-act="q-more">Más opciones</button></div>' +
     '<details class="more"><summary>Más opciones</summary><div class="fgrid" style="margin-top:10px">' +
     '<label class="field"><span>Pagado con</span><select name="accountId">' + H.options(st.accounts.filter(FF.canPay).map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]), keep.personId ? ccOf(keep.personId) : '', 'La cuenta de quien paga') + '</select></label>' +
     '<label class="field"><span>¿Estaba previsto o es un imprevisto?</span><select name="planned">' + H.options([['previsto', 'Previsto'], ['extraordinario', 'Imprevisto']], 'previsto') + '</select></label>' +
     '<label class="field" data-prov hidden><span>Pago futuro</span><select name="provisionId">' + H.options(st.provisions.map(p => [p.id, p.name]), '', 'Fondo general') + '</select></label>' +
     '<label class="field"><span>Contar en otro mes</span><input type="month" name="month" data-chg="q-date-change"></label>' +
-    '<label class="row wide" style="grid-column:1/-1"><input type="checkbox" name="compensado"> No se reparte: lo paga quien lo paga <small class="dim">(un regalo de uno, algo solo para él o ella, o algo que ya nos hemos devuelto)</small></label><label class="field wide"><span>Observaciones</span><input name="notes"></label></div><button type="button" class="linkbtn qm" data-act="q-clear">Borrar lo escrito y empezar otra vez</button></details>' +
-    '<div class="hint" id="movhint"></div><div class="hint qm" id="qleft" style="order:13"></div>' +
-    '<div class="row end qsave off" style="margin-top:12px"><button type="button" class="btn qd" data-act="q-clear">Limpiar</button><button type="submit" class="btn qd" data-again="0">Guardar</button><button type="submit" class="btn primary big" data-again="1" title="Ctrl + Intro"><span class="qd">Guardar y añadir otro</span><span class="qm">Guardar<span class="qamt"></span></span></button></div></form>';
+    '<label class="field wide"><span>Observaciones</span><input name="notes"></label></div><button type="button" class="linkbtn qm" data-act="q-clear">Borrar lo escrito y empezar otra vez</button></details>' +
+    '<div class="row end qsave off"><button type="button" class="linkbtn" data-act="q-clear">Limpiar</button><button type="submit" class="btn primary big" data-again="1" title="Intro">Guardar<span class="qamt"></span></button></div></form>';
 }
 function quickApply(f) {
   const st = App.state; let info = ''; const date = f.elements.date.value; const mo = f.elements.month.value; const msgs = [];
@@ -4752,6 +4812,7 @@ function quickApply(f) {
       if (f.dataset.cover === '1') msgs.push('<span class="hint">' + (!f.elements.personId.value ? 'Elige quién paga: la hucha se lo compensará.' : (cvr && cvr.max >= 0.01 ? 'Lo paga ' + esc(FF.memberName(st, f.elements.personId.value)) + ' y, al guardar, la hucha cubre <b>' + eur(cvr.max, 2) + '</b>' + (cvr.want < amt - 0.005 ? ' (lo que pasa del presupuesto)' : '') + (cvr.max < cvr.want - 0.005 ? '. No llega a los ' + eur(cvr.want, 2) : '') + '. Se compensa a fin de mes, sin mover dinero ahora.' : 'La hucha no tiene dinero libre para cubrirlo: se guardará como un gasto normal.')) + ' <button type="button" class="linkbtn" data-act="q-hucha">Mejor no: con el dinero del mes</button></span>');
       else if (row && amt > left + 0.005 && hAcc) msgs.push('<span class="hint warn">Este gasto supera lo que queda del presupuesto de «' + esc(sub.name) + '» (' + eur(left, 0) + ').' + (Role.user() ? '' : ' Si es un imprevisto, lo puede cubrir la hucha, que hoy tiene ' + eur(hv, 0) + '. <button type="button" class="linkbtn" data-act="q-hucha">Que lo cubra la hucha (imprevisto)</button>') + '</span>'); }
   }
+  if (f.elements.compensado.checked && !f.elements.debtId.value) msgs.push('<span class="hint">No se reparte: lo paga ' + (f.elements.personId.value ? esc(FF.memberName(st, f.elements.personId.value)) : 'quien paga') + '. Sirve para algo solo suyo, un regalo o algo que ya nos hemos devuelto.</span>');
   f.querySelector('#movhint').innerHTML = msgs.join('<br>'); quickYa(f); quickCard(f, info);
 }
 /* aviso, sin impedir guardar: ese día ya hay un gasto en el mismo comercio (aunque lo haya apuntado la otra persona) */
@@ -4767,19 +4828,19 @@ function quickCover(f) {
 }
 function clearCat(f) {
   f.querySelectorAll('.catbtn').forEach(b => b.classList.remove('on')); const sb = f.querySelector('#subbox'); if (sb) sb.hidden = true;
-  f.querySelector('#subchips').innerHTML = ''; f.elements.subId.value = ''; if (f.elements.debtId) { f.elements.type.value = 'gasto'; f.elements.debtId.value = ''; const db = f.querySelector('#debtbox'); if (db) db.hidden = true; }
+  f.querySelector('#subchips').innerHTML = ''; f.dataset.cat = ''; f.elements.subId.value = ''; if (f.elements.debtId) { f.elements.type.value = 'gasto'; f.elements.debtId.value = ''; const db = f.querySelector('#debtbox'); if (db) db.hidden = true; }
   quickApply(f);
 }
 function selectCat(f, catId, subId) {
-  const st = App.state; f.querySelectorAll('.catbtn').forEach(b => b.classList.toggle('on', b.dataset.cat === catId));
+  const st = App.state; f.dataset.cat = catId; f.querySelectorAll('.catbtn').forEach(b => b.classList.toggle('on', b.dataset.cat === catId));
   const subs = st.subs.filter(s => s.catId === catId && s.active && (!s.debt || FF.debtOfSub(st, s)));
-  f.querySelector('#subchips').innerHTML = subs.map(s => '<button type="button" class="chipbtn" data-act="q-sub" data-sub="' + s.id + '">' + esc(s.name) + '</button>').join('');
+  f.querySelector('#subchips').innerHTML = subs.map(s => '<button type="button" data-act="q-sub" data-sub="' + s.id + '">' + esc(s.name) + '</button>').join('');
   f.querySelector('#subbox').hidden = false; f.elements.subId.value = ''; if (f.elements.debtId) { f.elements.type.value = 'gasto'; f.elements.debtId.value = ''; const db = f.querySelector('#debtbox'); if (db) db.hidden = true; }
   if (subId) pickSub(f, subId); else if (subs.length === 1) pickSub(f, subs[0].id); else quickApply(f);
 }
 function pickSub(f, subId) {
   const st = App.state; const s = FF.sub(st, subId); if (!s) return;
-  if (f.elements.subId.value !== subId) f.dataset.cover = ''; f.elements.subId.value = subId; f.querySelectorAll('#subchips .chipbtn').forEach(b => b.classList.toggle('on', b.dataset.sub === subId));
+  if (f.elements.subId.value !== subId) f.dataset.cover = ''; f.elements.subId.value = subId; f.querySelectorAll('#subchips button').forEach(b => marca(b, b.dataset.sub === subId));
   const d = s.debt ? FF.debtOfSub(st, s) : null; const box = f.querySelector('#debtbox');
   f.elements.type.value = d ? 'cuota_deuda' : 'gasto'; f.elements.debtId.value = d ? d.id : '';
   if (box) { box.hidden = !d; if (d) { const last = st.movements.filter(m => m.type === 'cuota_deuda' && m.debtId === d.id).sort((a, b) => a.date < b.date ? 1 : -1)[0]; const hp = FF.debtAccount(st, d.id);
@@ -4793,20 +4854,20 @@ function pickSub(f, subId) {
 }
 function pickPerson(f, pid) {
   { const d0 = f.elements.debtId && f.elements.debtId.value ? App.state.debts.find(x => x.id === f.elements.debtId.value) : null; if (d0 && pid !== d0.ownerId) { App.toast('La deuda es de ' + FF.memberName(App.state, d0.ownerId) + ': la paga ' + FF.memberName(App.state, d0.ownerId) + '.', 'bad'); pid = d0.ownerId; } }
-  f.elements.personId.value = pid; f.querySelectorAll('#personchips .chipbtn').forEach(b => b.classList.toggle('on', b.dataset.p === pid));
+  f.elements.personId.value = pid; f.querySelectorAll('#personchips button').forEach(b => marca(b, b.dataset.p === pid));
   const s = FF.sub(App.state, f.elements.subId.value); if (!(s && s.nature === 'provisionable')) f.elements.accountId.value = ccOf(pid);
   quickApply(f);
 }
-A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; selectCat(f, el.dataset.cat); };
+A['q-cat'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; quickElegido(f); selectCat(f, el.dataset.cat); quickArriba(f); };
 A['q-amount'] = el => { const f = el.closest('form'); f.dataset.autoAmt = ''; quickApply(f); };
-A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; f.dataset.pick = '1'; pickSub(f, el.dataset.sub); };
+A['q-sub'] = el => { const f = el.closest('form'); f.dataset.autoSub = ''; quickElegido(f); pickSub(f, el.dataset.sub); quickArriba(f); };
 A['q-person'] = el => pickPerson(el.closest('form'), el.dataset.p);
-A['q-date'] = el => { const f = el.closest('form'); f.elements.date.value = todayShift(Number(el.dataset.d)); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', b === el)); quickApply(f); };
-A['q-date-change'] = el => { const f = el.closest('form'); f.querySelectorAll('[data-act=q-date]').forEach(b => b.classList.toggle('on', f.elements.date.value === todayShift(Number(b.dataset.d)))); quickApply(f); };
+A['q-date'] = el => { const f = el.closest('form'); f.elements.date.value = todayShift(Number(el.dataset.d)); f.querySelectorAll('[data-act=q-date]').forEach(b => marca(b, b === el)); quickApply(f); };
+A['q-date-change'] = el => { const f = el.closest('form'); f.querySelectorAll('[data-act=q-date]').forEach(b => marca(b, f.elements.date.value === todayShift(Number(b.dataset.d)))); quickApply(f); };
 A['q-clear'] = el => { App.quickKeep = { date: el.closest('form').elements.date.value, personId: el.closest('form').elements.personId.value }; App.render(); const q = $('form.quick [name=amount]'); if (q) q.focus(); };
 A['q-freq'] = el => {
   const f = el.closest('form'); const it = App._freq[Number(el.dataset.i)]; if (!it) return; const s = FF.sub(App.state, it.subId);
-  f.dataset.pick = '1'; const d = f.elements.desc; d.value = it.desc; if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
+  const d = f.elements.desc; d.value = it.desc; quickElegido(f); if (s) selectCat(f, s.catId, s.id); if (it.personId && !f.elements.personId.value) pickPerson(f, it.personId);
   f.dataset.autoSub = ''; const a = f.elements.amount;
   if (f.dataset.autoAmt) { a.value = ''; f.dataset.autoAmt = ''; quickApply(f); }   // el importe que puso otro botón no se arrastra
   if (isMob() && it.amount && !a.value.trim()) { a.value = it.amount.toFixed(2).replace('.', ','); f.dataset.autoAmt = '1'; quickApply(f); if (document.activeElement) document.activeElement.blur(); return; }   // importe de siempre: solo queda «Guardar»
@@ -4820,7 +4881,7 @@ function quickDesc(f) {
   if (f.dataset.autoSub && (!se || se.subId !== f.dataset.autoSub) && f.elements.subId.value === f.dataset.autoSub) { clearCat(f); f.dataset.autoSub = ''; }
   if (se && !f.elements.subId.value) {
     const s0 = FF.sub(st, se.subId); selectCat(f, s0.catId, s0.id); f.dataset.autoSub = s0.id; if (se.personId && !f.elements.personId.value) pickPerson(f, se.personId);
-    box.hidden = false; box.innerHTML = 'Como otras veces en ' + esc(se.estab) + ': <b>' + esc(s0.name) + '</b>. Si no es, toca otro grupo o tipo.'; return;
+    box.hidden = false; box.innerHTML = 'Como otras veces en ' + esc(se.estab) + ': <b>' + esc(s0.name) + '</b>. ' + (isMob() ? 'Si no es, toca otro grupo.' : 'Si no es, pulsa «Cambiar».'); return;
   }
   if (se && f.dataset.autoSub === se.subId) return;
   const sg = FF.suggestFromDesc(st, val); if (!sg) { box.hidden = true; return; }
@@ -4918,68 +4979,91 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ---------- pantalla de registro ---------- */
-function recentHTML() {
-  const st = App.state; const recent = App.recent.map(id => st.movements.find(m => m.id === id)).filter(Boolean);
-  if (!recent.length) return '<p class="muted">Aún no has apuntado nada en esta sesión. Lo que guardes aparecerá aquí.</p>';
-  return recent.map(m => { const s = FF.sub(st, m.subId); const c = s ? FF.cat(st, s.catId) : null; return '<div class="lrow slim"><i class="ldot" style="background:' + (c ? vivo(c.color) : '#9AA9AF') + '"></i><div class="lmain"><div class="ltitle">' + esc(m.desc || FF.TYPES[m.type]) + '</div><div class="lsub">' + esc(U.dateEs(m.date).slice(0, 5)) + ' · ' + (s ? esc(s.name) : esc(FF.TYPES[m.type])) + '</div>' + (m.notes ? '<div class="lnote">' + esc(m.notes) + '</div>' : '') + '</div><div class="lamt num">' + eur(m.amount) + '</div>' + (FF.isClosed(st, m.month) ? '' : '<div class="lact"><button class="iconbtn" data-act="mov-edit" data-id="' + m.id + '" aria-label="Editar" title="Editar">✎</button><button class="iconbtn" data-act="mov-del" data-id="' + m.id + '" aria-label="Eliminar" title="Eliminar">✕</button></div>') + '</div>'; }).join('');
+function recentHTML() {   // lo último que se ha apuntado, lo haya apuntado quien lo haya apuntado; al tocarlo, su detalle con «Cambiar» y «Borrar»
+  const st = App.state, L = st.movements.filter(m => m.createdAt && !m.tkDe).map((m, i) => [m, i]).sort((a, b) => a[0].createdAt < b[0].createdAt ? 1 : a[0].createdAt > b[0].createdAt ? -1 : b[1] - a[1]).slice(0, isMob() ? 5 : 8).map(x => x[0]);
+  if (!L.length) return '<p class="muted">Todavía no hemos apuntado nada.</p>';
+  return '<div class="fls">' + L.map(m => { const s = FF.sub(st, m.subId), d = m.date === U.today() ? 'Hoy' : m.date === todayShift(-1) ? 'Ayer' : fDia(m.date); return fl(esc(m.desc || FF.TYPES[m.type]), [d, esc(s ? s.name : FF.TYPES[m.type]), m.personId ? esc(FF.memberName(st, m.personId)) : ''].filter(Boolean).join(' · '), eur(m.amount, 2), fAct('mov', { id: m.id })); }).join('') + '</div>';
 }
+/* lo que se acaba de guardar, arriba de Apuntar: se cambia o se deshace ahí mismo hasta que se guarda otra cosa o se sale de la pantalla */
+App.ult = null;
+App.guardado = (texto, ids, vals, mas) => {
+  ids = ids || []; vals = vals || []; if (App.route !== 'registro' || !(ids.length + vals.length)) { App.undoToast(texto, ids, vals); return; }
+  App.ult = Object.assign({ texto, ids, vals, undo: App.deshacer(ids, vals) }, mas); App.render(); window.scrollTo(0, 0);
+};
+function ultHTML() {
+  const st = App.state, X = App.ult; if (!X) return ''; const L = X.ids.map(id => st.movements.find(m => m.id === id)).filter(Boolean), V0 = X.vals.map(v => st.valuations.find(x => x.id === v.id)).filter(Boolean); if (!L.length && !V0.length) return '';
+  const m = L[0], uno = L.length === 1 && !FF.isClosed(st, m.month);
+  return '<div class="apult" role="status"><span class="l"><small>Guardado' + esc(X.cov || '') + (L.length > 1 ? ' en ' + L.length + ' apuntes' : '') + '</small><b>' + esc(m ? m.desc || (FF.sub(st, m.subId) || {}).name || FF.TYPES[m.type] : (FF.account(st, V0[0].accountId) || {}).name || 'Valor') + '</b> · <span class="nw num">' + eur(m ? U.sum(L, x => x.amount) : V0[0].value, 2) + '</span></span>' + (uno ? '<button type="button" class="linkbtn" data-act="mov-edit" data-id="' + m.id + '">Cambiar</button>' : '') + (X.undo ? '<button type="button" class="linkbtn" data-act="ult-undo">Deshacer</button>' : '') + '</div>';
+}
+A['ult-undo'] = () => { const X = App.ult; if (!X || !X.undo) return; App.ult = null; X.undo(); };
 V.registro = () => {
   const st = App.state; const pend = FF.pendingRecurring(st, App.ym); const tab = App.regTab;
-  if (!['gasto', 'ingreso', 'mover', 'lote'].includes(App.regTab)) App.regTab = App.regTab === 'otros' ? 'ingreso' : 'gasto'; const tab2 = App.regTab;
-  const tabs = '<div class="tabs">' + [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['mover', 'Mover dinero']].map(t => '<button class="tab ' + (t[0] === 'lote' ? 'deskonly ' : '') + (tab2 === t[0] ? 'active' : '') + '" data-act="reg-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+  if (!['gasto', 'ingreso', 'mover', 'valor', 'lote'].includes(App.regTab)) App.regTab = App.regTab === 'otros' ? 'ingreso' : 'gasto'; const tab2 = App.regTab;
+  const conVal = valorCuentas().length > 0; if (App.regTab === 'valor' && !conVal) return (App.regTab = 'gasto', V.registro());
+  const tabs = '<div class="aptabs">' + [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['mover', isMob() && conVal ? 'Mover' : 'Mover dinero']].concat(conVal ? [['valor', isMob() ? 'Valor' : 'Valor e intereses']] : []).map(t => '<button type="button" data-act="reg-tab" data-t="' + t[0] + '"' + AP.on(tab2 === t[0]) + '>' + t[1] + '</button>').join('') + '</div>';
   let body;
   if (tab2 === 'lote') body = batchHTML();
-  else body = '<div class="split"><section class="panel' + (tab2 === 'gasto' ? ' qpanel' : '') + '">' + (tab2 === 'gasto' ? '<h2>Apuntar un gasto</h2><p class="sub deskonly">Importe, en qué, categoría y quién paga. <b>Intro</b> guarda y deja listo el siguiente.</p>' + quickFormHTML() : (tab2 === 'ingreso' ? '<h2>Apuntar un ingreso</h2><p class="sub">Nómina, bonus, devolución de Hacienda, un regalo para nosotros o para Dània, o una compra que nos devuelven.</p>' + incomeFormHTML() : '<h2>Mover dinero</h2><p class="sub">Desde dónde y a dónde: la app sabe si es ahorro, pagos futuros, un pago entre nosotros o un traspaso.</p><form data-form="move" class="movform" novalidate autocomplete="off">' + moveFormHTML({}) + '<div class="row"><button type="button" class="btn primary" data-act="move-save">Guardar</button></div></form>')) + '</section>' +
-    '<section class="panel qrecent"><h2>Lo último que has apuntado</h2><p class="sub">En esta sesión.</p><div id="recentlist">' + recentHTML() + '</div></section></div>';
-  return H.pageHead('Apuntar', 'Gastos, ingresos y dinero que movemos de un sitio a otro.', '') +
- mxGastaHTML(st, App.ym) + tabs + body;
+  else body = '<div class="split"><section class="panel qpanel"><h2>' + { gasto: 'Un gasto', ingreso: 'Un ingreso', mover: 'Mover dinero', valor: 'Valor de la cartera e intereses' }[tab2] + '</h2><p class="sub">' + { gasto: '<b>Intro</b> guarda y deja listo el siguiente.', ingreso: 'Nómina, un regalo, una compra que nos devuelven…', mover: 'De una cuenta a otra. La app sabe si es ahorro, hucha, un pago entre nosotros o un traspaso.', valor: 'Lo que vale hoy la cartera, o los intereses que han llegado.' }[tab2] + '</p>' +
+    { gasto: quickFormHTML, ingreso: incomeFormHTML, mover: () => '<form data-form="move" class="movform apf" novalidate autocomplete="off">' + moveFormHTML({}, true) + AP.guardar('move-save') + '</form>', valor: valorFormHTML }[tab2]() + '</section>' +
+    '<section class="panel qrecent"><h2>Lo último que hemos apuntado</h2><div id="recentlist">' + recentHTML() + '</div><p style="margin:10px 0 0"><a href="#/movimientos">Ver todos los movimientos</a></p></section></div>';
+  return mxGastaHTML(st, App.ym) + tabs + ultHTML() + body;
 };
 A['q-debt-go'] = el => { App.quickPre = { subId: el.dataset.sub }; App.regTab = 'gasto'; location.hash = '#/registro'; App.render(); };
 V.registro.after = () => {
-  if (App.quickPre) { const f0 = $('form.quick'); const sb = FF.sub(App.state, App.quickPre.subId); App.quickPre = null; if (f0 && sb) { selectCat(f0, sb.catId, sb.id); const a0 = f0.elements.amount; if (a0) a0.focus(); } } $$('form[data-form=inc]').forEach(incUpdate); $$('form[data-form=move]').forEach(moveUpdate); const f = $('form[data-form=mov]'); if (f) movFormApply(f); if ($('#bgrid')) batchCheck(); if (App.quickPrefill && f && f.classList.contains('quick')) { const u = App.quickPrefill; App.quickPrefill = null; applyPrefill(f, u); } };
-A['reg-tab'] = el => { App.regTab = el.dataset.t; App.render(); };
+  if (App.quickPre) { const f0 = $('form.quick'); const sb = FF.sub(App.state, App.quickPre.subId); App.quickPre = null; if (f0 && sb) { selectCat(f0, sb.catId, sb.id); const a0 = f0.elements.amount; if (a0) a0.focus(); } } $$('form[data-form=inc]').forEach(incUpdate); $$('form[data-form=valor]').forEach(valorUpdate); $$('form[data-form=move]').forEach(moveUpdate); const f = $('form[data-form=mov]'); if (f) movFormApply(f); if ($('#bgrid')) batchCheck(); if (App.quickPrefill && f && f.classList.contains('quick')) { const u = App.quickPrefill; App.quickPrefill = null; applyPrefill(f, u); } };
+A['reg-tab'] = el => { App.regTab = el.dataset.t; App.ult = null; App.render(); };
 
 /* deshacer lo que se acaba de guardar (apuntes y valores), mientras el mes no esté terminado */
-App.undoToast = (text, ids, vals) => {
-  const M = App._mut, all = (ids || []).concat((vals || []).map(v => v.id)); if (!all.length) { if (text) App.toast(text); return; }
-  if (M && all.every(id => M.after.includes('"' + id + '"') && !M.before.includes('"' + id + '"'))) { App.toast(text, 'ok', { undo: () => App.revert(M) }); return; }
-  App.toast(text, 'ok', { undo: () => { const st = App.state; try { (ids || []).forEach(id => FF.deleteMovement(st, id)); (vals || []).forEach(v => { st.valuations = st.valuations.filter(x => x.id !== v.id); if (v.prev) st.valuations.push(v.prev); }); App.recent = App.recent.filter(x => !(ids || []).includes(x)); App.save(); App.render(); App.toast('Deshecho.'); } catch (e) { App.fail(e); } } });
+App.undoToast = (text, ids, vals) => { const u = App.deshacer(ids, vals); if (u) App.toast(text, 'ok', { undo: u }); else if (text) App.toast(text); };
+App.deshacer = (ids, vals) => {
+  const M = App._mut, all = (ids || []).concat((vals || []).map(v => v.id)); if (!all.length) return null;
+  if (M && all.every(id => M.after.includes('"' + id + '"') && !M.before.includes('"' + id + '"'))) return () => App.revert(M);
+  return () => { const st = App.state; try { (ids || []).forEach(id => FF.deleteMovement(st, id)); (vals || []).forEach(v => { st.valuations = st.valuations.filter(x => x.id !== v.id); if (v.prev) st.valuations.push(v.prev); }); App.recent = App.recent.filter(x => !(ids || []).includes(x)); App.save(); App.render(); App.toast('Deshecho.'); } catch (e) { App.fail(e); } };
 };
 App.saveVal = (st, accId, date, value) => { const prev = st.valuations.find(x => x.accountId === accId && x.date === date) || null; st.valuations = st.valuations.filter(x => !(x.accountId === accId && x.date === date)); const v = { id: U.uid('val'), accountId: accId, date, value: U.round2(value), createdAt: new Date().toISOString() }; st.valuations.push(v); return { id: v.id, prev: prev ? Object.assign({}, prev) : null }; };
 /* ===== Ingreso ===== */
 function incomeFormHTML() {
   const st = App.state; const ad = FF.adults(st); const hasD = FF.daniaAccounts(st).length > 0; const subs = st.subs.filter(x => x.active !== false && !x.debt).map(x => [x.id, x.name]);
-  return '<form data-form="inc" class="movform" novalidate autocomplete="off"><div class="fgrid">' +
-    '<label class="field"><span>¿Qué es?</span><select name="what" data-chg="inc-upd">' + H.options(Object.entries(FF.INCOME_WHAT), 'nomina') + '</select></label>' +
-    '<label class="field" data-w="who"><span>¿Para quién?</span><select name="who" data-chg="inc-upd">' + H.options(ad.map(a => [a.id, a.name]).concat(ad.length === 2 ? [['ambos', 'Los dos']] : []).concat(hasD ? [['dania', 'Dània']] : []), ad[0] ? ad[0].id : '') + '</select></label>' +
-    '<label class="field"><span>Importe (€)</span><input name="amount" inputmode="decimal" placeholder="0,00" data-inp="inc-upd" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="date" value="' + U.today() + '" data-chg="inc-upd"></label>' +
-    '<label class="field" data-w="sub" hidden><span>¿De qué tipo de gasto?</span><select name="subId" data-chg="inc-upd">' + H.options(subs, '', 'Elige…') + '</select></label>' +
-    '<label class="field" data-w="use" hidden><span>¿Qué hacemos con él?</span><select name="use" data-chg="inc-upd">' + H.options([['aparta-hucha', 'Lo apartamos en la hucha'], ['aparta-ahorro', 'Lo pasamos al ahorro (remunerada)'], ['mes', 'Lo usamos este mes']], 'aparta-hucha') + '</select></label>' +
-    '<label class="field wide"><span>Descripción (opcional)</span><input name="desc" placeholder="Se pone sola si la dejas vacía"></label></div>' +
-    '<p class="hint" data-w="prev"></p><div class="row"><button type="button" class="btn primary" data-act="inc-save">Guardar el ingreso</button></div></form>';
+  const yo = defaultPayer(), WHO = ad.map(a => [a.id, a.name]).concat(ad.length === 2 ? [['ambos', 'Los dos']] : []).concat(hasD ? [['dania', FF.memberName(st, FF.daniaCash(st) && FF.daniaCash(st).owner || 'dania') || 'Dània']] : []);
+  return '<form data-form="inc" class="movform apf" novalidate autocomplete="off">' + AP.imp('amount', '', 'data-inp="inc-upd"') +
+    '<div class="field"><span>¿Qué es?</span>' + AP.elige('what', Object.entries(FF.INCOME_WHAT), 'nomina', 'inc-upd', 'apt') + '</div>' +
+    '<div class="apc">' + AP.fila('Para', AP.elige('who', WHO, yo || (ad[0] ? ad[0].id : ''), 'inc-upd')) + AP.fila('Día', AP.dia('date', U.today(), 'inc-upd')) +
+    AP.fila('De qué gasto', AP.sel('subId', H.options(subs, '', 'Elige…'), 'inc-upd', 'Tipo de gasto'), 'data-w="sub" hidden') +
+    AP.fila('Qué hacemos', AP.sel('use', H.options([['aparta-hucha', 'A la hucha'], ['aparta-ahorro', 'Al ahorro (remunerada)'], ['mes', 'Lo usamos este mes']], 'aparta-hucha'), 'inc-upd', 'Qué hacemos con él'), 'data-w="use" hidden') + '</div>' +
+    '<label class="field"><input name="desc" placeholder="Detalle, si hace falta" aria-label="Detalle"></label>' +
+    '<p class="hint" data-w="prev"></p>' + AP.guardar('inc-save') + '</form>';
 }
 function incRead(f) { const E = f.elements; return { what: E.what.value, who: E.who.value, amount: U.parseAmount(E.amount.value), date: E.date.value, subId: E.subId.value, use: E.use.value, desc: E.desc.value }; }
 function incUpdate(f) {
   const o = incRead(f); const regular = o.what === 'nomina' || o.what === 'prestacion';
   f.querySelector('[data-w=sub]').hidden = o.what !== 'devolucion'; f.querySelector('[data-w=use]').hidden = regular || o.what === 'devolucion' || o.who === 'dania';
-  const r = FF.planIncome(App.state, o); const pv = f.querySelector('[data-w=prev]'); pv.innerHTML = r.text ? '<b>Cómo cuenta:</b> ' + esc(r.text) : '';
+  const r = FF.planIncome(App.state, o); const pv = f.querySelector('[data-w=prev]'); pv.innerHTML = r.text && o.amount > 0 ? '<b>Cómo cuenta:</b> ' + esc(r.text) : ''; AP.boton(f, o.amount);
 }
 A['inc-upd'] = el => incUpdate(el.closest('form'));
 A['inc-save'] = el => {
   const f = el.closest('form'); const st = App.state; const r = FF.planIncome(st, incRead(f)); if (!r.ok) { App.toast(r.text, 'bad'); return; }
   const ids = []; App.mutate(() => { r.movs.forEach(m => ids.push(FF.addMovement(st, m, { allowDuplicate: true }).id)); if (r.expected) { r.expected.received = true; const mm = st.movements.find(x => x.id === ids[0]); if (mm) mm.expectedId = r.expected.id; } }, null);
-  App.recent = ids.concat(App.recent).slice(0, 12); App.render(); App.undoToast('Ingreso guardado: ' + U.eur(r.movs[0].amount) + '.', ids);
+  App.recent = ids.concat(App.recent).slice(0, 12); App.render(); App.guardado('Ingreso guardado: ' + U.eur(r.movs[0].amount) + '.', ids);
 };
 
 /* ===== Mover dinero ===== */
-function moveFormHTML(pre) {
+/* los caminos que más se repiten, para ponerlos con un toque */
+function rutasFrec(st) {
+  const cc = pid => ccOf(pid), S = {}, desde = U.addMonths(U.today().slice(0, 7), -6);
+  st.movements.forEach(m => { if (m.month < desde || m.origen === 'inicial') return; const k = m.type === 'aportacion' ? [m.personId && cc(m.personId), m.toAccountId] : m.type === 'transferencia' ? [m.accountId, m.toAccountId] : m.type === 'liquidacion' ? [cc(m.fromMember), cc(m.toMember)] : null; if (!k || !k[0] || !k[1] || k[0] === k[1] || !FF.account(st, k[0]) || !FF.account(st, k[1])) return; const o = S[k.join('>')] || (S[k.join('>')] = { from: k[0], to: k[1], n: 0, last: '' }); o.n++; if (m.date > o.last) o.last = m.date; });
+  return Object.values(S).sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1)).slice(0, 4);
+}
+const ctaCorta = a => a.type === 'corriente' ? FF.memberName(App.state, a.owner) : FF.isHucha(a) ? 'La hucha' : a.name;
+A['move-ruta'] = el => { const f = el.closest('form'), E = f.elements; E.from.value = el.dataset.from; E.to.value = el.dataset.to; moveUpdate(f); if (!E.amount.value.trim()) E.amount.focus({ preventScroll: true }); };
+function moveFormHTML(pre, conRutas) {
   const st = App.state; const accs = st.accounts.map(a => [a.id, a.type === 'corriente' ? 'Cuenta de ' + FF.memberName(st, a.owner) : a.name]);
   const def = pre.from || (st.accounts.find(a => a.type === 'corriente' && a.owner === (FF.adults(st)[1] || {}).id) || {}).id; const to = pre.to || (st.accounts.find(FF.isHucha) || {}).id;
-  return '<div data-form-wrap="move"><div class="fgrid">' +
-    '<label class="field"><span>Desde</span><select name="from" data-chg="move-upd">' + H.options(accs, def) + '</select></label><label class="field"><span>A</span><select name="to" data-chg="move-upd">' + H.options(accs, to) + '</select></label>' +
-    '<label class="field"><span>Importe (€)</span><input name="amount" inputmode="decimal" placeholder="0,00" data-inp="move-upd" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="date" value="' + U.today() + '" data-chg="move-upd"></label>' +
-    '<label class="field wide"><span>Descripción (opcional)</span><input name="desc" placeholder="Se pone sola si la dejas vacía"></label></div>' +
-    '<label class="row" data-w="sob" hidden style="gap:8px;margin:6px 0"><input type="checkbox" name="sobrante" data-chg="move-upd"> <span data-w="sobt">Es el sobrante del mes anterior</span></label>' +
+  const R = conRutas ? rutasFrec(st) : [];
+  return '<div data-form-wrap="move" class="' + (conRutas ? 'apf' : 'apm') + '">' + AP.imp('amount', '', 'data-inp="move-upd"') +
+    (R.length ? '<div class="field"><span>Lo que más movemos</span><div class="apt">' + R.map(x => '<button type="button" data-act="move-ruta" data-from="' + x.from + '" data-to="' + x.to + '">' + esc(ctaCorta(FF.account(st, x.from))) + ' → ' + esc(ctaCorta(FF.account(st, x.to)).replace(/^La hucha$/, 'la hucha')) + '</button>').join('') + '</div></div>' : '') +
+    '<div class="apc">' + AP.fila('De', AP.sel('from', H.options(accs, def), 'move-upd', 'Desde')) + AP.fila('A', AP.sel('to', H.options(accs, to), 'move-upd', 'A')) + AP.fila('Día', AP.dia('date', U.today(), 'move-upd')) + '</div>' +
+    '<label class="field"><input name="desc" placeholder="Detalle, si hace falta" aria-label="Detalle"></label>' +
+    '<label class="row" data-w="sob" hidden style="gap:8px;margin:0"><input type="checkbox" name="sobrante" data-chg="move-upd"> <span data-w="sobt">Es el sobrante del mes anterior</span></label>' +
     '<p class="hint" data-w="prev"></p><p class="hint" data-w="warn" style="color:var(--warn)"></p></div>';
 }
 function moveRead(f) { const E = f.elements; return { from: E.from.value, to: E.to.value, amount: U.parseAmount(E.amount.value), date: E.date.value, desc: E.desc.value, sobrante: E.sobrante && E.sobrante.checked }; }
@@ -4987,7 +5071,8 @@ function moveUpdate(f) {
   const st = App.state; const o = moveRead(f); const r = FF.planMove(st, o); const to = FF.account(st, o.to), from = FF.account(st, o.from);
   const sp = FF.sobranteAvailable(st, o.date || U.today()); const showSob = from && to && FF.accKind(from) === 'personal' && FF.accKind(to) === 'hucha' && sp.amount >= 1;
   const sb = f.querySelector('[data-w=sob]'); if (sb) { sb.hidden = !showSob; const t = f.querySelector('[data-w=sobt]'); if (t) t.textContent = 'Todo es sobrante de ' + U.monthName(sp.ym) + (sp.estimate ? ' (se calcula que sobrarán unos ' : ' (quedan ') + U.eur(sp.amount, 0) + (sp.estimate ? ')' : ' por apartar)'); }
-  f.querySelector('[data-w=prev]').innerHTML = r.text ? '<b>Cómo cuenta:</b> ' + esc(r.text) : ''; f.querySelector('[data-w=warn]').textContent = r.warn && !(showSob && o.sobrante) ? r.warn : '';
+  f.querySelectorAll('[data-act=move-ruta]').forEach(b => marca(b, b.dataset.from === o.from && b.dataset.to === o.to)); AP.boton(f, o.amount);
+  f.querySelector('[data-w=prev]').innerHTML = r.text && (o.amount > 0 || o.from === o.to) ? '<b>Cómo cuenta:</b> ' + esc(r.text) : ''; f.querySelector('[data-w=warn]').textContent = r.warn && !(showSob && o.sobrante) ? r.warn : '';
 }
 A['move-upd'] = el => moveUpdate(el.closest('form'));
 function moveSave(f) {
@@ -4995,35 +5080,39 @@ function moveSave(f) {
   const ids = []; App.mutate(() => { r.movs.forEach(m => ids.push(FF.addMovement(st, m, { allowDuplicate: true }).id)); }, null);
   App.recent = ids.concat(App.recent).slice(0, 12); App._lastIds = ids; return true;
 }
-A['move-save'] = el => { if (moveSave(el.closest('form'))) { App.render(); App.undoToast('Apuntado.', App._lastIds); } };
+A['move-save'] = el => { if (moveSave(el.closest('form'))) { App.render(); App.guardado('Apuntado.', App._lastIds); } };
 A['move-open'] = el => {
   App.modal({ title: 'Mover dinero', wide: true, body: moveFormHTML({ from: el.dataset.from, to: el.dataset.to }), actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
     onSubmit: () => { const f = $('#modal-root form'); if (moveSave(f)) { App.closeModal(); App.render(); App.undoToast('Apuntado.', App._lastIds); } } });
   const f = $('#modal-root form'); if (f) moveUpdate(f);
 };
 /* intereses de la remunerada y valor de las carteras */
+const numCampo = v => String(v).replace('.', ',');
+function intCampos(a) {
+  const st = App.state, today = U.today(), tae = FF.taeAt(a, today), cur = (a.rateHistory || []).filter(r => r.from <= today).slice(-1)[0], ex = FF.interestExpected(st, a, today, FF.irpfRet(st));
+  return '<input type="hidden" name="acc" value="' + a.id + '">' + AP.imp('net', ex ? numCampo(ex.net) : '', 'data-inp="int-upd"', 'Lo que ha llegado (neto)') +
+    '<p class="hint">Lo que ha llegado a la cuenta, ya descontada la retención: es lo que enseña ' + esc(a.entity || 'el banco') + '.' + (ex ? ' Viene puesto lo que debería llegar.' : '') + '</p>' +
+    '<div class="apc">' + AP.fila('Día del pago', AP.dia('d', today, 'int-upd')) + '</div>' +
+    '<details class="intmas"><summary>Retención y tipo de interés: ' + numCampo(FF.irpfRet(st)) + ' % y ' + numCampo(tae) + ' %</summary><div class="fgrid" style="margin-top:10px"><label class="field"><span>Retención de IRPF (%)</span><input name="ret" inputmode="decimal" value="' + numCampo(FF.irpfRet(st)) + '" data-inp="int-upd"></label>' +
+    '<label class="field"><span>Tipo (TAE %)</span><input name="tae" inputmode="decimal" value="' + numCampo(tae) + '" data-inp="int-upd"><small>' + (cur ? 'Desde el ' + esc(cur.from.split('-').reverse().join('/')) + '. ' : '') + 'Si cambia, pon desde cuándo:</small></label>' +
+    '<label class="field"><span>Nuevo tipo desde</span><input type="date" name="tfrom" value="' + (cur ? cur.from : today) + '" data-chg="int-upd"></label></div></details>' +
+    '<div class="banner info" data-w="intprev"></div><p class="hint">No es dinero del mes: suma a la cuenta y se reparte según de quién es cada parte.</p>';
+}
+function intGuardar(E, listo) {
+  const st = App.state, a = FF.account(st, E.acc.value), net = U.parseAmount(E.net.value), rp = U.parseAmount(E.ret.value), t = U.parseAmount(E.tae.value), d = E.d.value, tf = E.tfrom.value;
+  if (isNaN(net) || net <= 0 || isNaN(rp) || rp < 0 || rp >= 100 || isNaN(t) || t < 0 || !U.isDate(d) || !U.isDate(tf)) { App.toast('Revisa el importe, la fecha, el tipo y la retención.', 'bad'); return; }
+  const ex2 = FF.interestExpected(st, a, d, rp); const g = ex2 && Math.abs(net - ex2.net) < 0.005 ? ex2.gross : U.round2(net / (1 - rp / 100)), ret = U.round2(g - net); listo(); let id;
+  App.mutate(() => { intSaveRate(a, t, tf); st.settings.irpfRetencion = rp; id = FF.addMovement(st, { type: 'rendimiento', interest: true, date: d, amount: U.round2(net), toAccountId: a.id, gross: g, retencion: ret, desc: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()) + ' (' + U.eur(g, 2) + ' brutos − ' + U.eur(ret, 2) + ' de IRPF)' }, { allowDuplicate: true }).id; }, null);
+  if (id) App.guardado('Intereses apuntados: ' + U.eur(net, 2) + ' netos.', [id]);
+}
 A['int-open'] = el => {
-  const st = App.state; const a = FF.account(st, el.dataset.id) || st.accounts.find(x => x.type === 'remunerada' && !x.fund); const n = v => String(v).replace('.', ',');
-  const today = U.today(); const tae = FF.taeAt(a, today); const cur = (a.rateHistory || []).filter(r => r.from <= today).slice(-1)[0];
-  const ex = FF.interestExpected(st, a, today, FF.irpfRet(st));
-  App.modal({ title: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()), wide: true, body: '<p class="lead">Apunta lo que ha llegado a la cuenta, ya descontada la retención: es lo que enseña ' + esc(a.entity || 'el banco') + '. Viene relleno con lo que debería llegar.</p>' +
-    '<input type="hidden" name="acc" value="' + a.id + '"><div class="fgrid"><label class="field"><span>Lo que ha llegado (neto, €)</span><input name="net" inputmode="decimal" value="' + (ex ? n(ex.net) : '') + '" data-inp="int-upd" autofocus></label>' +
-    '<label class="field"><span>Fecha del pago</span><input type="date" name="d" value="' + today + '" data-chg="int-upd"></label>' +
-    '<label class="field"><span>Retención de IRPF (%)</span><input name="ret" inputmode="decimal" value="' + n(FF.irpfRet(st)) + '" data-inp="int-upd"></label>' +
-    '<label class="field"><span>Tipo (TAE %)</span><input name="tae" inputmode="decimal" value="' + n(tae) + '" data-inp="int-upd"><small>' + (cur ? 'Desde el ' + esc(cur.from.split('-').reverse().join('/')) + '. ' : '') + 'Si cambia, pon desde cuándo:</small></label>' +
-    '<label class="field"><span>Nuevo tipo desde</span><input type="date" name="tfrom" value="' + (cur ? cur.from : today) + '" data-chg="int-upd"></label></div>' +
-    '<div class="banner info" data-w="intprev" style="margin-top:8px"></div><p class="hint">No es dinero del mes: suma a la cuenta y se reparte según de quién es cada parte.</p>',
-    actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
-    onSubmit: E => { const net = U.parseAmount(E.net.value), rp = U.parseAmount(E.ret.value), t = U.parseAmount(E.tae.value);
-      if (isNaN(net) || net <= 0 || isNaN(rp) || rp < 0 || rp >= 100 || isNaN(t) || t < 0 || !U.isDate(E.d.value) || !U.isDate(E.tfrom.value)) { App.toast('Revisa el importe, la fecha, el tipo y la retención.', 'bad'); return; }
-      const ex2 = FF.interestExpected(st, a, E.d.value, rp); const g = ex2 && Math.abs(net - ex2.net) < 0.005 ? ex2.gross : U.round2(net / (1 - rp / 100)), ret = U.round2(g - net); App.closeModal(); let id;
-      App.mutate(() => { intSaveRate(a, t, E.tfrom.value); st.settings.irpfRetencion = rp; id = FF.addMovement(st, { type: 'rendimiento', interest: true, date: E.d.value, amount: U.round2(net), toAccountId: a.id, gross: g, retencion: ret, desc: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()) + ' (' + U.eur(g, 2) + ' brutos − ' + U.eur(ret, 2) + ' de IRPF)' }, { allowDuplicate: true }).id; }, null);
-      App.undoToast('Intereses apuntados: ' + U.eur(net, 2) + ' netos.', [id]); } });
+  const st = App.state; const a = FF.account(st, el.dataset.id) || st.accounts.find(x => x.type === 'remunerada' && !x.fund);
+  App.modal({ title: 'Intereses de la ' + a.name.replace(/^./, c => c.toLowerCase()), wide: true, body: '<div class="apm">' + intCampos(a) + '</div>', actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }], onSubmit: E => intGuardar(E, () => App.closeModal()) });
   intUpdate($('#modal-root form'), a);
 };
 function intSaveRate(a, tae, from) { if (Math.abs(FF.taeAt(a, from) - tae) < 1e-9) return; FF.setRate(a, tae, from, U.today()); }
 function intUpdate(f, a) { if (!f) return; const st = App.state; const E = f.elements; const net = U.parseAmount(E.net.value), rp = U.parseAmount(E.ret.value) || 0, t = U.parseAmount(E.tae.value), d = E.d.value, tf = E.tfrom.value;
-  const n2 = v => String(U.round2(v)).replace('.', ','); const fd = d0 => d0.slice(8, 10) + '/' + d0.slice(5, 7);
+  AP.boton(f, net); const n2 = v => String(U.round2(v)).replace('.', ','); const fd = d0 => d0.slice(8, 10) + '/' + d0.slice(5, 7);
   const sim = Object.assign({}, a, { rateHistory: U.clone(a.rateHistory || []) }); if (!isNaN(t) && U.isDate(tf)) intSaveRate(sim, t, tf);
   const ex = U.isDate(d) ? FF.interestExpected(st, sim, d, rp) : null; let h = '';
   if (ex) { const rs = Object.keys(ex.rates); h += 'Del ' + fd(ex.from) + ' al ' + fd(ex.to) + ' (' + ex.days + ' días) el saldo medio ha sido de ' + eur(ex.avg, 0) + '. Al ' + rs.map(r => n2(r) + ' %' + (rs.length > 1 ? ' (' + ex.rates[r] + ' días)' : '')).join(' y al ') + ' TAE deberían llegar unos <b>' + eur(ex.net, 2) + ' netos</b> (' + eur(ex.gross, 2) + ' brutos − ' + eur(ex.ret, 2) + ' de retención).';
@@ -5034,7 +5123,7 @@ function intUpdate(f, a) { if (!f) return; const st = App.state; const E = f.ele
 A['int-upd'] = el => { const st = App.state; const f = el.closest('form'); const a = FF.account(st, f.elements.acc.value); intUpdate(f, a); };
 A['val-open'] = el => {
   const st = App.state; const a = FF.account(st, el.dataset.id); const P = FF.computePools(st)[a.id];
-  App.modal({ title: 'Valor de ' + a.name, body: '<div class="fgrid"><label class="field"><span>Valor hoy (€)</span><input name="v" inputmode="decimal" value="' + String(P ? U.round2(P.value) : '').replace('.', ',') + '" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">Lo ganado o perdido se calcula solo con lo aportado.</p>',
+  App.modal({ title: 'Valor de ' + a.name, body: '<div class="apm">' + AP.imp('v', String(P ? U.round2(P.value) : '').replace('.', ','), '', 'Valor') + '<div class="apc">' + AP.fila('Día', AP.dia('d', U.today())) + '</div></div><p class="hint">Lo ganado o perdido se calcula solo con lo aportado.</p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Guardar', primary: true, submit: true }],
     onSubmit: E => { const v = U.parseAmount(E.v.value); if (isNaN(v) || v < 0) { App.toast('Escribe un valor de 0 o más.', 'bad'); return; } App.closeModal(); let vv; App.mutate(() => { vv = App.saveVal(st, a.id, E.d.value, v); }, null); App.undoToast('Valor guardado.', [], [vv]); } });
 };
@@ -6488,7 +6577,7 @@ const daniaOpts = (st, accs, sel) => { const P = FF.computePools(st, U.today());
 A['dania-move'] = el => {
   const st = App.state; const accs = FF.daniaAccounts(st); if (accs.length < 2) return; const P0 = FF.computePools(st, U.today()), val = a => (P0[a.id] || {}).value || 0, inv = accs.find(a => a.type === 'inversion');
   const de = accs.find(a => a.id === (el && el.dataset.from)) || accs.filter(a => a !== inv).sort((a, b) => val(b) - val(a))[0], a0 = inv && inv !== de ? inv : accs.find(a => a !== de);
-  App.modal({ title: 'Pasar dinero entre sus cuentas', body: '<div class="fgrid"><label class="field"><span>Desde</span><select name="f">' + daniaOpts(st, accs, de.id) + '</select></label><label class="field"><span>A</span><select name="t">' + daniaOpts(st, accs, a0.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint">Sigue siendo suyo: no es gasto ni ingreso de nadie.</p>',
+  App.modal({ title: 'Pasar dinero entre sus cuentas', body: '<div class="apm">' + AP.imp('a') + '<div class="apc">' + AP.fila('De', AP.sel('f', daniaOpts(st, accs, de.id), '', 'Desde')) + AP.fila('A', AP.sel('t', daniaOpts(st, accs, a0.id), '', 'A')) + AP.fila('Día', AP.dia('d', U.today())) + '</div></div><p class="hint">Sigue siendo suyo: no es gasto ni ingreso de nadie.</p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Apuntar', primary: true, submit: true }],
     onSubmit: E => { const a = U.parseAmount(E.a.value); if (isNaN(a) || a <= 0 || E.f.value === E.t.value || !U.isDate(E.d.value)) { App.toast('Revisa el importe, la fecha y las cuentas.', 'bad'); return; }
       const hay = U.round2((FF.computePools(st, E.d.value)[E.f.value] || {}).value || 0); if (a > hay + 0.005) { App.toast('En ' + FF.account(st, E.f.value).name + ' hay ' + eur(hay, 2) + '.', 'bad'); return; }
@@ -6496,9 +6585,9 @@ A['dania-move'] = el => {
 };
 A['dania-in'] = () => {
   const st = App.state; const accs = FF.daniaAccounts(st); if (!accs.length) return; const ad = FF.adults(st), ef = FF.daniaCash(st), owner = ef.owner || 'dania', who = FF.memberName(st, owner);
-  App.modal({ title: 'Añadir dinero de ' + who, body: '<div class="fgrid"><label class="field"><span>¿De dónde sale?</span><select name="o" data-chg="dania-in-upd">' + H.options([['regalo', 'Se lo han regalado'], ['padres', 'Lo ponemos nosotros'], ['ella', 'Lo aparta ' + who]], 'regalo') + '</select></label>' +
-      '<label class="field" data-w="p" hidden><span>¿Quién lo pone?</span><select name="p">' + H.options(ad.map(a => [a.id, a.name]), (ad[1] || ad[0]).id) + '</select></label><label class="field" data-w="w"><span>Nota (opcional)</span><input name="w" placeholder="Los abuelos, por su cumpleaños…"></label>' +
-      '<label class="field"><span>¿A qué cuenta va?</span><select name="t">' + daniaOpts(st, accs, ef.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label></div><p class="hint" data-w="h"></p>',
+  App.modal({ title: 'Añadir dinero de ' + who, body: '<div class="apm">' + AP.imp('a') + '<div class="apc">' + AP.fila('De dónde sale', AP.sel('o', H.options([['regalo', 'Se lo han regalado'], ['padres', 'Lo ponemos nosotros'], ['ella', 'Lo aparta ' + who]], 'regalo'), 'dania-in-upd', 'De dónde sale')) +
+      AP.fila('Quién lo pone', AP.sel('p', H.options(ad.map(a => [a.id, a.name]), (ad[1] || ad[0]).id), '', 'Quién lo pone'), 'data-w="p" hidden') + AP.fila('A qué cuenta va', AP.sel('t', daniaOpts(st, accs, ef.id), '', 'A qué cuenta va')) + AP.fila('Día', AP.dia('d', U.today())) + '</div>' +
+      '<label class="field" data-w="w"><input name="w" placeholder="Los abuelos, por su cumpleaños…" aria-label="Nota (opcional)"></label></div><p class="hint" data-w="h"></p>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Apuntar', primary: true, submit: true }],
     onSubmit: E => { const a = U.parseAmount(E.a.value), o = E.o.value; if (isNaN(a) || a <= 0 || !U.isDate(E.d.value)) { App.toast('Revisa el importe y la fecha.', 'bad'); return; } App.closeModal();
       const m = { type: 'aportacion', date: E.d.value, amount: a, toAccountId: E.t.value, origen: o, split: { [owner]: 1 } }, w = E.w.value.trim();
@@ -7016,7 +7105,7 @@ V.liquidacion = () => {
 V.deudas = () => { const st = App.state; return H.pageHead('Deudas', 'Lo que cada uno debe por su cuenta y no se reparte entre los dos. La cuota cuenta en los gastos del mes y baja la deuda.', '<button class="btn" data-act="debt-edit" data-id="">Añadir una deuda</button>') + (st.debts.length ? debtsHTML(st, U.today()) : '<section class="panel"><p class="muted">No hay ninguna deuda apuntada.</p></section>'); };
 A['trasp-new'] = () => {
   const st = App.state; const ad = FF.adults(st); const D = FF.deudaHoy(st), rb = { amount: D ? Math.abs(D.net) : 0, debtor: D && D.net > 0 ? D.b : ad[0] };
-  App.modal({ title: 'Apuntar un pago entre nosotros', body: '<p class="lead">Apunta aquí el dinero que uno le da al otro para ajustar cuentas. Puede ser todo lo que se debe o solo una parte. No es ingreso ni gasto.</p><div class="fgrid"><label class="field"><span>Quién lo paga</span><select name="f">' + H.options(ad.map(a => [a.id, a.name]), rb.debtor.id) + '</select></label><label class="field"><span>Importe (€)</span><input name="a" inputmode="decimal" value="' + (rb.amount > 0.5 ? String(Math.round(rb.amount * 100) / 100).replace('.', ',') : '') + '" autofocus></label><label class="field"><span>Fecha</span><input type="date" name="d" value="' + U.today() + '"></label><label class="field wide"><span>Nota (opcional)</span><input name="n" placeholder="Por ejemplo: lo de marzo"></label></div>',
+  App.modal({ title: 'Apuntar un pago entre nosotros', body: '<p class="lead">Apunta aquí el dinero que uno le da al otro para ajustar cuentas. Puede ser todo lo que se debe o solo una parte. No es ingreso ni gasto.</p><div class="apm">' + AP.imp('a', rb.amount > 0.5 ? String(Math.round(rb.amount * 100) / 100).replace('.', ',') : '') + '<div class="apc">' + AP.fila('Lo paga', AP.elige('f', ad.map(a => [a.id, a.name]), rb.debtor.id)) + AP.fila('Día', AP.dia('d', U.today())) + '</div><label class="field"><input name="n" placeholder="Nota, si hace falta: lo de marzo" aria-label="Nota (opcional)"></label></div>',
     actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Apuntar el pago', primary: true, submit: true }],
     onSubmit: E => { const a = U.parseAmount(E.a.value); const from = E.f.value; const to = (ad.find(x => x.id !== from) || {}).id; if (isNaN(a) || a <= 0) { App.toast('Escribe un importe mayor que 0.', 'bad'); return; } App.closeModal(); const early = st.settings.balanceFrom && E.d.value < st.settings.balanceFrom + '-01'; App.mutate(() => { FF.addMovement(st, { type: 'liquidacion', date: E.d.value, amount: a, fromMember: from, toMember: to, personId: from, desc: 'Pago entre nosotros', notes: E.n.value.trim() }, { allowDuplicate: true }); }, early ? null : 'Pago apuntado.'); if (early) App.toast('Registrado, pero es anterior a ' + U.monthName(st.settings.balanceFrom) + ', cuando empieza a contar lo que nos debemos: no lo cambia. Cambia la fecha o el inicio en Ajustes.', 'warn', { ms: 10000 }); } });
 };
@@ -7066,7 +7155,7 @@ A['up-paid'] = el => { const u = App.state.upcoming.find(x => x.id === el.datase
 function applyPrefill(f, u) {
   if (!u) return; const st = App.state; const s = FF.sub(st, u.subId);
   f.elements.desc.value = u.desc; f.elements.amount.value = String(u.amount).replace('.', ',');
-  f.dataset.pick = '1'; if (s) selectCat(f, s.catId, s.id); if (u.personId) pickPerson(f, u.personId);
+  quickElegido(f); if (s) selectCat(f, s.catId, s.id); if (u.personId) pickPerson(f, u.personId);
   if (f.elements.upcomingId) f.elements.upcomingId.value = u.id;
   const h = st.accounts.find(FF.isHucha); const fund = FF.upcomingFunding(st, U.today()).find(x => x.id === u.id);
   if (false && h && FF.upcomingSource(u) === 'hucha') { f.elements.accountId.value = h.id; if (fund && fund.partida && f.elements.provisionId) f.elements.provisionId.value = fund.partida; if (f.elements.planned && fund && fund.partida === 'p_imprevistos') f.elements.planned.value = 'extraordinario'; quickApply(f); }
