@@ -850,7 +850,7 @@ prueba('cobrado: si entra más de lo previsto el ahorro sube solo, lo pone quien
 });
 prueba('cobrado: si entra menos baja el último día, y al abrir la app ya está recalculado', async () => {
   const { p, errores } = await abrilSolo(); const a = await abril(p); await cobra(p, 0, 2000); await cobra(p, 1, 1500); igual((await abril(p)).ahorro, a.ahorro, 'antes del último día puede faltar un cobro'); await p.evaluate(() => App.flush());
-  await p.clock.setFixedTime(new Date('2027-03-31T09:00:00+02:00')); await p.reload(); await p.waitForFunction(() => App.state && App.ym); const b = await abril(p); igual([b.ahorro, b.dif], [a.ahorro - 100, [-100]], 'al abrir, sin tocar nada'); await ir(p, 'inicio');
+  await p.clock.setFixedTime(new Date('2027-03-31T09:00:00+02:00')); await p.reload(); await p.waitForFunction(() => App.state && App.ym); const b = await abril(p); igual([b.ahorro, b.dif], [a.ahorro - 100, [-100]], 'al abrir, sin tocar nada'); await ir(p, 'inicio'); cierto(/Luis ha cobrado 100 € menos de lo previsto/.test((await p.innerText('.fm')).replace(/\u00a0/g, ' ')), 'lo dice la tarjeta de fin de mes');
   await p.click('.fm [data-act=ms-ahorro]'); const ok = p.locator('#modal-root button.primary'); if (await ok.count()) await ok.first().click(); await p.waitForTimeout(150); euros(await p.evaluate(() => U.sum(App.state.movements.filter(m => m.month === '2027-04' && m.type === 'aportacion' && FF.SAV_IDS.includes(m.recurringId)), m => m.amount)), a.ahorro - 100, 'el primer «Hecho» apunta el ahorro bueno'); igual(errores, [], 'errores');
 });
 prueba('cobrado: con la app abierta de un día para otro también se recalcula', async () => {
