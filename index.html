@@ -1293,11 +1293,13 @@ FF.ingresoCompara = (st, ym) => {
   const personas = FF.adults(st).map(a => { const I = FF.incomeOf(st, ym, a.id); return I.previsto == null || !I.n ? null : { id: a.id, name: a.name, previsto: I.previsto, cobrado: I.cobrado, falta: U.round2(Math.max(0, I.amount - I.cobrado)), dif: U.round2(I.amount - I.previsto) }; }).filter(Boolean);
   const cambian = personas.filter(x => Math.abs(x.dif) >= 5);   /* unos céntimos o un par de euros no son noticia */ return { personas, cambian, dif: U.round2(U.sum(cambian, x => x.dif)) };
 };
+/* el ahorro que cabía con lo previsto, sin mirar lo cobrado. Se guarda con el mes (previsto) para poder comparar después: lo que se recalcula al cobrar borraría el dato */
+FF.sinCobrar = (st, ym) => Object.assign({}, st, { movements: st.movements.filter(m => !(m.type === 'ingreso' && m.month === ym)) });
 /* qué le hace eso al ahorro del mes: cuánto cabía y de quién era con lo previsto, y cuánto es ahora */
 FF.ahorroConLoCobrado = (st, ym) => {
   const C = FF.ingresoCompara(st, ym); if (!C.cambian.length || FF.isClosed(st, ym) || ym < U.today().slice(0, 7)) return null;
   const b = (st.savingsByMonth || {})[ym], T = FF.savingsTotals(st, ym), ahora = U.round2(T.rem + T.car), hecho = FF.savingsContributed(st, ym); if (!b || !b.auto) return { mano: true, hecho, ahora };
-  const sin = Object.assign({}, st, { movements: st.movements.filter(m => !(m.type === 'ingreso' && m.month === ym)) }), antes = FF.fitSavingAmount(sin, ym);
+  const sin = FF.sinCobrar(st, ym), antes = hecho && b.previsto != null ? b.previsto : FF.fitSavingAmount(sin, ym);
   const parte = (x, t) => { const sh = FF.savingsShare(x, ym), ad = FF.adults(st), a = ad.length === 2 ? Math.round(t * (sh[ad[0].id] || 0)) : t; return ad.map((p, i) => ({ id: p.id, name: p.name, v: i ? U.round2(t - a) : a })); };
   return { mano: false, hecho, antes, ahora, de: parte(sin, antes), a: parte(st, ahora), sinPoner: hecho ? U.round2(Math.max(0, Math.min(C.dif, FF.fitSavingAmount(st, ym) - ahora))) : 0 };
 };
@@ -1770,8 +1772,10 @@ FF.savingsContributed = (st, ym) => st.movements.some(m => m.month === ym && m.t
 /* los meses ajustados con «Ajustar el ahorro a lo que cabe» se recalculan solos si cambia lo que entra (o los gastos), mientras no se haya aportado el ahorro */
 FF.refreshAutoSavings = st => { const cur = U.today().slice(0, 7); const out = []; const min = (st.settings.rule900 && st.settings.rule900.monthlyMin) || 0;
   Object.keys(st.savingsByMonth || {}).sort().forEach(ym => { const b = st.savingsByMonth[ym]; if (!b || !b.auto || ym < cur || FF.isClosed(st, ym) || FF.savingsContributed(st, ym)) return;
-    const prev = U.round2((Number(b.rem) || 0) + (Number(b.car) || 0)); const now = FF.fitSavingAmount(st, ym); if (Math.abs(now - prev) < 0.5) return;
-    const car = Math.min(now, min); st.savingsByMonth[ym] = { rem: U.round2(now - car), car, auto: true, note: { prev, now, at: U.today() } }; st.savingsGoal[ym] = now; out.push({ ym, prev, now }); });
+    const prev = U.round2((Number(b.rem) || 0) + (Number(b.car) || 0)); const now = FF.fitSavingAmount(st, ym);
+    const guarda = o => { if (FF.hasIncomePlan(st, ym) && st.movements.some(m => m.type === 'ingreso' && m.month === ym)) o.previsto = FF.fitSavingAmount(FF.sinCobrar(st, ym), ym); else delete o.previsto; return o; };
+    if (Math.abs(now - prev) < 0.5) { guarda(b); return; }
+    const car = Math.min(now, min); st.savingsByMonth[ym] = guarda({ rem: U.round2(now - car), car, auto: true, note: { prev, now, at: U.today() } }); st.savingsGoal[ym] = now; out.push({ ym, prev, now }); });
   return out; };
 
 /* ---------- presupuesto de ahorro e inversión de cada mes (cambiable a mano) ---------- */
