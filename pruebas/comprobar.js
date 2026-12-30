@@ -122,10 +122,10 @@ const pantallas = async p => { const o = {}; for (const r of ['inicio', 'presupu
 const contradicciones = (T, { mes, movil, caso }) => {
   const mal = [], I = T.inicio, P = T.presupuesto, N = mes.split(' ')[0], c = (que, a, va, b, vb) => { if (va == null || vb == null) mal.push(que + ': no encuentro la cifra en ' + (va == null ? a : b)); else if (Math.abs(va - vb) > 1.01) mal.push(que + ': ' + a + ' dice ' + va + ' € y ' + b + ' dice ' + vb + ' €'); };
   /* cómo va o cómo acaba el mes */
-  const va = lee(I, 'Dinero del mes EUR', N + ' de \\d+ acaba en EUR', 'Sobra en ' + N.toLowerCase() + ' de \\d+ EUR'), pr = lee(P, '= EUR de dinero del mes', 'Ahorro − [\\d.]+ €(?: [^−]+ − [\\d.]+ €)* Dinero del mes EUR', 'Queda libre [−\\d.]+ € EUR');
+  const va = lee(I, N + ' (?:va|acaba) en EUR', N + ' acaba: sobran EUR'), pr = lee(P, '= EUR de dinero del mes', 'Ahorro − [\\d.]+ €(?: [^−]+ − [\\d.]+ €)* Dinero del mes EUR', 'Queda libre [−\\d.]+ € EUR');
   if (pr == null) mal.push('Cómo va el mes: no encuentro la cifra en Presupuesto');
   if (va != null || pr < -1) {
-    c('Cómo va el mes', 'Presupuesto', pr, 'Inicio', va); if (pr < -1) { const g = lee(P.slice(0, 200), 'Dinero del mes EUR'); if (g != null || !/Así sale el mes/.test(P)) c('Cómo va el mes', 'Presupuesto', pr, 'su cifra grande', g); }
+    c('Cómo va el mes', 'Presupuesto', pr, 'Inicio', va); if (pr < -1) { const g = lee(P.slice(0, 200), N + ' va en EUR'); if (g != null || !/Así sale el mes/.test(P)) c('Cómo va el mes', 'Presupuesto', pr, 'su cifra grande', g); }
     c('Cómo va el mes', 'Inicio', va, 'Le queda a cada uno', lee(T.liquidez, 'Entre los dos quedan libres EUR'));
     const h = new RegExp(mes + '(?: en marcha| terminado)? (Falta|Sobra)[a-z]* ' + IMP).exec(T.informes); if (movil) c('Cómo va el mes', 'Inicio', va, 'Meses pasados', h ? (h[1] === 'Falta' ? -1 : 1) * aNum(h[2]) : null);
     if (!movil) { const f = new RegExp(mes + '(?: ›)? en curso((?: (?:[−\\d.]+ €|—))+)').exec(T.anual.slice(T.anual.lastIndexOf('Queda libre'))), v = f && f[1].match(/[−\d.]+ €|—/g).map(x => x === '—' ? 0 : aNum(x.replace(' €', ''))); c('Cómo va el mes', 'Inicio', va, 'Nuestro año', v && v[v.length - 4]); }
@@ -412,9 +412,26 @@ prueba('inicio: manda la cifra más baja, y lo que ya se sabe que viene no se pu
   await p.evaluate(() => App.mutate(() => FF.addUpcoming(App.state, { desc: 'Regalo', date: '2027-03-28', amount: 40, source: 'mes', subId: 'varios' }))); const b = await M(); euros(b.tope, a.tope - 40, 'descuenta el gasto previsto con el dinero del mes'); euros(b.mes, a.mes - 40, 'y también del dinero del mes');
   igual(await p.evaluate(() => FF.auditState(App.state)), [], 'las pantallas cuadran');
   const falta = Math.round(b.mes - b.queda) + 100; await gasto(p, 'viaje', falta, { subId: 'viajes', desc: 'Hotel' }); const c = await M(); euros(c.queda, b.queda, 'un pago futuro adelantado no toca el presupuesto'); euros(c.tope, b.mes - falta, 'pero sí el dinero del mes');
-  let t = await ver(); cierto(t.includes(await p.evaluate(v => U.eur(v, 0), c.tope)) && /hemos adelantado/.test(t) && /Último gasto apuntado: hoy/.test(t), 'Inicio lo explica: ' + t);
-  await gasto(p, 'viaje2', Math.round(c.tope) + 50, { subId: 'viajes', desc: 'Tren' }); t = await ver(); cierto(/Dinero del mes[^]*adelantado por nosotros[^]*Del presupuesto/.test(t), 'si no llega, las dos cifras: ' + t);
+  let t = await ver(); cierto(t.includes(await p.evaluate(v => U.eur(v, 0), c.tope)) && /Pagos futuros adelantados/.test(t) && /Último gasto apuntado: hoy/.test(t), 'Inicio lo explica: ' + t);
+  await gasto(p, 'viaje2', Math.round(c.tope) + 50, { subId: 'viajes', desc: 'Tren' }); t = await ver(); cierto(/Marzo va en\s+−50\s€[^]*lo adelantamos nosotros[^]*Quedan del presupuesto[^]*Pagos futuros adelantados[^]*siguen disponibles en la hucha/.test(t), 'si no llega, una cifra y su cuenta: ' + t);
   await p.clock.setFixedTime(new Date('2027-03-29T12:00:00+02:00')); await p.evaluate(() => App.render()); t = await ver(); cierto(/hace 5 días[^]*Falta alguno/.test(t), 'avisa si hace días que no se apunta: ' + t);
+});
+prueba('inicio: la cuenta de la tarjeta suma a la vista y acaba en la cifra grande, cualquier día y también en Presupuesto', async () => {
+  const cent = [[0.4, 0.3, 0.45], [0.6, 0.55, 0.2], [0.49, 0.51, 0.5], [0.05, 0.95, 0.6]]; const vistos = {};
+  await Promise.all([390, 1440].flatMap(ancho => ['2027-03-24', '2027-03-31'].map(async dia => { const { p } = await aparato({ ancho, dia });
+    for (const [caso, gasta, adel, extra] of [['normal', 0, 0, 0], ['adelantado', 0, 90, 0], ['negativo', 0, 1500, 0], ['pasado', 1900, 0, 0], ['pasado y adelantado', 1900, 300, 0], ['pasado, pero llega', -30, 0, 200], ['entra menos', 0, 0, -120], ['entra menos y adelantado', 0, 60, -120]]) for (const [a, b, c] of cent) {
+      const r = await p.evaluate(async ([gasta, adel, extra, a, b, c]) => { const st = App.state, q = st.members[0].id, ym = '2027-03'; App.mutate(() => { st.movements = st.movements.filter(m => !/^cc-/.test(m.id)); const add = o => FF.addMovement(st, Object.assign({ type: 'gasto', date: U.today(), month: ym, personId: q, accountId: 'cc_a', desc: 'x' }, o), { allowDuplicate: true });
+          if (extra) st.movements.push({ id: 'cc-i', type: 'ingreso', incomeKind: 'extra', date: '2027-03-20', month: ym, amount: extra + a, personId: q, desc: 'x', createdAt: '2027-03-20T10:00:00.000Z' });
+          const g = gasta < 0 ? FF.monthStatus(st, ym, U.today()).spend - gasta : gasta; if (g) add({ id: 'cc-g', subId: 'varios', amount: U.round2(g + b) }); if (adel) add({ id: 'cc-a', subId: 'viajes', amount: adel + c }); }, null);
+        const n = s => Number(s.replace(/\./g, '').replace('−', '-').replace(/[^-\d]/g, '')), h = () => { const e = document.querySelector('#view .hero'); return { k: e.querySelector('.k').textContent, v: n(e.querySelector('.herov').textContent), l: [...e.querySelectorAll('.cl b')].map(x => n(x.textContent)), leg: e.querySelector('.rleg').textContent.match(/[\d.]+(?= €|\u00a0€)/g).map(n) }; };
+        const va = async (r, q) => { App.go(r); for (let i = 0; i < 50; i++) { await new Promise(f => setTimeout(f, 20)); if (App.route === r && document.querySelector('#view ' + q)) break; } }; await va('inicio', '.hero'); const o = h(); o.real = FF.monthLibre(st, ym); App.ficha('gasta', {}); const m = document.querySelector('#modal-root'); o.fv = n(m.querySelector('.fv').textContent); o.det = [...m.querySelectorAll('.fls .fil')].map(x => n(x.querySelector('b.num').textContent)); App.closeModal();
+        await va('presupuesto', '.budnow, #view .cuenta'); const P = document.querySelector('.budnow'); o.pre = P && [P.querySelector('.k').textContent, n(P.querySelector('.herov').textContent)]; return o; }, [gasta, adel, extra, a, b, c]);
+      const que = [ancho, dia, caso, a].join(' ') + ': ' + JSON.stringify(r); vistos[caso] = 1;
+      if (r.l.length) { const T = r.l.pop(); igual(r.l.reduce((x, y) => x + y, 0), T, 'suma, ' + que); igual(T, r.v, 'acaba en la cifra grande, ' + que); cierto(Math.abs(T - r.real) <= 0.51, 'y es el dinero del mes, ' + que); if (r.l[0] >= 0) igual(r.leg[1] - r.leg[0], r.l[0], 'la barra dice lo que queda, ' + que); }
+      else cierto(r.v <= r.real + 1.01, 'sin cuenta, nunca más que el dinero del mes, ' + que);
+      if (adel > 1000 || gasta > 1000) cierto(r.l.length >= 1 && r.v < 0, 'en negativo, con su cuenta, ' + que);
+      igual(r.fv, r.v, 'el detalle, ' + que); const tot = r.det.pop(); cierto(Math.abs(r.det.reduce((x, y) => x + y, 0) - tot) <= 4 && Math.abs(tot - r.real) <= 0.51, 'el detalle suma, ' + que); if (dia === '2027-03-24') igual(r.pre, [r.k, r.v], 'Presupuesto, ' + que); }
+  }))); igual(Object.keys(vistos).length, 8, 'todos los casos');
 });
 prueba('presupuesto: «Así sale el mes» lleva el total de gastos y cuadra con sus líneas, sin restarse dos veces', async () => {
   for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); await ir(p, 'presupuesto');
@@ -1041,7 +1058,7 @@ prueba('textos: sin guion suelto, sin «−0 €» y sin frases a medias', async
   const { p } = await aparato({ ancho: 1440 }); igual(await p.evaluate(() => ['Tienda -', 'Tienda – ', 'Tienda - pan', 'Coca-Cola', ''].map(FF.limpio)), ['Tienda', 'Tienda', 'Tienda - pan', 'Coca-Cola', ''], 'concepto');
   await p.evaluate(() => { App.mutate(() => { App.state.movements.find(m => m.month === '2027-03' && m.subId === 'supermercado').desc = 'Tienda -'; }); }); cierto(!/Tienda -/.test(await texto(p, 'movimientos', '2027-03')), 'en Movimientos');
   await p.evaluate(() => App.ficha('mes', { ym: '2026-10' })); cierto(!/−0/.test(await p.innerText('#modal-root')), 'sin −0 €');
-  const js = HTML.slice(HTML.indexOf('const FF_APP_VERSION')); cierto(!/que quieres tener|Pagos fijos sin generar|no llevan dinero apuntado/.test(js), 'frases viejas');
+  const js = HTML.slice(HTML.indexOf('const FF_APP_VERSION')); cierto(!/que quieres tener|Pagos fijos sin generar|no llevan dinero apuntado|sin repartir['<]|sobrarán .{0,40}sin presupuestar/.test(js), 'frases viejas');
   igual(await p.evaluate(() => { App.route = 'compras'; return App.titulo(); }), await p.evaluate(() => comNombre()), 'en ordenador, el nombre entero'); const m = await aparato(); igual(await m.p.evaluate(() => { App.route = 'compras'; return App.titulo(); }), 'Compras', 'en el móvil, corto');
 });
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
