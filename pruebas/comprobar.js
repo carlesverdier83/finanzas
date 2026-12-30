@@ -1008,6 +1008,42 @@ prueba('hucha: el simulador no cuenta dos veces lo que se mete el último día p
 prueba('textos: la app no habla de vosotros', async () => {
   const js = HTML.slice(HTML.indexOf('const FF_APP_VERSION')); cierto(!/'[^'\n]*\b(?:[Aa]justad|[Aa]ctualizad|[Pp]odíais|[Pp]odéis|queréis|sabéis|tenéis|habéis|[Rr]evisad|[Aa]puntad|[Vv]uestr[oa]s?)\b[^'\n]*'/.test(js), 'quedan textos en vosotros');
 });
+/* ---------- repaso pantalla por pantalla (30/12/2026) ---------- */
+prueba('presupuesto: lo pagado de pagos futuros sin la hucha sale entre lo que más ha cambiado', async () => {
+  const { p } = await aparato({ dia: '2027-04-02' }); const r = await p.evaluate(() => { const s = App.state, m = s.members[0].id; s.closed = []; s.movements.push({ id: 'ad', type: 'gasto', date: '2027-03-12', month: '2027-03', subId: 'seguro', amount: 340, personId: m, accountId: 'cc_a', desc: 'Seguro', createdAt: '2027-03-12T10:00:00.000Z' }); return FF.monthOutlook(s, '2027-03').causas.filter(c => c.name === 'Pagos futuros adelantados').map(c => [c.change, c.effect]); }); igual(r, [[340, -340]], 'la causa');
+});
+prueba('presupuesto: en un mes sin plan guardado, lo previsto que entra es el plan de ingresos', async () => {
+  const { p } = await aparato(); igual(await p.evaluate(() => { const s = App.state; delete (s.monthPlans || {})['2027-02']; s.movements.find(m => m.type === 'ingreso' && m.month === '2027-02').amount += 100; const o = FF.monthOutlook(s, '2027-02'); return [o.base.entra, o.dif.entra, U.round2(o.acabar.libre - o.base.libre - o.dif.libre)]; }), [3600, 100, 0], 'previsto y diferencia');
+});
+prueba('ahorro: las aportaciones ya apuntadas no cuentan la hucha', async () => {
+  const { p } = await aparato(); const r = await p.evaluate(() => { const s = App.state, g = FF.generatedSavings(s, '2027-02'), h = FF.huchaAccounts(s).map(a => a.id); return [g.total, U.round2(U.sum(s.movements.filter(m => m.month === '2027-02' && m.type === 'aportacion' && !h.includes(m.toAccountId)), m => m.amount))]; }); igual(r[0], r[1], 'solo ahorro'); cierto(r[0] > 0, 'hay ahorro');
+});
+prueba('año: antes de empezar con la hucha, la tabla pone lo apartado de verdad', async () => {
+  const { p } = await aparato(); igual(await p.evaluate(() => { const s = App.state; s.settings.provReservesFrom = '2027-02'; s.movements = s.movements.filter(m => !(m.month === '2027-01' && m.toAccountId === 'hucha')); s.budget.current['2027-01'].seguro = 80; return FF.anoPlan(s, 2027)[0].hucha; }), 0, 'enero no apartó nada');
+});
+prueba('meses pasados: un mes con un apunte suelto, sin ingresos ni presupuesto, se ve pero no suma', async () => {
+  for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho }); const antes = await p.evaluate(() => reportData().gastos); await p.evaluate(() => { App.mutate(() => App.state.movements.push({ id: 'suelto', type: 'gasto', date: '2026-11-20', month: '2026-11', subId: 'bares', amount: 12, personId: App.state.members[0].id, accountId: 'cc_a', desc: 'Suelto', createdAt: '2026-11-20T10:00:00.000Z' })); App.rep = { from: '2026-10', to: '2027-03' }; }); const t = await texto(p, 'informes');
+    euros(await p.evaluate(() => reportData().gastos), antes, 'no suma'); cierto(/Noviembre/.test(t) && /no se suma/.test(t), 'se ve y se dice'); }
+});
+prueba('compras: el mes en marcha o sin tickets no se compara con el anterior entero', async () => {
+  const { p } = await aparato({ ancho: 1440, dia: '2027-03-24' }); await activa(p); await p.evaluate(() => App.mutate(() => { App.state.tickets = ['2027-01-10', '2027-02-10', '2027-03-10'].map((d, i) => ({ id: 'tk' + i, d, h: '10:00', t: 250 * (i + 1), l: [['PA', 200, 0, 250 * (i + 1)]] })); }));
+  cierto(/En todo febrero fueron 5,00.€/.test(await texto(p, 'compras', '2027-03')), 'en marcha: la cifra del anterior, sin restar'); cierto(/2,50.€ más que en enero/.test(await texto(p, 'compras', '2027-02')), 'acabado: se compara'); const t = await texto(p, 'compras', '2027-04'); cierto(/Aún no hay tickets/.test(t) && !/menos que/.test(t), 'vacío');
+});
+prueba('hucha: para pasar dinero al ahorro solo salen cuentas de ahorro', async () => {
+  const { p } = await aparato(); igual(await p.evaluate(() => { const s = App.state; s.accounts.push({ id: 'efe', name: 'Efectivo de Ana', owner: s.members[0].id, type: 'efectivo', pocketFrom: '2027-01-01' }); return huchaDestinos(s).map(a => a[0]).sort(); }), ['cartera', 'remunerada'], 'destinos');
+});
+prueba('ordenador: nada vacío ni cortado al empezar el mes ni con la ventana estrecha', async () => {
+  const { p } = await aparato({ ancho: 1440, dia: '2027-04-01' }); await ir(p, 'presupuesto'); cierto(await p.$$eval('.qcols > div', l => l.every(d => d.offsetHeight > 40)), 'las dos columnas con algo');
+  for (const width of [901, 1024, 1131, 1240, 1431]) { await p.setViewportSize({ width, height: 850 }); await ir(p, 'inicio'); await verAno(p, 2027); if (await p.locator('[data-act=anual-todo]', { hasText: 'Abrir' }).count()) await p.click('[data-act=anual-todo]'); await p.waitForTimeout(80); igual(await p.$$eval('.anot td, .anot input', l => l.filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.value || e.textContent)), [], 'cifras cortadas a ' + width); }
+  await ir(p, 'liquidacion'); cierto(await p.$$eval('.nd .q', l => l.every(e => getComputedStyle(e).boxShadow === 'none' && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)')), 'el nombre, sin recuadro');
+});
+prueba('textos: sin guion suelto, sin «−0 €» y sin frases a medias', async () => {
+  const { p } = await aparato({ ancho: 1440 }); igual(await p.evaluate(() => ['Tienda -', 'Tienda – ', 'Tienda - pan', 'Coca-Cola', ''].map(FF.limpio)), ['Tienda', 'Tienda', 'Tienda - pan', 'Coca-Cola', ''], 'concepto');
+  await p.evaluate(() => { App.mutate(() => { App.state.movements.find(m => m.month === '2027-03' && m.subId === 'supermercado').desc = 'Tienda -'; }); }); cierto(!/Tienda -/.test(await texto(p, 'movimientos', '2027-03')), 'en Movimientos');
+  await p.evaluate(() => App.ficha('mes', { ym: '2026-10' })); cierto(!/−0/.test(await p.innerText('#modal-root')), 'sin −0 €');
+  const js = HTML.slice(HTML.indexOf('const FF_APP_VERSION')); cierto(!/que quieres tener|Pagos fijos sin generar|no llevan dinero apuntado/.test(js), 'frases viejas');
+  igual(await p.evaluate(() => { App.route = 'compras'; return App.titulo(); }), await p.evaluate(() => comNombre()), 'en ordenador, el nombre entero'); const m = await aparato(); igual(await m.p.evaluate(() => { App.route = 'compras'; return App.titulo(); }), 'Compras', 'en el móvil, corto');
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
