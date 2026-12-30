@@ -973,6 +973,41 @@ prueba('meses pasados: el total suma sus filas, sin el mes en marcha, y «en qu�
   await p.evaluate(() => { App.rep = { from: '2027-03', to: '2027-03' }; App.render(); }); cierto(/De lo que va de mes/.test(await p.innerText('#view')), 'solo el mes en marcha'); igual(await p.locator('.mpt tr.tot').count(), 0, 'sin total');
   await p.evaluate(() => { App.rep = { from: '2024-01', to: '2024-03' }; App.render(); }); cierto(/No hay nada apuntado/.test(await p.innerText('#view')), 'sin apuntes no falla');
 });
+/* ---------- repaso de fallos ocultos (30/12/2026) ---------- */
+const otroDia = async (p, dia, h = '12:00') => { await p.clock.setFixedTime(new Date(dia + 'T' + h + ':00+0' + (dia >= '2027-03-28' && dia < '2027-10-31' ? 2 : 1) + ':00')); await p.evaluate(() => App.nuevoDia()); await p.waitForTimeout(80); };
+const texto = async (p, r, ym) => { await ir(p, r); if (ym) await p.evaluate(ym => { App.ym = ym; App.render(); }, ym); await p.waitForTimeout(80); return (await p.innerText('#view')).replace(/\s+/g, ' '); };
+prueba('cobrado: un ingreso suelto antes que la nómina no hunde el ahorro', async () => {
+  const { p } = await abrilSolo({ dia: '2027-04-01' }); const a = await abril(p); await cobra(p, 0, 40, { incomeKind: 'otros', date: '2027-04-01' });
+  igual(await p.evaluate(() => { const st = App.state, I = FF.incomeOf(st, '2027-04', st.members[0].id); return [I.amount, I.cobrado, I.real]; }), [2040, 40, false], 'se sigue esperando la nómina'); cierto((await abril(p)).ahorro >= a.ahorro, 'el ahorro no baja');
+  await cobra(p, 0, 1900); igual(await p.evaluate(() => FF.incomeOf(App.state, '2027-04', App.state.members[0].id).amount), 1940, 'con la nómina, lo cobrado');
+  const x = await abrilSolo({ dia: '2027-04-01' }); await cobra(x.p, 0, 40, { incomeKind: 'otros' }); igual(await x.p.evaluate(() => FF.incomeOf(App.state, '2027-04', App.state.members[0].id, '2027-05-02').amount), 40, 'si el mes acaba sin nómina, solo lo que entró');
+});
+prueba('cambio de mes: el plan se guarda con la app abierta, con lo previsto y no con lo cobrado', async () => {
+  const { p } = await abrilSolo({ dia: '2027-03-31' }); await cobra(p, 0, 2100); await cobra(p, 1, 1600); const antes = await p.evaluate(() => App.state.savingsByMonth['2027-04'].previsto), ahora = await p.evaluate(() => FF.savingGoal(App.state, '2027-04')); cierto(ahora > antes, 'se cobró de más');
+  await otroDia(p, '2027-04-01'); const m = await p.evaluate(() => App.state.monthPlans['2027-04']); cierto(m, 'plan guardado sin recargar'); igual([m.entra, m.ahorro], [3600, antes], 'lo previsto'); euros(m.libre, m.entra - m.gastos - m.reserva - m.ahorro - (m.deudas || 0), 'cuadra');
+  const t = (await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = budgetNowHTML(App.state, '2027-04'); return d.textContent; })).replace(/\s+/g, ' '); cierto(t.includes('Ahorro e inversión cambiar' + String(ahora).replace(/\B(?=(\d{3})+$)/g, '.') + ' €'), 'el ahorro por poner es el de ahora, ' + ahora + ': ' + t.slice(0, 900));
+});
+prueba('año: un mes acabado en que se cobró de más no dice que falta', async () => {
+  const { p } = await abrilSolo({ dia: '2027-03-31' }); await cobra(p, 0, 2100); await cobra(p, 1, 1600); await p.evaluate(() => App.flush()); await otroDia(p, '2027-05-02'); const r = (await plan(p, 2027))[3]; igual(r.entra, 3700, 'con lo que se cobró'); cierto(r.libre > -0.5, 'llega: ' + JSON.stringify(r));
+  await ir(p, 'anual'); cierto(!/Abril ?faltan/.test((await p.innerText('.anlist')).replace(/\s+/g, ' ')), 'en el móvil');
+});
+prueba('meses pasados: lo que sobra en el mes en marcha es el dinero del mes de Inicio', async () => {
+  for (const ancho of [390, 1440]) { const { p } = await aparato({ ancho, dia: '2027-03-02' }); await p.evaluate(() => App.mutate(() => { App.state.movements = App.state.movements.filter(m => !(m.month === '2027-03' && m.subId === 'internet')); })); const r = await p.evaluate(() => [Math.round(FF.monthLibre(App.state, '2027-03')), FF.monthVa(App.state, '2027-03').porPagar]); cierto(r[1] >= 50, 'falta por salir ' + r[1]);
+    const t = (await texto(p, 'informes')).replace(/\./g, ''), m = ancho < 700 ? /Marzo(?: 2027)? en marcha.{0,60}?Sobran (\d+) €/.exec(t) : /Marzo 2027.{0,200}?([−\d]+),\d\d €(?= Febrero)/.exec(t); cierto(m && Math.abs(Number(m[1].replace('−', '-')) - r[0]) <= 1, ancho + ': ' + r[0] + ' en ' + t.slice(0, 500));
+    await p.evaluate(() => App.ficha('mes', { ym: '2027-03' })); cierto(/falta por salir/.test(await p.innerText('#modal-root')), 'y el detalle lo dice'); }
+});
+prueba('hucha: un pago con fecha sin pagar sigue pendiente dos meses, y un recibo barato cuenta como pagado', async () => {
+  const { p } = await aparato({ dia: '2027-04-02' }); const v = d => p.evaluate(d => FF.provNextDue(App.state, App.state.provisions.find(x => x.id === 'p_seguro'), d), d); igual(await v('2027-04'), '2027-04', 'no se pagó en marzo'); cierto(/Seguro del coche/.test(await texto(p, 'provisiones')), 'se ve'); igual(await v('2027-05'), '2028-03', 'los meses que aún no han llegado, como siempre');
+  await p.evaluate(() => App.mutate(() => FF.addMovement(App.state, { type: 'gasto', date: '2027-04-02', subId: 'seguro', amount: 340, personId: App.state.members[0].id, accountId: 'hucha', provisionId: 'p_seguro', desc: 'Seguro' }, { allowDuplicate: true }))); igual(await v('2027-04'), '2028-03', 'pagado');
+  igual(await p.evaluate(() => { const s = U.clone(App.state), q = { id: 'luz', name: 'Luz', subId: 'internet', kind: 'recibo', baseAmount: 200, indexPct: 0, dueMonth: '2027-04', periodMonths: 2, active: true }; s.provisions.push(q); const a = FF.provNextDue(s, q, '2027-04'); FF.addMovement(s, { type: 'gasto', date: '2027-04-02', subId: 'internet', amount: 40, personId: s.members[0].id, accountId: 'cc_a', desc: 'Luz' }, { allowDuplicate: true }); return [a, FF.provNextDue(s, q, '2027-04')]; }), ['2027-04', '2027-06'], 'recibo');
+});
+prueba('hucha: el simulador no cuenta dos veces lo que se mete el último día para enero, y el momento más justo es el mismo en todas partes', async () => {
+  const { p } = await aparato({ ancho: 1440 }); igual(await p.evaluate(() => { const s = App.state, a = FF.huchaOpening(s, 2027), c = U.clone(s); c.movements.filter(m => m.month === '2027-01' && m.toAccountId === 'hucha' && m.origen === 'flujo').forEach(m => { m.date = '2026-12-31'; }); return [a, FF.huchaOpening(c, 2027)]; }), [300, 300], 'arranque');
+  igual(await p.evaluate(() => { const f = v => FF.huchaJusto(v.slice(1).map((h, i) => ({ ym: 'm' + i, hucha: h })), v[0]), r = v => { const x = f(v); return [x.min.ym, x.ahora]; }; return [r([500, 300, 400, 200]), r([500, 100, 400, 200]), r([50, 300, 400, 200])]; }), [['m2', false], ['m0', false], ['m2', true]], 'el menor, también si es este mes o ahora');
+});
+prueba('textos: la app no habla de vosotros', async () => {
+  const js = HTML.slice(HTML.indexOf('const FF_APP_VERSION')); cierto(!/'[^'\n]*\b(?:[Aa]justad|[Aa]ctualizad|[Pp]odíais|[Pp]odéis|queréis|sabéis|tenéis|habéis|[Rr]evisad|[Aa]puntad|[Vv]uestr[oa]s?)\b[^'\n]*'/.test(js), 'quedan textos en vosotros');
+});
 prueba('archivos: la versión coincide y no van datos dentro', async () => {
   const v = (HTML.match(/const FF_APP_VERSION = '([^']+)'/) || [])[1], sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8'); if (!process.argv[2]) igual((sw.match(/const VERSION = '([^']+)'/) || [])[1], v, 'versión de sw.js');
   cierto(/window\.FF_SEED = null;/.test(HTML), 'la app no lleva datos'); cierto(!/window\.FF_SYNC_(MOCK|GRAPH_TEST) *= *[^=]/.test(HTML), 'la app no lleva el OneDrive de mentira');
